@@ -1,0 +1,23 @@
+# secrets
+.env
+
+# environment
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# Claude Code local settings
+.claude/settings.local.json
+**/.claude/settings.local.json
+
+# build artifacts — regenerate with `make index`
+# (git has no trailing comments on pattern lines; keep them above the pattern)
+chroma/
+chunks.jsonl
+
+# per-run eval output
+eval_results.jsonl
+
+# crawl cache — third-party HTML, refetch with `make crawl`
+sitemaps/boston-2026/

@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Evaluate the RAG pipeline against evalset.jsonl.
+
+Reports two families of numbers:
+
+  exact      computed from gold_session_ids — recall@k, precision@k, MRR, and
+             refusal accuracy on unanswerable questions. No judge, no variance.
+  ragas      LLM-judged — faithfulness, answer relevancy, context precision,
+             context recall. Judge defaults to gemini-2.5-flash (see JUDGE_MODEL).
+
+  python eval_ragas.py --limit 4                 # smoke test the plumbing
+  python eval_ragas.py --mode rag --no-ragas     # exact metrics only, free/fast
+  python eval_ragas.py --mode full               # baseline comparison
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import json
+import os
+import pathlib
+import warnings
+
+from dotenv import load_dotenv
+from google import genai
+
+warnings.filterwarnings("ignore", category=DeprecationWarning)
+
+# Batch evaluation must never trace: ragas drives langchain, which auto-traces
+# whenever LANGSMITH_TRACING is truthy, and a single run would push hundreds of
+# judge calls into LangSmith. sync_env() hard-sets the flag off (setdefault was
+# not enough — an exported shell variable would have won).
+import tracing  # noqa: E402
+tracing.sync_env()
+os.environ["LANGCHAIN_TRACING_V2"] = "false"
+
+# The judge must be a capable model. gemini-3.5-flash-lite scores context
+# precision at 0.0 on contexts that plainly support the reference; 2.5-flash
+# scores the same rows 1.0. Judge quality is measured, not assumed — see README.
+JUDGE_MODEL = "gemini-2.5-flash"
+
+ROOT = pathlib.Path(__file__).parent
+EVALSET = ROOT / "evalset.jsonl"
+RESULTS = ROOT / "eval_results.jsonl"
+
+REFUSAL_MARKERS = ("does not", "no session", "not contain", "cannot find", "no talk",
+                   "there is no", "not in the", "does not appear", "no speaker",
+                   "not include", "unable to", "no information")
+
+
+def load_rows(limit: int | None, categories: list[str] | None) -> list[dict]:
+    rows = [json.loads(l) for l in EVALSET.read_text().splitlines() if l.strip()]
+    if categories:
+        rows = [r for r in rows if r["category"] in categories]
+    return rows[:limit] if limit else rows
+
+
+# --------------------------------------------------------------------------
+# exact metrics
+# --------------------------------------------------------------------------
+def exact_metrics(row: dict, retrieved_ids: list[str], answer: str) -> dict:
+    gold = set(row["gold_session_ids"])
+    got = list(dict.fromkeys(retrieved_ids))
+    m: dict[str, float | None] = {}
+    if gold:
+        hit = gold & set(got)
+        m["recall"] = len(hit) / len(gold)
+        m["precision"] = len(hit) / len(got) if got else 0.0
+        rank = next((i for i, s in enumerate(got, 1) if s in gold), None)
+        m["mrr"] = 1.0 / rank if rank else 0.0
+    else:
+        m["recall"] = m["precision"] = m["mrr"] = None
+    if not row["answerable"]:
+        low = answer.lower()
+        m["refused"] = float(any(k in low for k in REFUSAL_MARKERS))
+    else:
+        m["refused"] = None
+    return m
+
+
+def summarize(results: list[dict]) -> None:
+    def avg(vals):
+        vals = [v for v in vals if v is not None]
+        return sum(vals) / len(vals) if vals else None
+
+    def fmt(v):
+        return "  —  " if v is None else f"{v:.3f}"
+
+    keys = [k for k in ("recall", "precision", "mrr", "refused",
+                        "faithfulness", "answer_relevancy",
+                        "context_precision", "context_recall")
+            if any(r.get(k) is not None for r in results)]
+
+    print(f"\n{'category':<20} {'n':>3}  " + "  ".join(f"{k[:9]:>9}" for k in keys))
+    print("-" * (25 + 11 * len(keys)))
+    by_cat = collections.defaultdict(list)
+    for r in results:
+        by_cat[r["category"]].append(r)
+    for cat in sorted(by_cat):
+        rs = by_cat[cat]
+        print(f"{cat:<20} {len(rs):>3}  "
+              + "  ".join(f"{fmt(avg([x.get(k) for x in rs])):>9}" for k in keys))
+    print("-" * (25 + 11 * len(keys)))
+    print(f"{'OVERALL':<20} {len(results):>3}  "
+          + "  ".join(f"{fmt(avg([x.get(k) for x in results])):>9}" for k in keys))
+
+
+# --------------------------------------------------------------------------
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--mode", choices=["rag", "full"], default="rag")
+    ap.add_argument("--limit", type=int)
+    ap.add_argument("--categories", nargs="*")
+    ap.add_argument("--no-ragas", action="store_true", help="skip LLM-judged metrics")
+    ap.add_argument("--judge", default=JUDGE_MODEL, help="judge model for ragas metrics")
+    a = ap.parse_args()
+
+    load_dotenv(ROOT / ".env")
+    tracing.sync_env()          # .env may set LANGSMITH_TRACING; re-assert off
+    import answer as A
+
+    rows = load_rows(a.limit, a.categories)
+    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+    sessions = A.load_sessions()
+
+    print(f"running {len(rows)} questions in {a.mode} mode...")
+    results, samples = [], []
+    for i, row in enumerate(rows, 1):
+        r = A.ask(client, a.mode, row["question"], sessions)
+        retrieved_ids = [s["id"] for s in r["sessions"]]
+        contexts = [A.render_session(s, n) for n, s in enumerate(r["sessions"], 1)]
+        rec = {**{k: row[k] for k in ("id", "category", "question", "answerable")},
+               "answer": r["text"], "retrieved_ids": retrieved_ids,
+               "prompt_tokens": r["prompt_tokens"],
+               **exact_metrics(row, retrieved_ids, r["text"])}
+        results.append(rec)
+        samples.append({"user_input": row["question"], "retrieved_contexts": contexts,
+                        "response": r["text"], "reference": row["reference"]})
+        print(f"  [{i}/{len(rows)}] {row['id']} {row['category']:<20} "
+              f"recall={rec['recall'] if rec['recall'] is not None else '-'}")
+
+    if not a.no_ragas:
+        from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings
+        from ragas import EvaluationDataset, evaluate
+        from ragas.embeddings import LangchainEmbeddingsWrapper
+        from ragas.llms import LangchainLLMWrapper
+        from ragas.metrics import (Faithfulness, LLMContextPrecisionWithReference,
+                                   LLMContextRecall, ResponseRelevancy)
+        from ragas.run_config import RunConfig
+
+        judge = LangchainLLMWrapper(ChatGoogleGenerativeAI(
+            model=a.judge, google_api_key=os.environ["GEMINI_API_KEY"],
+            temperature=0.0))
+        emb = LangchainEmbeddingsWrapper(GoogleGenerativeAIEmbeddings(
+            model="models/gemini-embedding-001", google_api_key=os.environ["GEMINI_API_KEY"]))
+
+        print(f"\nscoring with ragas (judge: {a.judge})...")
+        scores = evaluate(
+            dataset=EvaluationDataset.from_list(samples),
+            metrics=[Faithfulness(),
+                     # strictness=1: gemini rejects multi-candidate generation
+                     ResponseRelevancy(strictness=1),
+                     LLMContextPrecisionWithReference(), LLMContextRecall()],
+            llm=judge, embeddings=emb,
+            run_config=RunConfig(max_workers=4, timeout=180),
+        )
+        df = scores.to_pandas()
+        colmap = {"faithfulness": "faithfulness", "answer_relevancy": "answer_relevancy",
+                  "llm_context_precision_with_reference": "context_precision",
+                  "context_recall": "context_recall"}
+        for i, rec in enumerate(results):
+            for src, dst in colmap.items():
+                if src in df.columns:
+                    v = df.iloc[i][src]
+                    rec[dst] = None if v != v else float(v)   # NaN -> None
+
+    RESULTS.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in results))
+    summarize(results)
+    print(f"\nper-question detail written to {RESULTS.name}")
+
+
+if __name__ == "__main__":
+    main()

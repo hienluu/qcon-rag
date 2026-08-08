@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Render sessions.jsonl into retrieval chunks, embed them, and index.
+
+Two artifacts come out of this:
+  chroma/            persistent Chroma collection (cosine, gemini-embedding-001 @1536d)
+  chunks.jsonl       the rendered chunk text + metadata, so BM25 can be rebuilt
+                     at query time without re-embedding
+
+Chunking follows the corpus shape: a talk is ~690 tokens at the median, so one
+chunk per talk is the default. Speaker bios become their own chunks (different
+retrieval target), and abstracts past MAX_CHARS split on paragraph boundaries.
+Every chunk repeats a context header so it stays anchored to its talk.
+"""
+from __future__ import annotations
+
+import json
+import os
+import pathlib
+
+import numpy as np
+from dotenv import load_dotenv
+
+import tracing
+from google import genai
+from google.genai import types
+
+ROOT = pathlib.Path(__file__).parent
+SESSIONS = ROOT / "sitemaps" / "boston-2026-sessions.jsonl"
+CHUNKS_OUT = ROOT / "chunks.jsonl"
+CHROMA_DIR = ROOT / "chroma"
+COLLECTION = "qcon_sessions"
+
+MODEL = "gemini-embedding-001"
+DIMS = 1536
+BATCH = 32
+MAX_CHARS = 3000          # split abstracts longer than this on paragraph bounds
+
+
+# --------------------------------------------------------------------------
+# rendering: JSON record -> natural-language chunk text
+# --------------------------------------------------------------------------
+def header(rec: dict) -> str:
+    """Context line repeated on every chunk of a session."""
+    bits = [rec["title"] or rec["slug"]]
+    names = [s["name"] for s in rec["speakers"] if s.get("name")]
+    who = f" by {', '.join(names)}" if names else ""
+    bits.append(f"{rec['conference']} {rec['year']} {rec['kind']}{who}.")
+    when = ", ".join(x for x in (
+        rec.get("day_of_week"), rec.get("date"),
+        f"{rec['start_time']} {rec['timezone'] or ''}".strip() if rec.get("start_time") else None,
+        f"{rec['duration_minutes']} min" if rec.get("duration_minutes") else None,
+        rec.get("location")) if x)
+    if when:
+        bits.append(when + ".")
+    if rec.get("topics"):
+        bits.append("Topics: " + ", ".join(rec["topics"]) + ".")
+    return "\n".join(bits)
+
+
+def group_paragraphs(paras: list[str], limit: int = MAX_CHARS) -> list[str]:
+    """Pack paragraphs into groups under `limit` chars without splitting one."""
+    groups, cur, n = [], [], 0
+    for p in paras:
+        if cur and n + len(p) > limit:
+            groups.append("\n\n".join(cur))
+            cur, n = [], 0
+        cur.append(p)
+        n += len(p)
+    if cur:
+        groups.append("\n\n".join(cur))
+    return groups
+
+
+def render_chunks(rec: dict) -> list[dict]:
+    hdr = header(rec)
+    names = [s["name"] for s in rec["speakers"] if s.get("name")]
+    meta_common = {
+        "session_id": rec["id"],
+        "url": rec["url"] or "",
+        "title": rec["title"] or "",
+        "kind": rec["kind"],
+        "date": rec.get("date") or "",
+        "day_of_week": rec.get("day_of_week") or "",
+        "start_time": rec.get("start_time") or "",
+        "duration_minutes": rec.get("duration_minutes") or 0,
+        "location": rec.get("location") or "",
+        # Chroma metadata must be scalar, so lists are joined
+        "topics": ", ".join(rec.get("topics") or []),
+        "speakers": ", ".join(names),
+    }
+
+    chunks = []
+    paras = rec.get("abstract_paragraphs") or ([rec["abstract"]] if rec.get("abstract") else [])
+    for i, body in enumerate(group_paragraphs(paras)):
+        chunks.append({
+            "id": f"{rec['id']}#abstract-{i}",
+            "text": f"{hdr}\n\n{body}",
+            "metadata": {**meta_common, "chunk_type": "abstract", "chunk_index": i},
+        })
+
+    for i, sp in enumerate(rec["speakers"]):
+        if not sp.get("bio"):
+            continue
+        who = sp["name"] or "Speaker"
+        tag = f" — {sp['tagline']}" if sp.get("tagline") else ""
+        chunks.append({
+            "id": f"{rec['id']}#speaker-{i}",
+            "text": f"{hdr}\n\nSpeaker: {who}{tag}\n\n{sp['bio']}",
+            "metadata": {**meta_common, "chunk_type": "speaker",
+                         "chunk_index": i, "speaker_name": who},
+        })
+    return chunks
+
+
+# --------------------------------------------------------------------------
+def embed(client: genai.Client, texts: list[str], task: str) -> np.ndarray:
+    """Embed with L2 normalization — required because truncated MRL dims
+    (1536 < 3072) come back un-normalized, and Chroma cosine expects unit norm."""
+    out = []
+    for i in range(0, len(texts), BATCH):
+        batch = texts[i:i + BATCH]
+        resp = client.models.embed_content(
+            model=MODEL, contents=batch,
+            config=types.EmbedContentConfig(task_type=task, output_dimensionality=DIMS))
+        out.extend(e.values for e in resp.embeddings)
+        print(f"  embedded {min(i + BATCH, len(texts))}/{len(texts)}")
+    v = np.asarray(out, dtype=np.float32)
+    return v / np.linalg.norm(v, axis=1, keepdims=True)
+
+
+def main() -> None:
+    load_dotenv(ROOT / ".env")
+    tracing.sync_env()          # CLI path never traces; see tracing.py
+    records = [json.loads(l) for l in SESSIONS.read_text().splitlines() if l.strip()]
+
+    chunks = [c for r in records for c in render_chunks(r)]
+    lens = sorted(len(c["text"]) for c in chunks)
+    print(f"{len(records)} sessions -> {len(chunks)} chunks "
+          f"(chars min={lens[0]} p50={lens[len(lens)//2]} max={lens[-1]})")
+    by_type: dict[str, int] = {}
+    for c in chunks:
+        by_type[c["metadata"]["chunk_type"]] = by_type.get(c["metadata"]["chunk_type"], 0) + 1
+    print("  by type:", by_type)
+
+    CHUNKS_OUT.write_text("".join(json.dumps(c, ensure_ascii=False) + "\n" for c in chunks))
+    print(f"wrote {CHUNKS_OUT.name}")
+
+    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+    vecs = embed(client, [c["text"] for c in chunks], "RETRIEVAL_DOCUMENT")
+
+    import chromadb
+    chroma = chromadb.PersistentClient(path=str(CHROMA_DIR))
+    if COLLECTION in [c.name for c in chroma.list_collections()]:
+        chroma.delete_collection(COLLECTION)
+    col = chroma.create_collection(COLLECTION, metadata={"hnsw:space": "cosine"})
+    col.add(ids=[c["id"] for c in chunks],
+            embeddings=vecs.tolist(),
+            documents=[c["text"] for c in chunks],
+            metadatas=[c["metadata"] for c in chunks])
+    print(f"indexed {col.count()} chunks into {CHROMA_DIR.name}/{COLLECTION}")
+
+
+if __name__ == "__main__":
+    main()
