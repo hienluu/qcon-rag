@@ -1,23 +1,30 @@
 #!/usr/bin/env python3
-"""Parse downloaded QCon session pages into sessions.jsonl.
+"""Parse downloaded QCon session pages into <conf>-sessions.jsonl.
 
-Reads the HTML in boston-2026/ (plus its manifest.jsonl for url mapping) and
+    python sitemaps/parse_sessions.py --conf sf-2026
+
+Reads the conference's HTML dir (plus its manifest.jsonl for url mapping) and
 emits one JSON record per session. Every extracted field is nullable: pages
-vary (16/52 have no Topics, unconference sessions have no Speaker), so a
-missing field yields null/[] and is reported in the coverage summary rather
+vary (16/52 Boston pages have no Topics, unconference sessions have no Speaker),
+so a missing field yields null/[] and is reported in the coverage summary rather
 than raising.
+
+Two page layouts exist. Boston uses a sidebar of labelled <h4>s; SF puts date,
+time, duration and room in one hero line and the rest in labelled <h2> cards.
+`parse_file` detects which by the hero title id.
 """
 from __future__ import annotations
 
+import argparse
+import datetime
 import json
 import pathlib
 import re
 from html.parser import HTMLParser
 
-HTML_DIR = pathlib.Path(__file__).parent / "boston-2026"
-OUT = pathlib.Path(__file__).parent / "boston-2026-sessions.jsonl"
-CONFERENCE = "QCon AI Boston"
-YEAR = 2026
+import conferences
+
+HERE = pathlib.Path(__file__).parent
 
 VOID = {"img", "br", "hr", "input", "meta", "link", "source", "area", "base", "col"}
 MONTHS = {m: i for i, m in enumerate(
@@ -191,14 +198,14 @@ DATE_RE = re.compile(
     r"(?:\s*\(\s*(?P<dur>\d+)\s*(?P<unit>minute|hour)s?\s*\))?", re.I)
 
 
-def parse_date(raw: str | None) -> dict:
+def parse_date(raw: str | None, year: int) -> dict:
     out = {"date_raw": raw, "day_of_week": None, "date": None,
            "start_time": None, "timezone": None, "duration_minutes": None}
     if not raw or not (m := DATE_RE.search(raw)):
         return out
     out["day_of_week"] = m["dow"]
     if (mon := MONTHS.get(m["mon"].title())):
-        out["date"] = f"{YEAR}-{mon:02d}-{int(m['day']):02d}"
+        out["date"] = f"{year}-{mon:02d}-{int(m['day']):02d}"
     if m["time"]:
         t = m["time"].replace(" ", "").upper()
         hh, mm = int(t[:-5].split(":")[0]), t[:-2].split(":")[1]
@@ -214,34 +221,140 @@ def parse_date(raw: str | None) -> dict:
     return out
 
 
-def parse_file(path: pathlib.Path, url: str | None, kind: str, slug: str) -> dict:
+# --------------------------------------------------------------------------
+# SF layout: hero line + labelled <h2> cards
+# --------------------------------------------------------------------------
+# "Monday Nov 16 / 11:45AM PST (50 minutes), Seacliff ABC at Hyatt Regency, San Francisco"
+# "Monday Nov 16 / 09:00AM PST (1 hour 10 minutes), Grand Ballroom at Hyatt Regency, ..."
+SF_DUR_RE = re.compile(r"\((?:\s*(?P<h>\d+)\s*hours?)?(?:\s*(?P<m>\d+)\s*minutes?)?\s*\)")
+
+
+def sf_hero(root: Node) -> tuple[Node | None, str | None]:
+    for h1 in root.find_all("h1"):
+        if h1.attrs.get("id") in ("session-title", "keynote-title"):
+            p = h1.next_sibling("p")
+            return h1, (p.text() if p else None) or None
+    return None, None
+
+
+def sf_card(root: Node, label: str) -> Node | None:
+    """The card whose <h2> heading is `label` (Speaker, Abstract, Topics, ...)."""
+    for h2 in root.find_all("h2"):
+        if h2.text() == label and h2.parent:
+            return h2.parent
+    return None
+
+
+def sf_schedule(raw: str | None, year: int) -> dict:
+    out = parse_date(raw, year)
+    out["location"] = None
+    if out["date"]:
+        # The site occasionally mislabels the weekday ("Monday Nov 17" on a
+        # sponsored slot). The calendar date is the consistent field; derive the
+        # weekday from it so "Tuesday" filters can't miss that session.
+        out["day_of_week"] = datetime.date.fromisoformat(out["date"]).strftime("%A")
+    if not raw:
+        return out
+    if (m := SF_DUR_RE.search(raw)) and (m["h"] or m["m"]):
+        out["duration_minutes"] = int(m["h"] or 0) * 60 + int(m["m"] or 0)
+    _, sep, place = raw.partition("),")
+    if sep and (room := place.split(" at ", 1)[0].strip()):
+        out["location"] = room
+    return out
+
+
+def sf_speakers(root: Node) -> list[dict]:
+    """Speaker card only shows name + tagline; bios live on the profile page."""
+    card = sf_card(root, "Speaker")
+    speakers = []
+    for entry in (card.find_all("div", cls_has=["speaker-entry"]) if card else []):
+        name_el = entry.find("h3")
+        if not name_el or not name_el.text():
+            continue
+        tagline_el = name_el.next_sibling("p")
+        profile = next((a.attrs.get("href") for a in entry.find_all("a")
+                        if (a.attrs.get("href") or "").startswith("/speakers/")), None)
+        photo = next((i.attrs.get("src") for i in entry.find_all("img")), None)
+        speakers.append({
+            "name": name_el.text(),
+            "tagline": (tagline_el.text() if tagline_el else None) or None,
+            "bio": None,
+            "profile_url": profile,
+            "photo_url": photo,
+            "socials": None,
+        })
+    return speakers
+
+
+def sf_fields(root: Node, title_el: Node, hero: str | None, year: int) -> dict:
+    abstract_card = sf_card(root, "Abstract")
+    prose = abstract_card.find("div", cls_has=["prose"]) if abstract_card else None
+    abstract = prose.paragraphs() if prose else []
+    topics_card = sf_card(root, "Topics")
+    track_card = sf_card(root, "Part of the track")
+    track_el = track_card.find("span") if track_card else None
+    return {
+        "title": title_el.text() or None,
+        "abstract_paragraphs": abstract,
+        "speakers": sf_speakers(root),
+        # linked topics are <a>, unlinked ones <span>
+        "topics": [t for n in (topics_card.walk() if topics_card else [])
+                   if n.tag in ("a", "span") and "rounded-md" in n.cls and (t := n.text())],
+        "track": (track_el.text() if track_el else None) or None,
+        **sf_schedule(hero, year),
+    }
+
+
+def boston_fields(root: Node, year: int) -> dict:
+    h1 = root.find("h1")
+    return {
+        "title": (h1.text() if h1 else None) or None,
+        "abstract_paragraphs": extract_abstract(root),
+        "speakers": extract_speakers(root),
+        "topics": extract_topics(root),
+        "track": None,                      # Boston pages don't name a track
+        "location": sidebar_value(root, "Location"),
+        **parse_date(sidebar_value(root, "Date"), year),
+    }
+
+
+def parse_file(path: pathlib.Path, url: str | None, kind: str, slug: str,
+               conf: dict) -> dict:
     html_text = path.read_text(encoding="utf-8", errors="replace")
     frag = main_fragment(html_text)
     root = parse_dom(frag) if frag else Node("#root")
 
-    h1 = root.find("h1")
-    abstract = extract_abstract(root)
-    rec = {
-        "id": f"boston2026/{kind}/{slug}",
+    title_el, hero = sf_hero(root)
+    f = (sf_fields(root, title_el, hero, conf["year"]) if title_el
+         else boston_fields(root, conf["year"]))
+    abstract = f.pop("abstract_paragraphs")
+    return {
+        "id": f"{conf['id_prefix']}/{kind}/{slug}",
         "url": url,
-        "conference": CONFERENCE,
-        "year": YEAR,
+        "conference": conf["name"],
+        "conference_id": conf["id"],
+        "year": conf["year"],
         "kind": kind,
         "slug": slug,
-        "title": (h1.text() if h1 else None) or None,
+        "title": f.pop("title"),
         "abstract": "\n\n".join(abstract) or None,
         "abstract_paragraphs": abstract,
-        "speakers": extract_speakers(root),
-        "location": sidebar_value(root, "Location"),
-        "topics": extract_topics(root),
+        "speakers": f.pop("speakers"),
+        "location": f.pop("location"),
+        "topics": f.pop("topics"),
+        "track": f.pop("track"),
         "source_file": path.name,
+        **f,                                # date_raw, day_of_week, date, start_time, ...
     }
-    rec.update(parse_date(sidebar_value(root, "Date")))
-    return rec
 
 
 # --------------------------------------------------------------------------
 def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--conf", default=conferences.DEFAULT, choices=list(conferences.CONFERENCES))
+    conf = conferences.get(ap.parse_args().conf)
+    HTML_DIR, OUT = HERE / conf["html_dir"], HERE / conf["out"]
+
     manifest = {}
     mpath = HTML_DIR / "manifest.jsonl"
     if mpath.exists():
@@ -255,7 +368,7 @@ def main() -> None:
         m = manifest.get(f.name, {})
         kind = m.get("kind") or f.name.split("-", 1)[0]
         slug = m.get("slug") or f.stem.split("-", 1)[1]
-        records.append(parse_file(f, m.get("url"), kind, slug))
+        records.append(parse_file(f, m.get("url"), kind, slug, conf))
 
     OUT.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records))
 
@@ -264,7 +377,7 @@ def main() -> None:
     print(f"wrote {OUT.name}: {n} records\n")
     print(f"{'field':<20} {'present':>8}  missing")
     for field in ("title", "abstract", "speakers", "date", "start_time",
-                  "duration_minutes", "location", "topics", "url"):
+                  "duration_minutes", "location", "topics", "track", "url"):
         missing = [r for r in records if not r.get(field)]
         print(f"{field:<20} {n - len(missing):>4}/{n:<3}  "
               + (", ".join(r["slug"][:34] for r in missing[:3])

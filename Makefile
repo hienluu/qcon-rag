@@ -1,5 +1,6 @@
 PY := .venv/bin/python
 PORT ?= 8100
+CONFS ?= boston-2026 sf-2026   # override: make crawl CONFS=sf-2026
 
 .PHONY: help setup crawl parse evalset index serve search eval eval-fast clean-index
 
@@ -10,16 +11,16 @@ setup:        ## create venv and install everything (core + ui + eval)
 	uv venv && uv sync --extra ui --extra eval
 	@test -f .env || (cp .env.example .env && echo "created .env — add your GEMINI_API_KEY")
 
-crawl:        ## download session pages into sitemaps/boston-2026/ (skips cached)
-	$(PY) sitemaps/fetch_sessions.py
+crawl:        ## download session pages for each of CONFS (skips cached)
+	@for c in $(CONFS); do $(PY) sitemaps/fetch_sessions.py --conf $$c || exit 1; done
 
-parse:        ## HTML -> sitemaps/boston-2026-sessions.jsonl (+ coverage report)
-	$(PY) sitemaps/parse_sessions.py
+parse:        ## HTML -> sitemaps/<conf>-sessions.jsonl for each of CONFS (+ coverage)
+	@for c in $(CONFS); do $(PY) sitemaps/parse_sessions.py --conf $$c || exit 1; done
 
 evalset:      ## rebuild evalset.jsonl from the session data
 	$(PY) build_evalset.py
 
-index:        ## chunk + embed + load Chroma (costs Gemini API calls)
+index:        ## chunk + embed every parsed conference into one Chroma index (API cost)
 	$(PY) index_sessions.py
 
 serve:        ## run the web UI (override with: make serve PORT=8000)

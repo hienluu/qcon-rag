@@ -39,10 +39,19 @@ def label(slug: str) -> str:
 rows: list[dict] = []
 
 
-def add(category, question, reference, gold_slugs, answerable=True):
-    rows.append({"id": f"q{len(rows) + 1:03d}", "category": category,
+def add(category, question, reference, gold_slugs, answerable=True,
+        expect_contains=None):
+    """expect_contains: strings that MUST appear in a correct answer.
+
+    Retrieval recall cannot score a computed answer — "how many keynotes?" is
+    answered from a count, with no sessions retrieved, so recall reads 0 for a
+    perfectly correct reply. These rows carry the facts the answer must state.
+    """
+    rows.append({"id": f"q{len(rows) + 1:03d}", "conference": "boston-2026",
+                 "category": category,
                  "question": question, "reference": reference,
-                 "gold_slugs": list(gold_slugs), "answerable": answerable})
+                 "gold_slugs": list(gold_slugs), "answerable": answerable,
+                 "expect_contains": list(expect_contains or [])})
 
 
 # --------------------------------------------------------------------------
@@ -146,7 +155,8 @@ add("speaker_lookup",
                                    "making-ai-reliable-sdlc-role-deterministic-context-scale")) + ".",
     ["beyond-prototype-scaling-framework-agnostic-ai-agent-infrastructure-ray",
      "building-genai-platform-doordash",
-     "making-ai-reliable-sdlc-role-deterministic-context-scale"])
+     "making-ai-reliable-sdlc-role-deterministic-context-scale"],
+    expect_contains=["Beyond the Prototype", "DoorDash", "Making AI Reliable"])
 
 # --------------------------------------------------------------------------
 # 4. topical, multiple gold documents
@@ -210,14 +220,17 @@ for slug, q in [
     r = by_slug[slug]
     add("scheduling", q,
         f"'{r['title']}' is on {r['day_of_week']} {r['date']} at {r['start_time']} "
-        f"{r['timezone']} in {r['location']} ({r['duration_minutes']} minutes).", [slug])
+        f"{r['timezone']} in {r['location']} ({r['duration_minutes']} minutes).", [slug],
+        expect_contains=[r["start_time"], r["location"]])
 
 _first2 = min((r for r in recs if r["date"] == "2026-06-02"), key=lambda r: r["start_time"])
 add("scheduling", "What is the first session on June 2 and who gives it?",
     f"'{_first2['title']}' ({_first2['kind']}) by "
     f"{', '.join(s['name'] for s in _first2['speakers'] if s.get('name'))} at "
     f"{_first2['start_time']} {_first2['timezone']} in {_first2['location']}.",
-    [_first2["slug"]])
+    [_first2["slug"]],
+    expect_contains=[_first2["start_time"], _first2["location"],
+                     _first2["speakers"][0]["name"]])
 
 _terrace = sorted((r for r in recs if r["date"] == "2026-06-01"
                    and r["location"] == "Terrace Lounge"), key=lambda r: r["start_time"])
@@ -230,21 +243,23 @@ add("scheduling", "What is scheduled in the Terrace Lounge on June 1?",
 # --------------------------------------------------------------------------
 _d1 = [r for r in recs if r["date"] == "2026-06-01"]
 add("aggregate", "How many sessions are scheduled on June 1?",
-    f"There are {len(_d1)} sessions on Monday June 1, 2026.", [], answerable=True)
+    f"There are {len(_d1)} sessions on Monday June 1, 2026.", [], answerable=True,
+    expect_contains=[str(len(_d1))])
 
 _keys = [r for r in recs if r["kind"] == "keynote"]
 add("aggregate", "How many keynotes are there in total?",
     f"There are {len(_keys)} keynotes: " + "; ".join(f"'{r['title']}'" for r in _keys) + ".",
-    [r["slug"] for r in _keys])
+    [r["slug"] for r in _keys], expect_contains=[str(len(_keys))])
 
 _rooms = collections.Counter(r["location"] for r in recs)
 _top_room, _n = _rooms.most_common(1)[0]
 add("aggregate", "Which room hosts the most sessions, and how many?",
-    f"{_top_room} hosts the most, with {_n} sessions across both days.", [])
+    f"{_top_room} hosts the most, with {_n} sessions across both days.", [],
+    expect_contains=[_top_room, str(_n)])
 
 add("aggregate", "How many sessions in total are in the program?",
     f"There are {len(recs)} sessions in total ({len(_keys)} keynotes and "
-    f"{len(recs) - len(_keys)} presentations).", [])
+    f"{len(recs) - len(_keys)} presentations).", [], expect_contains=[str(len(recs))])
 
 # --------------------------------------------------------------------------
 # 7. unanswerable — the correct behaviour is to decline

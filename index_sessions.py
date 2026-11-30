@@ -21,11 +21,11 @@ import numpy as np
 from dotenv import load_dotenv
 
 import tracing
+from sitemaps import conferences
 from google import genai
 from google.genai import types
 
 ROOT = pathlib.Path(__file__).parent
-SESSIONS = ROOT / "sitemaps" / "boston-2026-sessions.jsonl"
 CHUNKS_OUT = ROOT / "chunks.jsonl"
 CHROMA_DIR = ROOT / "chroma"
 COLLECTION = "qcon_sessions"
@@ -52,6 +52,8 @@ def header(rec: dict) -> str:
         rec.get("location")) if x)
     if when:
         bits.append(when + ".")
+    if rec.get("track"):
+        bits.append(f"Track: {rec['track']}.")
     if rec.get("topics"):
         bits.append("Topics: " + ", ".join(rec["topics"]) + ".")
     return "\n".join(bits)
@@ -76,6 +78,8 @@ def render_chunks(rec: dict) -> list[dict]:
     names = [s["name"] for s in rec["speakers"] if s.get("name")]
     meta_common = {
         "session_id": rec["id"],
+        "conference_id": rec.get("conference_id") or "",
+        "track": rec.get("track") or "",
         "url": rec["url"] or "",
         "title": rec["title"] or "",
         "kind": rec["kind"],
@@ -91,10 +95,13 @@ def render_chunks(rec: dict) -> list[dict]:
 
     chunks = []
     paras = rec.get("abstract_paragraphs") or ([rec["abstract"]] if rec.get("abstract") else [])
-    for i, body in enumerate(group_paragraphs(paras)):
+    # Unconference slots have no abstract and no speaker. Without this they get
+    # zero chunks and search can never surface them, though they're on the
+    # schedule. The header alone (title, track, time, room) is the whole record.
+    for i, body in enumerate(group_paragraphs(paras) or [""]):
         chunks.append({
             "id": f"{rec['id']}#abstract-{i}",
-            "text": f"{hdr}\n\n{body}",
+            "text": f"{hdr}\n\n{body}" if body else hdr,
             "metadata": {**meta_common, "chunk_type": "abstract", "chunk_index": i},
         })
 
@@ -131,10 +138,16 @@ def embed(client: genai.Client, texts: list[str], task: str) -> np.ndarray:
 def main() -> None:
     load_dotenv(ROOT / ".env")
     tracing.sync_env()          # CLI path never traces; see tracing.py
-    records = [json.loads(l) for l in SESSIONS.read_text().splitlines() if l.strip()]
+    records = conferences.load_all()          # every conference, one index
+    if len({r["id"] for r in records}) != len(records):
+        raise SystemExit("duplicate session ids across conferences")
 
     chunks = [c for r in records for c in render_chunks(r)]
     lens = sorted(len(c["text"]) for c in chunks)
+    per_conf: dict[str, int] = {}
+    for r in records:
+        per_conf[r["conference_id"]] = per_conf.get(r["conference_id"], 0) + 1
+    print("conferences:", per_conf)
     print(f"{len(records)} sessions -> {len(chunks)} chunks "
           f"(chars min={lens[0]} p50={lens[len(lens)//2]} max={lens[-1]})")
     by_type: dict[str, int] = {}

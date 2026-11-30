@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Drive the ADK router agent in-process and report what it actually did.
+
+Used by the eval harness (and available to the server). Deliberately not the
+scaffolded FastAPI app: that module calls google.auth.default() at import, which
+fails in an AI-Studio-only setup with no GCP credentials.
+
+Beyond the answer text, this returns the session IDs the agent *saw through its
+tools*. That is what makes the agent comparable to the `rag` and `full` modes on
+retrieval metrics — recall is measured against what reached the model, however
+it got there.
+"""
+from __future__ import annotations
+
+import asyncio
+import pathlib
+import time
+
+ROOT = pathlib.Path(__file__).parent
+
+
+def _title_index() -> dict[str, str]:
+    """title -> session id.
+
+    aggregate_sessions reports group members by title (it is a human-readable
+    summary, not a join key), so titles have to be mapped back to IDs to count
+    them as retrieved.
+    """
+    import sessions as S
+    return {(r.get("title") or ""): r["id"] for r in S.load()}
+
+
+def _context_from_result(name: str, args: dict, result) -> list[str]:
+    """What the model actually had in front of it, verbatim from the tool.
+
+    Reconstructing context from session records instead drops two things the
+    agent genuinely used: the speaker-bio chunk text that search_sessions
+    returns, and the computed totals that filter/aggregate return. Faithfulness
+    then scores bio-derived answers and correct counts as unsupported, because
+    the supporting evidence was never shown to the judge.
+    """
+    if not isinstance(result, dict) or result.get("error"):
+        return []
+    call = f"{name}({', '.join(f'{k}={v!r}' for k, v in (args or {}).items() if v not in ('', 0, None))})"
+    out: list[str] = []
+
+    if name == "search_sessions":
+        for s in result.get("sessions") or []:
+            out.append(s.get("text") or "")
+        return [c for c in out if c]
+
+    lines = [f"{call} returned:"]
+    if (total := result.get("total")) is not None:
+        lines.append(f"  total = {total}")
+    for s in (result.get("sessions") or [])[:30]:
+        who = ", ".join(s.get("speakers") or []) or "—"
+        lines.append(f"  - {s.get('title')} | {who} | {s.get('date')} "
+                     f"{s.get('start_time')} | {s.get('location')}")
+    for g in (result.get("groups") or [])[:30]:
+        lines.append(f"  - {g.get('key')}: {g.get('count')}")
+    if (u := result.get("ungrouped")):
+        lines.append(f"  ({u} sessions have no value for that field)")
+    return ["\n".join(lines)]
+
+
+def _ids_from_result(result, titles: dict[str, str]) -> list[str]:
+    """Session IDs mentioned anywhere in a tool result."""
+    out: list[str] = []
+    if not isinstance(result, dict):
+        return out
+    for s in result.get("sessions") or []:
+        if isinstance(s, dict):
+            sid = s.get("session_id") or s.get("id")
+            if sid:
+                out.append(sid)
+    for g in result.get("groups") or []:
+        for t in (g.get("sessions") or []) if isinstance(g, dict) else []:
+            if sid := titles.get(t):
+                out.append(sid)
+    return out
+
+
+class AgentRunner:
+    """One agent, reused across questions; a fresh session per question."""
+
+    def __init__(self, user_id: str = "eval") -> None:
+        self.user_id = user_id
+        self._runner = None
+        self._app = None
+        self._titles: dict[str, str] = {}
+
+    def _ensure(self):
+        if self._runner is None:
+            from google.adk.runners import InMemoryRunner
+
+            from app.agent import app as adk_app
+            self._app = adk_app
+            self._runner = InMemoryRunner(app=adk_app)
+            self._titles = _title_index()
+        return self._runner
+
+    async def ask_async(self, question: str, conference: str | None = None) -> dict:
+        """`conference` scopes the question the way a conference picker in a UI
+        would: the agent is told which event the user is browsing. Without it,
+        the agent must work out the conference from the question itself."""
+        from google.genai import types
+
+        runner = self._ensure()
+        # Fresh session per question: eval questions are independent, and a
+        # shared session would let one answer leak into the next.
+        sess = await runner.session_service.create_session(
+            app_name=self._app.name, user_id=self.user_id)
+
+        t0 = time.perf_counter()
+        tool_calls: list[dict] = []
+        session_ids: list[str] = []
+        contexts: list[str] = []
+        pending_args: dict[str, dict] = {}
+        prompt_tokens = output_tokens = 0
+        final = ""
+
+        text = question
+        if conference:
+            from sitemaps import conferences
+            c = conferences.get(conference)
+            text = (f"[The user is browsing {c['name']} {c['year']} "
+                    f"(conference={conference}).]\n{question}")
+        msg = types.Content(role="user", parts=[types.Part(text=text)])
+        async for ev in runner.run_async(user_id=self.user_id, session_id=sess.id,
+                                         new_message=msg):
+            for part in (ev.content.parts if ev.content and ev.content.parts else []):
+                if fc := getattr(part, "function_call", None):
+                    tool_calls.append({"name": fc.name, "args": dict(fc.args or {})})
+                    pending_args[fc.id or fc.name] = dict(fc.args or {})
+                if fr := getattr(part, "function_response", None):
+                    resp = fr.response if isinstance(fr.response, dict) else {}
+                    inner = resp.get("result", resp)
+                    args = pending_args.pop(fr.id or fr.name, {})
+                    session_ids += _ids_from_result(inner, self._titles)
+                    contexts += _context_from_result(fr.name, args, inner)
+            if u := getattr(ev, "usage_metadata", None):
+                prompt_tokens += getattr(u, "prompt_token_count", 0) or 0
+                output_tokens += getattr(u, "candidates_token_count", 0) or 0
+            if ev.is_final_response() and ev.content and ev.content.parts:
+                final = "".join(p.text or "" for p in ev.content.parts)
+
+        return {
+            "text": final.strip(),
+            "session_ids": list(dict.fromkeys(session_ids)),   # order-preserving dedup
+            "contexts": list(dict.fromkeys(contexts)),
+            "tool_calls": tool_calls,
+            "n_tool_calls": len(tool_calls),
+            "prompt_tokens": prompt_tokens,
+            "output_tokens": output_tokens,
+            "latency_s": time.perf_counter() - t0,
+        }
+
+    def ask(self, question: str, conference: str | None = None) -> dict:
+        return asyncio.run(self.ask_async(question, conference))
+
+
+if __name__ == "__main__":
+    import sys
+    r = AgentRunner()
+    q = " ".join(sys.argv[1:]) or "How many talks are on June 1?"
+    out = r.ask(q)
+    print(f"Q: {q}")
+    for c in out["tool_calls"]:
+        args = {k: v for k, v in c["args"].items() if v not in ("", 0, None)}
+        print(f"   → {c['name']}({args})")
+    print(f"   sessions seen: {len(out['session_ids'])}")
+    print(f"   {out['latency_s']:.1f}s · {out['prompt_tokens']}+{out['output_tokens']} tok")
+    print(f"\n{out['text'][:500]}")

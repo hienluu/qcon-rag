@@ -21,6 +21,7 @@ import numpy as np
 from dotenv import load_dotenv
 
 import tracing
+from sitemaps import conferences
 from google import genai
 from google.genai import types
 
@@ -56,14 +57,18 @@ def rrf(*rankings: list[str], k: int = RRF_K) -> dict[str, float]:
 
 
 def search(query: str, k: int = 5, pool: int = 30,
-           date: str | None = None, kind: str | None = None) -> list[dict]:
+           date: str | None = None, kind: str | None = None,
+           conference: str | None = None) -> list[dict]:
     load_dotenv(ROOT / ".env")
     tracing.sync_env()          # CLI path never traces; see tracing.py
     chunks = [json.loads(l) for l in CHUNKS.read_text().splitlines() if l.strip()]
 
+    # One filter set for both retrievers: BM25 scores only the kept chunks,
+    # Chroma gets the same terms as `where`.
+    filters = {f: v for f, v in (("conference_id", conference), ("date", date),
+                                 ("kind", kind)) if v}
     keep = [c for c in chunks
-            if (not date or c["metadata"]["date"] == date)
-            and (not kind or c["metadata"]["kind"] == kind)]
+            if all(c["metadata"].get(f) == v for f, v in filters.items())]
     if not keep:
         return []
     by_id = {c["id"]: c for c in keep}
@@ -78,7 +83,7 @@ def search(query: str, k: int = 5, pool: int = 30,
     import chromadb
     col = chromadb.PersistentClient(path=str(CHROMA_DIR)).get_collection(COLLECTION)
     # Chroma takes one operator at the top level, so multiple terms need $and
-    terms = [{f: v} for f, v in (("date", date), ("kind", kind)) if v]
+    terms = [{f: v} for f, v in filters.items()]
     where = terms[0] if len(terms) == 1 else ({"$and": terms} if terms else None)
     res = col.query(query_embeddings=[embed_query(genai.Client(
                         api_key=os.environ["GEMINI_API_KEY"]), query)],
@@ -107,9 +112,10 @@ def main() -> None:
     ap.add_argument("--k", type=int, default=5)
     ap.add_argument("--date", help="e.g. 2026-06-01")
     ap.add_argument("--kind", choices=["presentation", "keynote"])
+    ap.add_argument("--conference", choices=list(conferences.CONFERENCES))
     a = ap.parse_args()
 
-    hits = search(a.query, k=a.k, date=a.date, kind=a.kind)
+    hits = search(a.query, k=a.k, date=a.date, kind=a.kind, conference=a.conference)
     if not hits:
         print("no matches")
         return

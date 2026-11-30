@@ -1,7 +1,8 @@
 # QCon RAG Explorer
 
-A glass-box RAG pipeline over the [QCon AI Boston 2026](https://boston.qcon.ai)
-program — 52 sessions, hybrid dense + BM25 retrieval, and a web UI that exposes
+A glass-box RAG pipeline over two QCon 2026 programs — [QCon AI Boston](https://boston.qcon.ai)
+(52 sessions, June) and [QCon San Francisco](https://qconsf.com) (100 sessions,
+November) in one index — hybrid dense + BM25 retrieval, and a web UI that exposes
 every stage instead of hiding it behind an answer box.
 
 Built for an audience of engineers who want to *see how RAG works*: the query
@@ -28,6 +29,7 @@ merged them, what fell just outside top-k, and the exact prompt sent to the mode
 | lexical | BM25 (`rank-bm25`) |
 | fusion | Reciprocal Rank Fusion, k=60 |
 | API / UI | FastAPI + a single dependency-free HTML page |
+| router agent | Google ADK — picks structured queries vs. semantic retrieval |
 | evaluation | exact retrieval metrics + RAGAS (judge: `gemini-2.5-flash`) |
 | tracing | LangSmith — **UI only**, never during batch runs |
 
@@ -42,7 +44,7 @@ make serve                      # http://127.0.0.1:8100
 
 `make help` lists every target.
 
-A clone contains the parsed session data (`sitemaps/boston-2026-sessions.jsonl`),
+A clone contains the parsed session data (`sitemaps/<conf>-sessions.jsonl`),
 so `make crawl parse` is optional — `make index` alone is enough to get running.
 
 ## What the UI shows
@@ -68,13 +70,18 @@ Preset queries each demonstrate one measured behaviour:
 
 ```
 sitemaps/
-  fetch_sessions.py        crawl -> boston-2026/*.html (cached, skips existing)
-  parse_sessions.py        HTML -> boston-2026-sessions.jsonl + coverage report
-  boston-ai-2026.xml       source sitemap
+  conferences.py           registry: per-conference paths, id prefix, name aliases
+  fetch_sessions.py        crawl --conf X -> <conf>/*.html (cached, skips existing)
+  parse_sessions.py        HTML -> <conf>-sessions.jsonl + coverage report
+  boston-ai-2026.xml       Boston source sitemap
+  qconsf-sitemap.xml       SF source sitemap (presentation + keynote /nov2026/ URLs)
 index_sessions.py          render chunks -> embed -> Chroma + chunks.jsonl
 search.py                  hybrid search, CLI + importable
 answer.py                  RAG vs full-context answering, with --compare
 engine.py                  RagEngine: retrieval with full introspection (UI backend)
+sessions.py                exact structured queries (filter / aggregate) — no model
+app/agent.py               ADK router agent: picks structured vs semantic path
+app/tools.py               the three tools the router chooses between
 server.py                  FastAPI app
 static/index.html          the UI, self-contained, no build step
 tracing.py                 LangSmith gate — see "Tracing" below
@@ -110,18 +117,41 @@ with `RETRIEVAL_QUERY`. Mismatching them degrades quality silently.
 **Structured metadata is first-class.** `date`, `start_time`, `location`, `kind`
 and `topics` are typed fields, filterable on both retrievers.
 
+**Two conferences, one index.** Every record carries `conference_id`
+(`boston-2026` / `sf-2026`) and IDs are prefixed (`boston2026/…`, `sf2026/…`).
+`engine.FILTER_FIELDS` drives both the Chroma `where` and the BM25 pre-filter,
+so a conference filter cannot reach only one retriever;
+`tests/unit/test_conferences.py` checks that a Boston-scoped query returns no SF
+chunk even when the query vector *is* an SF embedding. Questions that name no
+conference are not silently merged: the agent breaks counts down per event, and
+a bare weekday ("Monday") raises as ambiguous instead of picking one. The two
+sites use different page layouts; `parse_sessions.py` detects which.
+
+Adding SF left Boston's scoped metrics unchanged (rag recall 0.763 / MRR 0.832,
+identical before and after). Unscoped, Boston questions lose MRR (0.832 → 0.691)
+as SF talks compete — and one "unanswerable" question stops being unanswerable:
+SF really does have Kubernetes autoscaling talks. Eval rows therefore carry a
+`conference`; `--unscoped` ignores it to measure the cross-event effect.
+
+**Counting is routed away from the model.** "How many talks on June 1?" returns
+3 through top-k RAG and 18 through full context, against a true 26. A top-k
+window cannot see the whole corpus, and LLMs miscount even when it all fits. The
+ADK router sends counting, scheduling and enumeration to `sessions.py`, where the
+answer is a `len()` — exact by construction. Run it with `--mode agent`.
+
 ### Known limitations
 
-- **Counting and ordering questions are wrong.** "How many talks on June 1?"
-  returns 3 (RAG) or 18 (full-context) against a true 26. Top-k cannot see the
-  whole corpus, and LLMs miscount even when it is all in context. These should be
-  routed to a metadata query instead of the model — **not yet implemented**.
 - **`TOP_K = 8` is unjustified.** It was a default, never swept. One eval question
   fails purely because its answers rank 9 and 12.
 - **RRF scores are uncalibrated.** Top hits cluster within ~0.004 of each other,
   so results can be ranked but not thresholded.
-- **18 of 52 sessions have no topics**, including all keynotes, so topic filtering
-  cannot be a primary retrieval path.
+- **Topics are sparse**: 18/52 Boston and 69/100 SF sessions have none, including
+  all keynotes, so topic filtering cannot be a primary retrieval path.
+- **SF pages carry no speaker bios** (only name + tagline; bios are on profile
+  pages, not crawled), so SF sessions have no speaker chunks. Speaker names are
+  still in every chunk header.
+- **Refusal scoring is keyword-based** and misses valid phrasings ("they do not
+  store pricing"). Read unanswerable answers before trusting `refused` < 1.0.
 
 ## Evaluation
 
@@ -135,25 +165,37 @@ speaker lookup, topical, scheduling, aggregate, multi-hop, and **unanswerable**
 (where declining is the correct behaviour). Scheduling and aggregate reference
 answers are *computed from the data*, so they cannot drift from the corpus.
 
-Current results (RAG mode):
+Three answering modes, same model (`gemini-3.5-flash-lite`) throughout, so any
+difference is the routing rather than a model upgrade:
 
-| category | n | recall | mrr | faithfulness |
-|---|---|---|---|---|
-| lexical_rare | 4 | 1.000 | 1.000 | 0.875 |
-| multi_hop | 3 | 1.000 | 1.000 | 0.974 |
-| topical_multi | 4 | 0.812 | 1.000 | 0.980 |
-| scheduling | 5 | 0.800 | 0.700 | 0.867 |
-| semantic_paraphrase | 5 | 0.583 | 0.800 | 0.894 |
-| speaker_lookup | 4 | 0.583 | 0.531 | 0.964 |
-| aggregate | 4 | 0.333 | 1.000 | 0.944 |
-| unanswerable | 4 | — | — | 1.000 |
-| **overall** | 33 | 0.763 | 0.832 | 0.933 |
+| metric | `rag` | `full` | `agent` |
+|---|---|---|---|
+| **answer_exact** (computed answers) | 0.250 | 0.875 | **1.000** |
+| recall | 0.763 | 1.000\* | **0.952** |
+| MRR | 0.832 | 0.153 | **0.962** |
+| refusal accuracy | 4/4 | 4/4 | **4/4** |
+| latency (mean) | 1.08 s | 0.99 s | 1.94 s |
 
-Refusal accuracy on unanswerable questions: **4/4**.
+\* `full` recall is trivially 1.000 — every session is in context, so gold is
+always "retrieved". Its MRR of 0.153 shows the gold documents are buried.
+
+`answer_exact` checks that a computed answer states the right fact, because
+**recall cannot score a count**: the agent answers "26 sessions" without
+retrieving anything, so recall reads 0 for a correct reply. Numeric expectations
+are matched with years and clock times stripped — a naive substring check scored
+wrong answers as correct, matching `"26"` inside `"2026"` and `"13"` inside
+`"13:20"`.
 
 `precision` (0.192 overall) is low by construction — k is fixed at 8 while most
 questions have 1–2 gold documents. It measures the choice of k, not quality; MRR
 is the meaningful ranking signal.
+
+**Faithfulness measures groundedness, not correctness.** In `rag` mode the
+aggregate questions score 0.952 faithful while answering 3 instead of 26 — the
+three sessions it listed really were in its context. It was faithfully wrong.
+Score the agent against the text its tools actually returned, not a
+reconstruction: doing so moved overall faithfulness from 0.687 to 0.917, and
+aggregate from 0.000 to 1.000, with no change to the agent itself.
 
 **Validate your judge.** `gemini-3.5-flash-lite` scored context precision at
 **0.083** on contexts that plainly contained the answer; `gemini-2.5-flash`

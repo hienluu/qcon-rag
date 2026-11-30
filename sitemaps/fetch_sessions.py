@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Download QCon AI Boston 2026 session pages listed in a URL file."""
+"""Download one conference's session pages, listed in its URL file.
+
+    python sitemaps/fetch_sessions.py --conf sf-2026
+
+Cached pages are skipped, so re-running is safe and only fetches what's missing.
+"""
+import argparse
 import json
 import pathlib
 import sys
@@ -7,12 +13,18 @@ import time
 import urllib.error
 import urllib.request
 
+import conferences
+
 HERE = pathlib.Path(__file__).parent
-URL_FILE = HERE / "boston-ai-2026-sessions.txt"
-OUT_DIR = HERE / "boston-2026"
 DELAY = 1.0
 RETRIES = 3
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0 Safari/537.36"
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--conf", default=conferences.DEFAULT, choices=list(conferences.CONFERENCES))
+conf = conferences.get(ap.parse_args().conf)
+URL_FILE = HERE / conf["url_file"]
+OUT_DIR = HERE / conf["html_dir"]
 
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 urls = [u.strip() for u in URL_FILE.read_text().splitlines() if u.strip()]
@@ -20,7 +32,7 @@ urls = [u.strip() for u in URL_FILE.read_text().splitlines() if u.strip()]
 manifest, failures = [], []
 for i, url in enumerate(urls, 1):
     parts = url.rstrip("/").split("/")
-    kind, slug = parts[-3], parts[-1]          # .../<kind>/boston2026/<slug>
+    kind, slug = parts[-3], parts[-1]          # .../<kind>/<event>/<slug>
     dest = OUT_DIR / f"{kind}-{slug}.html"
 
     if dest.exists() and dest.stat().st_size > 0:

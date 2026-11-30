@@ -57,6 +57,7 @@ class RetrieveIn(BaseModel):
     mode: str = Field("hybrid", pattern="^(hybrid|dense|bm25)$")
     date: str | None = None
     kind: str | None = None
+    conference: str | None = None     # conference_id; None = all conferences
     thread_id: str | None = None      # groups a browser session's runs
 
 
@@ -85,7 +86,8 @@ def retrieve(body: RetrieveIn) -> dict:
     try:
         return get_engine().retrieve(
             body.query, k=body.k, pool=body.pool, rrf_k=body.rrf_k,
-            mode=body.mode, date=body.date, kind=body.kind, **_ls_extra(body))
+            mode=body.mode, date=body.date, kind=body.kind,
+            conference=body.conference, **_ls_extra(body))
     except Exception as e:                       # surface real cause to the UI
         raise HTTPException(status_code=500, detail=f"{type(e).__name__}: {e}")
 

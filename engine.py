@@ -23,10 +23,10 @@ from google import genai
 from google.genai import types
 
 import tracing
+from sitemaps import conferences
 
 ROOT = pathlib.Path(__file__).parent
 CHUNKS = ROOT / "chunks.jsonl"
-SESSIONS = ROOT / "sitemaps" / "boston-2026-sessions.jsonl"
 CHROMA_DIR = ROOT / "chroma"
 COLLECTION = "qcon_sessions"
 
@@ -34,14 +34,20 @@ EMBED_MODEL = "gemini-embedding-001"
 GEN_MODEL = "gemini-3.5-flash-lite"
 DIMS = 1536
 
-SYSTEM = """You answer questions about the QCon AI Boston 2026 conference program.
+# Metadata fields a query can be narrowed on. One list drives both the Chroma
+# `where` and the BM25 pre-filter, so a filter can't reach only one retriever.
+FILTER_FIELDS = ("conference_id", "date", "kind")
+
+SYSTEM = """You answer questions about QCon 2026 conference programs (QCon AI Boston,
+June 2026, and QCon San Francisco, November 2026).
 
 Rules:
 - Use ONLY the sessions provided in the context. Never invent a talk, speaker, time, or room.
 - Cite every claim with the session's bracketed number, e.g. [3].
 - If the context does not contain the answer, say so plainly rather than guessing.
 - Be concise. Prefer a short list of relevant talks over prose.
-- When the question is about scheduling (day, time, room), state those details explicitly."""
+- When the question is about scheduling (day, time, room), state those details explicitly.
+- Each session names its conference; if the question names one, ignore sessions from the other."""
 
 
 def tokenize(s: str) -> list[str]:
@@ -57,8 +63,7 @@ class RagEngine:
 
         self.chunks = [json.loads(l) for l in CHUNKS.read_text().splitlines() if l.strip()]
         self.by_id = {c["id"]: c for c in self.chunks}
-        self.sessions = {r["id"]: r for r in
-                         (json.loads(l) for l in SESSIONS.read_text().splitlines() if l.strip())}
+        self.sessions = {r["id"]: r for r in conferences.load_all()}
         self.corpus_tokens = [tokenize(c["text"]) for c in self.chunks]
         self.bm25 = BM25Okapi(self.corpus_tokens)
         self.col = chromadb.PersistentClient(path=str(CHROMA_DIR)).get_collection(COLLECTION)
@@ -68,14 +73,17 @@ class RagEngine:
             genai.Client(api_key=os.environ["GEMINI_API_KEY"]))
 
     # ---------------------------------------------------------------- helpers
-    def _where(self, date: str | None, kind: str | None):
-        terms = [{f: v} for f, v in (("date", date), ("kind", kind)) if v]
+    @staticmethod
+    def _where(filters: dict):
+        """Chroma takes one top-level operator, so several terms need $and."""
+        terms = [{f: v} for f, v in filters.items() if v]
         return terms[0] if len(terms) == 1 else ({"$and": terms} if terms else None)
 
-    def _keep(self, date: str | None, kind: str | None) -> list[int]:
+    def _keep(self, filters: dict) -> list[int]:
+        """Same filters for BM25: narrow the corpus before scoring."""
+        active = {f: v for f, v in filters.items() if v}
         return [i for i, c in enumerate(self.chunks)
-                if (not date or c["metadata"]["date"] == date)
-                and (not kind or c["metadata"]["kind"] == kind)]
+                if all(c["metadata"].get(f) == v for f, v in active.items())]
 
     def _row(self, chunk_id: str) -> dict:
         c = self.by_id[chunk_id]
@@ -84,6 +92,7 @@ class RagEngine:
                 "chunk_type": m["chunk_type"], "speakers": m["speakers"],
                 "date": m["date"], "start_time": m["start_time"], "location": m["location"],
                 "kind": m["kind"], "topics": m["topics"], "url": m["url"],
+                "conference_id": m.get("conference_id", ""),
                 "text": c["text"]}
 
     def bm25_explain(self, query: str, chunk_index: int) -> list[dict]:
@@ -121,10 +130,10 @@ class RagEngine:
                     process_inputs=lambda i: {k: v for k, v in i.items()
                                               if k not in ("self", "vec", "keep_ids")},
                     process_outputs=tracing.summarize_hits)
-    def _dense_search(self, vec, pool: int, date, kind, keep_ids: set) -> list[dict]:
+    def _dense_search(self, vec, pool: int, filters: dict, keep_ids: set) -> list[dict]:
         res = self.col.query(query_embeddings=[vec.tolist()],
                              n_results=min(pool, max(1, len(keep_ids))),
-                             where=self._where(date, kind))
+                             where=self._where(filters))
         out = []
         for rank, (cid, dist) in enumerate(zip(res["ids"][0], res["distances"][0]), 1):
             if cid in keep_ids:
@@ -183,9 +192,10 @@ class RagEngine:
                     process_outputs=tracing.summarize_retrieve)
     def retrieve(self, query: str, k: int = 8, pool: int = 30, rrf_k: int = 60,
                  mode: str = "hybrid", date: str | None = None,
-                 kind: str | None = None) -> dict:
+                 kind: str | None = None, conference: str | None = None) -> dict:
         t_all = time.perf_counter()
-        keep_idx = self._keep(date, kind)
+        filters = dict(zip(FILTER_FIELDS, (conference, date, kind)))
+        keep_idx = self._keep(filters)
         keep_ids = {self.chunks[i]["id"] for i in keep_idx}
         timings: dict[str, float] = {}
 
@@ -200,7 +210,7 @@ class RagEngine:
                               "raw_norm": round(raw_norm, 4),
                               "preview": [round(float(x), 4) for x in v[:32]]}
             t = time.perf_counter()
-            dense = self._dense_search(v, pool, date, kind, keep_ids)
+            dense = self._dense_search(v, pool, filters, keep_ids)
             timings["dense_ms"] = (time.perf_counter() - t) * 1000
 
         lex: list[dict] = []
@@ -217,7 +227,7 @@ class RagEngine:
         timings["total_ms"] = (time.perf_counter() - t_all) * 1000
 
         return {"query": query, "mode": mode, "k": k, "pool": pool, "rrf_k": rrf_k,
-                "filters": {"date": date, "kind": kind},
+                "filters": {"conference": conference, "date": date, "kind": kind},
                 "embedding": embedding_info,
                 "timings": {kk: round(v, 1) for kk, v in timings.items()},
                 "dense": dense[:pool], "bm25": lex[:pool],
@@ -231,9 +241,11 @@ class RagEngine:
         names = ", ".join(s["name"] for s in rec["speakers"] if s.get("name")) or "—"
         when = " ".join(x for x in (rec.get("day_of_week"), rec.get("date"),
                                     rec.get("start_time"), rec.get("timezone")) if x)
-        lines = [f"[{n}] {rec['title']}  ({rec['kind']})",
+        lines = [f"[{n}] {rec['title']}  ({rec['kind']}, {rec['conference']} {rec['year']})",
                  f"    Speakers: {names}",
                  f"    When: {when} · {rec.get('duration_minutes') or '?'} min · {rec.get('location') or '?'}"]
+        if rec.get("track"):
+            lines.append(f"    Track: {rec['track']}")
         if rec.get("topics"):
             lines.append(f"    Topics: {', '.join(rec['topics'])}")
         lines.append(f"    URL: {rec['url']}")
@@ -274,5 +286,6 @@ class RagEngine:
             "chunk_types": dict(collections.Counter(c["metadata"]["chunk_type"] for c in self.chunks)),
             "dates": sorted({r["date"] for r in recs if r["date"]}),
             "kinds": dict(collections.Counter(r["kind"] for r in recs)),
+            "conferences": dict(collections.Counter(r.get("conference_id") for r in recs)),
             "locations": sorted({r["location"] for r in recs if r["location"]}),
         }

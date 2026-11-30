@@ -19,6 +19,7 @@ import collections
 import json
 import os
 import pathlib
+import re
 import warnings
 
 from dotenv import load_dotenv
@@ -45,7 +46,8 @@ RESULTS = ROOT / "eval_results.jsonl"
 
 REFUSAL_MARKERS = ("does not", "no session", "not contain", "cannot find", "no talk",
                    "there is no", "not in the", "does not appear", "no speaker",
-                   "not include", "unable to", "no information")
+                   "not include", "unable to", "no information",
+                   "don't have", "do not have")
 
 
 def load_rows(limit: int | None, categories: list[str] | None) -> list[dict]:
@@ -58,6 +60,34 @@ def load_rows(limit: int | None, categories: list[str] | None) -> list[dict]:
 # --------------------------------------------------------------------------
 # exact metrics
 # --------------------------------------------------------------------------
+_TIME_RE = re.compile(r"\b\d{1,2}:\d{2}\b")
+_YEAR_RE = re.compile(r"\b(?:19|20)\d{2}\b")
+
+
+def _norm(s: str) -> str:
+    """Lowercase, drop markdown, and unpad times so '09:00' matches '9:00 AM'."""
+    s = re.sub(r"[*_`]", "", s or "").lower()
+    return re.sub(r"\b0(\d:\d\d)", r"\1", s)
+
+
+def _answer_has(answer: str, want: str) -> bool:
+    """Does the answer actually state this fact?
+
+    Substring matching on bare numbers gives false positives that invert the
+    result: "26" matches inside "2026", and "13" matches inside "13:20". Both
+    scored wrong answers as correct. So a numeric expectation is matched only
+    against text with years and clock times removed, and never inside a longer
+    number.
+    """
+    a, w = _norm(answer), _norm(want)
+    if _TIME_RE.fullmatch(w):
+        return w in a
+    if w.isdigit():
+        stripped = _YEAR_RE.sub(" ", _TIME_RE.sub(" ", a))
+        return re.search(rf"(?<!\d){re.escape(w)}(?!\d)", stripped) is not None
+    return w in a
+
+
 def exact_metrics(row: dict, retrieved_ids: list[str], answer: str) -> dict:
     gold = set(row["gold_session_ids"])
     got = list(dict.fromkeys(retrieved_ids))
@@ -75,6 +105,12 @@ def exact_metrics(row: dict, retrieved_ids: list[str], answer: str) -> dict:
         m["refused"] = float(any(k in low for k in REFUSAL_MARKERS))
     else:
         m["refused"] = None
+
+    # Correctness for computed answers. Recall cannot score these: a correct
+    # count is produced without retrieving anything, so recall reads 0 for a
+    # right answer. Every listed fact must appear in the response.
+    want = row.get("expect_contains") or []
+    m["answer_exact"] = float(all(_answer_has(answer, w) for w in want)) if want else None
     return m
 
 
@@ -86,7 +122,8 @@ def summarize(results: list[dict]) -> None:
     def fmt(v):
         return "  —  " if v is None else f"{v:.3f}"
 
-    keys = [k for k in ("recall", "precision", "mrr", "refused",
+    keys = [k for k in ("recall", "precision", "mrr", "answer_exact", "refused",
+                        "latency_s", "n_tool_calls",
                         "faithfulness", "answer_relevancy",
                         "context_precision", "context_recall")
             if any(r.get(k) is not None for r in results)]
@@ -108,10 +145,13 @@ def summarize(results: list[dict]) -> None:
 # --------------------------------------------------------------------------
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", choices=["rag", "full"], default="rag")
+    ap.add_argument("--mode", choices=["rag", "full", "agent"], default="rag")
     ap.add_argument("--limit", type=int)
     ap.add_argument("--categories", nargs="*")
     ap.add_argument("--no-ragas", action="store_true", help="skip LLM-judged metrics")
+    ap.add_argument("--unscoped", action="store_true",
+                    help="ignore each row's conference and search every conference "
+                         "(measures cross-conference contamination)")
     ap.add_argument("--judge", default=JUDGE_MODEL, help="judge model for ragas metrics")
     a = ap.parse_args()
 
@@ -123,21 +163,48 @@ def main() -> None:
     client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
     sessions = A.load_sessions()
 
-    print(f"running {len(rows)} questions in {a.mode} mode...")
+    agent = None
+    if a.mode == "agent":
+        from agent_runner import AgentRunner
+        agent = AgentRunner()
+
+    print(f"running {len(rows)} questions in {a.mode} mode"
+          f"{' (unscoped: all conferences)' if a.unscoped else ''}...")
     results, samples = [], []
     for i, row in enumerate(rows, 1):
-        r = A.ask(client, a.mode, row["question"], sessions)
-        retrieved_ids = [s["id"] for s in r["sessions"]]
-        contexts = [A.render_session(s, n) for n, s in enumerate(r["sessions"], 1)]
+        conf = None if a.unscoped else row.get("conference")
+        if agent is not None:
+            # The agent chooses its own tools, so "what was retrieved" is
+            # whatever its tool calls surfaced — mapped back to session records
+            # so every mode is scored against the same gold IDs.
+            out = agent.ask(row["question"], conf)
+            retrieved_ids = out["session_ids"]
+            recs = [sessions[s] for s in retrieved_ids if s in sessions]
+            text, latency = out["text"], out["latency_s"]
+            prompt_tokens, n_tools = out["prompt_tokens"], out["n_tool_calls"]
+            # Score the judge against what the agent actually saw.
+            agent_contexts = out["contexts"]
+        else:
+            r = A.ask(client, a.mode, row["question"], sessions, conf)
+            recs = r["sessions"]
+            retrieved_ids = [s["id"] for s in recs]
+            text = r["text"]
+            latency = r["retrieval_s"] + r["generation_s"]
+            prompt_tokens, n_tools = r["prompt_tokens"], 0
+
+        contexts = (agent_contexts if agent is not None
+                    else [A.render_session(s, n) for n, s in enumerate(recs, 1)])
         rec = {**{k: row[k] for k in ("id", "category", "question", "answerable")},
-               "answer": r["text"], "retrieved_ids": retrieved_ids,
-               "prompt_tokens": r["prompt_tokens"],
-               **exact_metrics(row, retrieved_ids, r["text"])}
+               "answer": text, "retrieved_ids": retrieved_ids,
+               "prompt_tokens": prompt_tokens, "latency_s": round(latency, 2),
+               "n_tool_calls": n_tools,
+               **exact_metrics(row, retrieved_ids, text)}
         results.append(rec)
         samples.append({"user_input": row["question"], "retrieved_contexts": contexts,
-                        "response": r["text"], "reference": row["reference"]})
+                        "response": text, "reference": row["reference"]})
         print(f"  [{i}/{len(rows)}] {row['id']} {row['category']:<20} "
-              f"recall={rec['recall'] if rec['recall'] is not None else '-'}")
+              f"recall={rec['recall'] if rec['recall'] is not None else '-':<5} "
+              f"{latency:.1f}s {n_tools} tools")
 
     if not a.no_ragas:
         from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings

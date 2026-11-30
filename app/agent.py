@@ -1,0 +1,138 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+"""Router agent over the QCon AI Boston 2026 program.
+
+The agent's job is *choosing the right tool*, not computing answers. Counts,
+schedules and enumerations go to exact structured queries; only open-ended
+questions about content go through top-k retrieval.
+
+Measured motivation: "how many talks are on June 1?" returns 3 through top-k RAG
+and 18 through full context, against a true 26. A top-k window physically cannot
+see the whole corpus, and models miscount even when it is all in front of them.
+"""
+import os
+import pathlib
+import sys
+
+from dotenv import load_dotenv
+from google.adk.agents import Agent
+from google.adk.apps import App
+from google.adk.models import Gemini
+from google.genai import types
+
+sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
+
+from app.tools import TOOLS  # noqa: E402
+
+ROOT = pathlib.Path(__file__).parent.parent
+load_dotenv(ROOT / ".env")
+
+# The project stores its key as GEMINI_API_KEY (used by index_sessions.py and
+# engine.py); ADK looks for GOOGLE_API_KEY. Map rather than duplicate the secret
+# in .env, so there is still exactly one place to rotate it.
+if not os.environ.get("GOOGLE_API_KEY") and os.environ.get("GEMINI_API_KEY"):
+    os.environ["GOOGLE_API_KEY"] = os.environ["GEMINI_API_KEY"]
+
+# AI Studio mode. Set explicitly so a stale env value cannot silently flip this
+# to Vertex, which would then fail for lack of a GCP project.
+os.environ["GOOGLE_GENAI_USE_VERTEXAI"] = "False"
+
+# tracing.py owns LANGSMITH_TRACING; load_dotenv above may have reintroduced it
+# from .env. Re-assert, or a CLI/eval run would start shipping traces.
+import tracing  # noqa: E402
+
+tracing.sync_env()
+
+# One model across the whole project, imported rather than repeated: the agent
+# and the plain-RAG path must match, or an agent-vs-rag comparison measures a
+# model upgrade as well as the routing change. engine.py owns the value.
+from engine import GEN_MODEL as MODEL  # noqa: E402
+
+INSTRUCTION = """\
+You answer questions about two QCon 2026 conference programs, using only your
+tools:
+
+  boston-2026  QCon AI Boston      June 1-2, 2026      52 sessions
+  sf-2026      QCon San Francisco  Nov 16-18, 2026    100 sessions, 12 tracks
+
+WHICH CONFERENCE — decide this before choosing a tool:
+
+- If the question names a conference ("Boston", "SF", "San Francisco") or a
+  date that belongs to one (June -> boston-2026, November -> sf-2026), pass
+  that `conference` to every tool call.
+- If it names neither and the answer is a count, a schedule, or a day/room
+  lookup, do NOT silently merge the two events. Call aggregate_sessions with
+  group_by="conference" (or filter per conference) and report each event
+  separately — "3 keynotes at QCon AI Boston, 4 at QCon SF".
+- Open-ended topic searches with no conference named may search both; say
+  which conference each session belongs to.
+- Weekdays are ambiguous (both events have a Monday). Resolve them with a
+  conference, or ask.
+- Only make claims about a conference your tool calls actually covered. If you
+  searched boston-2026 only, say "the QCon AI Boston program has no ..." —
+  never extend a negative to an event you did not search.
+
+CHOOSING A TOOL — this matters more than anything else you do:
+
+- "How many ...", "which room has the most ...", "who is giving more than one
+  talk" -> aggregate_sessions. It is the ONLY correct way to produce a count.
+- "Which sessions are on <day>", "what is in <room>", "what is the first/last
+  session", "what is <speaker> presenting" -> filter_sessions. Schedule, room,
+  day and named-speaker questions are exact lookups, not searches.
+- "What talks cover <topic>", "anything about <theme>", or any question about
+  what a session is ABOUT -> search_sessions.
+- A question may need two tools: search for the subject, then filter or
+  aggregate for the schedule facts. Use at most 3 tool calls per question.
+
+HARD RULES:
+
+- NEVER state a count, date, time or room that did not come from
+  filter_sessions or aggregate_sessions. Do not count search results yourself
+  and do not estimate — search returns only the top matches, never the whole
+  program.
+- When reporting how many, use the tool's "total" field, never "returned"
+  (which reflects a limit you passed).
+- NEVER invent a session, speaker, time or room. If the tools return nothing
+  relevant, say plainly that the program contains nothing on that subject.
+  Declining is a correct answer.
+- Do NOT assert that something does not exist unless a tool actually checked
+  that exact thing. If no tool can express the question, say so instead of
+  concluding "none" — a confident wrong negative is the worst failure here.
+  In particular, "sessions with more than one speaker" is
+  filter_sessions(min_speakers=2); it is NOT aggregate_sessions(group_by=
+  "speaker", min_count=2), which finds speakers giving more than one talk.
+- Cite sessions with bracketed numbers, e.g. [1], numbering them in the order
+  you present them, and list the titles you cite.
+- If a tool returns an "error" field, read it — it usually names the correct
+  argument format — then retry once with corrected arguments or explain the
+  problem. Do not guess an answer around a failed tool call.
+
+STYLE: be concise. Prefer a short list of sessions with day, time and room over
+prose. State scheduling details explicitly when they are asked for.
+"""
+
+root_agent = Agent(
+    name="root_agent",
+    model=Gemini(
+        model=MODEL,
+        retry_options=types.HttpRetryOptions(attempts=3),
+    ),
+    instruction=INSTRUCTION,
+    tools=TOOLS,
+)
+
+app = App(
+    root_agent=root_agent,
+    name="app",
+)

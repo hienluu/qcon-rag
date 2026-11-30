@@ -165,9 +165,15 @@
         <span class="val" id="kv">8</span></div>
       <div class="ctl">RRF k <input type="range" id="rrf" min="1" max="200" value="60" />
         <span class="val" id="rrfv">60</span></div>
+      <div class="ctl">conference
+        <select id="conf"><option value="">all</option>
+          <option value="boston-2026">QCon AI Boston</option><option value="sf-2026">QCon SF</option></select>
+      </div>
       <div class="ctl">day
         <select id="date"><option value="">any</option>
-          <option value="2026-06-01">Jun 1</option><option value="2026-06-02">Jun 2</option></select>
+          <option value="2026-06-01">Jun 1</option><option value="2026-06-02">Jun 2</option>
+          <option value="2026-11-16">Nov 16</option><option value="2026-11-17">Nov 17</option>
+          <option value="2026-11-18">Nov 18</option></select>
       </div>
       <div class="ctl">type
         <select id="kind"><option value="">any</option>
@@ -393,7 +399,7 @@ async function run(){
   try{
     const r = await post('/api/retrieve', {query:q, k:+$('#k').value, rrf_k:+$('#rrf').value,
       mode:MODE, date:$('#date').value||null, kind:$('#kind').value||null,
-      thread_id:THREAD_ID});
+      conference:$('#conf').value||null, thread_id:THREAD_ID});
     LAST = r;
     const out = $('#out'); out.innerHTML = '';
     out.appendChild(pipeline(r));
@@ -427,7 +433,7 @@ $('#go').onclick = run;
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
 $('#k').oninput = e => { $('#kv').textContent = e.target.value; };
 $('#rrf').oninput = e => { $('#rrfv').textContent = e.target.value; };
-[$('#k'),$('#rrf'),$('#date'),$('#kind')].forEach(c =>
+[$('#k'),$('#rrf'),$('#conf'),$('#date'),$('#kind')].forEach(c =>
   c.addEventListener('change', () => { if (LAST) run(); }));
 document.querySelectorAll('#mode button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#mode button').forEach(x => x.classList.remove('on'));

@@ -1,0 +1,177 @@
+"""Tools exposed to the router agent.
+
+Three tools, two kinds of answer:
+
+  search_sessions      semantic + lexical retrieval — for "what is this about"
+  filter_sessions      exact metadata filter       — for "which/when/where"
+  aggregate_sessions   exact counts and grouping   — for "how many/who has most"
+
+The split is the whole point of the router. Counting and ordering are computed
+in Python and are exact; only open-ended semantic questions go through top-k
+retrieval, which by construction cannot see the whole corpus.
+
+Each function's **docstring is the schema the model reads** — it is prompt, not
+documentation. Errors are returned rather than raised so the model can recover
+(retry with different arguments, or tell the user) instead of the run dying.
+"""
+from __future__ import annotations
+
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
+
+import sessions as _sessions  # noqa: E402
+from sitemaps import conferences as _conferences  # noqa: E402
+
+_ENGINE = None
+SNIPPET_CHARS = 1200
+
+
+def _engine():
+    """RagEngine is expensive (Chroma + BM25 + client). Build once, reuse."""
+    global _ENGINE
+    if _ENGINE is None:
+        from engine import RagEngine
+        _ENGINE = RagEngine()
+    return _ENGINE
+
+
+def search_sessions(query: str, k: int = 8, date: str = "", kind: str = "",
+                    conference: str = "") -> dict:
+    """Search conference sessions by meaning and keywords.
+
+    Use for open-ended questions about session CONTENT — topics, themes,
+    techniques, or what a talk covers. Do NOT use for counting, for "how many",
+    or for listing everything on a day or in a room: use aggregate_sessions or
+    filter_sessions instead, which are exact.
+
+    Args:
+        query: What to search for, in natural language.
+        k: How many sessions to return. Default 8.
+        date: Optional ISO date filter, e.g. "2026-06-01". Empty means any day.
+        kind: Optional "presentation" or "keynote". Empty means any.
+        conference: "boston-2026" or "sf-2026". Empty searches both.
+
+    Returns:
+        Ranked sessions with the matched text, plus which retriever found each
+        one. If nothing relevant matches, the list is empty — say so rather
+        than inventing an answer.
+    """
+    try:
+        conf = _conferences.resolve(conference)      # raises on an unknown name
+        iso = _sessions.require_date(date, conf)     # raises on a garbage date
+        r = _engine().retrieve(query, k=max(1, min(k, 20)),
+                               date=iso, kind=kind or None, conference=conf)
+        return {
+            "query": query,
+            "returned": len(r["selected"]),
+            "sessions": [{
+                "rank": s["rank"],
+                "session_id": s["session_id"],
+                "conference": s.get("conference_id"),
+                "title": s["title"],
+                "speakers": s["speakers"],
+                "date": s["date"],
+                "start_time": s["start_time"],
+                "location": s["location"],
+                "kind": s["kind"],
+                "topics": s["topics"],
+                "url": s["url"],
+                "matched_on": s["chunk_type"],
+                "found_by": "+".join(x for x, on in
+                                     (("semantic", s.get("dense_rank")),
+                                      ("keyword", s.get("bm25_rank"))) if on),
+                "text": (s["text"] or "")[:SNIPPET_CHARS],
+            } for s in r["selected"]],
+        }
+    except Exception as e:
+        return {"error": f"{type(e).__name__}: {e}", "sessions": []}
+
+
+def filter_sessions(date: str = "", kind: str = "", location: str = "",
+                    speaker: str = "", topic: str = "", sort: str = "time",
+                    limit: int = 0, min_speakers: int = 0,
+                    conference: str = "", track: str = "") -> dict:
+    """List sessions matching exact metadata. Results are exact, not ranked.
+
+    Use for "which sessions are on X", "what is in room Y", "what is the first
+    session on Z", "what is <speaker> presenting". Prefer this over
+    search_sessions whenever the question is about schedule, room, day, or a
+    named speaker rather than subject matter.
+
+    Args:
+        date: ISO date like "2026-06-01". Also accepts "June 1" or a weekday
+            (a weekday needs `conference` — both events have a Monday).
+        kind: "presentation" or "keynote".
+        location: Room name or part of one, e.g. "Metcalf" or "Ballroom".
+        speaker: Speaker name or part of one.
+        topic: Topic or title keyword.
+        sort: "time" (default), "title", or "location".
+        limit: Max sessions to return; 0 means all.
+        min_speakers: Only sessions with at least this many speakers. Use
+            min_speakers=2 for "which sessions have more than one speaker".
+            This is NOT the same as aggregate_sessions(group_by="speaker",
+            min_count=2), which finds speakers giving more than one talk.
+        conference: "boston-2026" or "sf-2026". Empty means both.
+        track: SF track name or part of one, e.g. "Staff+". Boston has no tracks.
+
+    Returns:
+        {"total": N, "returned": M, "sessions": [...]}. `total` is the count
+        BEFORE any limit — report `total` when asked how many, never `returned`.
+    """
+    try:
+        return _sessions.filter_sessions(
+            date=date or None, kind=kind or None, location=location or None,
+            speaker=speaker or None, topic=topic or None,
+            sort=sort or "time", limit=limit or None,
+            min_speakers=min_speakers,
+            conference=conference or None, track=track or None)
+    except Exception as e:
+        return {"error": f"{type(e).__name__}: {e}", "total": 0, "sessions": []}
+
+
+def aggregate_sessions(group_by: str = "", date: str = "", kind: str = "",
+                       location: str = "", speaker: str = "", topic: str = "",
+                       min_count: int = 1, min_speakers: int = 0,
+                       conference: str = "", track: str = "") -> dict:
+    """Count sessions exactly, optionally grouped. Always use this for "how many".
+
+    Never estimate a count from search results — this is the only correct way to
+    answer a counting question.
+
+    Args:
+        group_by: "" for a plain total, or one of "conference", "date",
+            "day_of_week", "kind", "location", "track", "speaker", "topic".
+        date: Optional ISO date filter, e.g. "2026-06-01".
+        kind: Optional "presentation" or "keynote".
+        location: Optional room filter.
+        speaker: Optional speaker filter.
+        topic: Optional topic filter.
+        min_count: Only return groups with at least this many sessions. Use
+            min_count=2 with group_by="speaker" to find speakers giving more
+            than one talk. (For sessions that HAVE several speakers, use
+            filter_sessions(min_speakers=2) instead — a different question.)
+        min_speakers: Only count sessions having at least this many speakers.
+        conference: "boston-2026" or "sf-2026". Empty counts BOTH — use
+            group_by="conference" for a per-event breakdown.
+        track: Optional SF track filter.
+
+    Returns:
+        {"total": N} plus, when grouped, {"groups": [{"key", "count",
+        "sessions"}], "ungrouped": U}. `ungrouped` counts sessions that have no
+        value for the grouped field (many sessions list no topics, and
+        unconference/sponsored slots list no speaker) — they are excluded from groups, not bucketed under a
+        placeholder.
+    """
+    try:
+        return _sessions.aggregate_sessions(
+            group_by=group_by or None, date=date or None, kind=kind or None,
+            location=location or None, speaker=speaker or None,
+            topic=topic or None, min_count=min_count, min_speakers=min_speakers,
+            conference=conference or None, track=track or None)
+    except Exception as e:
+        return {"error": f"{type(e).__name__}: {e}", "total": 0}
+
+
+TOOLS = [search_sessions, filter_sessions, aggregate_sessions]

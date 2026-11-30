@@ -1,0 +1,74 @@
+"""Registry of crawled conferences — the one place that knows per-event paths.
+
+Every conference lands in the same index; `conference_id` is the filter key that
+keeps them apart. Session IDs are prefixed (`boston2026/...`, `sf2026/...`) so
+slugs reused across events cannot collide.
+"""
+from __future__ import annotations
+
+import json
+import pathlib
+
+HERE = pathlib.Path(__file__).parent
+
+CONFERENCES: dict[str, dict] = {
+    "boston-2026": {
+        "name": "QCon AI Boston",
+        "year": 2026,
+        "id_prefix": "boston2026",
+        "url_file": "boston-ai-2026-sessions.txt",
+        "html_dir": "boston-2026",
+        "out": "boston-2026-sessions.jsonl",
+    },
+    "sf-2026": {
+        "name": "QCon San Francisco",
+        "year": 2026,
+        "id_prefix": "sf2026",
+        "url_file": "sf-2026-sessions.txt",
+        "html_dir": "sf-2026",
+        "out": "sf-2026-sessions.jsonl",
+    },
+}
+
+DEFAULT = "boston-2026"
+
+
+def get(conf_id: str) -> dict:
+    if conf_id not in CONFERENCES:
+        raise SystemExit(f"unknown conference {conf_id!r}; known: {', '.join(CONFERENCES)}")
+    return {"id": conf_id, **CONFERENCES[conf_id]}
+
+
+_ALIASES = {"sf": "sf-2026", "san francisco": "sf-2026", "qcon sf": "sf-2026",
+            "boston": "boston-2026", "qcon ai": "boston-2026"}
+
+
+def resolve(value: str | None) -> str | None:
+    """Map what a user or model types ("SF", "QCon San Francisco", "boston-2026")
+    to a conference id. Empty -> None (all conferences). Unknown -> ValueError,
+    never a silent "no filter", which would answer about the wrong event."""
+    if not value or not value.strip():
+        return None
+    v = value.strip().lower()
+    if v in CONFERENCES:
+        return v
+    for cid, c in CONFERENCES.items():
+        if v in (c["id_prefix"], c["name"].lower(), f"{c['name'].lower()} {c['year']}"):
+            return cid
+    for alias, cid in _ALIASES.items():
+        if alias in v:
+            return cid
+    raise ValueError(f"unknown conference {value!r}; use one of: "
+                     + ", ".join(f"{k} ({c['name']})" for k, c in CONFERENCES.items()))
+
+
+def session_files() -> list[pathlib.Path]:
+    """Parsed JSONL for every conference that has been parsed."""
+    return [p for c in CONFERENCES.values() if (p := HERE / c["out"]).exists()]
+
+
+def load_all() -> list[dict]:
+    """All parsed sessions across conferences, in registry order."""
+    return [json.loads(line)
+            for p in session_files()
+            for line in p.read_text().splitlines() if line.strip()]
