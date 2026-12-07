@@ -76,6 +76,27 @@ class Node:
     def paragraphs(self) -> list[str]:
         return [t for p in self.find_all("p") if (t := p.text())]
 
+    def blocks(self) -> list[str]:
+        """Paragraphs, headings and list items in document order.
+
+        paragraphs() alone drops <li> text, and abstracts put their key
+        takeaways in bullet lists. List items keep a "- " marker so they read
+        as a list in chunk text; a <p> inside an <li> is part of that item."""
+        out: list[str] = []
+
+        def visit(n: "Node") -> None:
+            for c in n.children:
+                if not isinstance(c, Node):
+                    continue
+                if c.tag in ("p", "li", "h2", "h3", "h4", "h5"):
+                    if t := c.text():
+                        out.append(f"- {t}" if c.tag == "li" else t)
+                else:
+                    visit(c)
+
+        visit(self)
+        return out
+
     def next_sibling(self, tag):
         """First following sibling with the given tag."""
         if not self.parent:
@@ -138,7 +159,7 @@ def extract_abstract(root: Node) -> list[str]:
     for div in root.find_all("div", cls_has=["prose"]):
         if "mt-4" in div.cls:          # speaker bio, not abstract
             continue
-        if paras := div.paragraphs():
+        if paras := div.blocks():
             return paras
     return []
 
@@ -290,7 +311,7 @@ def sf_speakers(root: Node) -> list[dict]:
 def sf_fields(root: Node, title_el: Node, hero: str | None, year: int) -> dict:
     abstract_card = sf_card(root, "Abstract")
     prose = abstract_card.find("div", cls_has=["prose"]) if abstract_card else None
-    abstract = prose.paragraphs() if prose else []
+    abstract = prose.blocks() if prose else []
     topics_card = sf_card(root, "Topics")
     track_card = sf_card(root, "Part of the track")
     track_el = track_card.find("span") if track_card else None
@@ -315,24 +336,9 @@ def nyc_hero(root: Node) -> Node | None:
 
 
 def nyc_abstract(root: Node) -> list[str]:
-    """Paragraphs, headings and list items in order — takeaways are <li>s."""
     card = sf_card(root, "Abstract")
     prose = card.find("div", cls_has=["prose"]) if card else None
-    out: list[str] = []
-
-    def visit(n: Node) -> None:
-        for c in n.children:
-            if not isinstance(c, Node):
-                continue
-            if c.tag in ("p", "li", "h2", "h3", "h4"):
-                if t := c.text():
-                    out.append(f"- {t}" if c.tag == "li" else t)
-            else:
-                visit(c)
-
-    if prose:
-        visit(prose)
-    return out
+    return prose.blocks() if prose else []
 
 
 def nyc_speakers(root: Node) -> list[dict]:
