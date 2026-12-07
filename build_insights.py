@@ -46,8 +46,11 @@ CACHE = OUT_DIR / ".cache"
 
 EMBED_MODEL = "gemini-embedding-001"
 DIMS = 1536
-# Offline, ~20 calls per build: worth a stronger model than the interactive path.
-INSIGHT_MODEL = "gemini-3.5-flash"
+# Offline, ~20 calls per build: the "quality" tier from llm.py (Gemini flash by
+# default, LLM_MODEL_QUALITY on an OpenAI-compatible endpoint). Embeddings for
+# clustering stay on Gemini either way.
+import llm  # noqa: E402
+INSIGHT_MODEL = llm.model_name("quality")
 AREAS = 8           # top-level areas on the map
 MAX_THEME = 16      # an area bigger than this is split into themes of ~12
 SEED = 7
@@ -286,25 +289,20 @@ def _session_block(i: int, r: dict) -> str:
     return f"[{i}] {r['title']}  ({r['conference']}, {r['kind']})\nSpeakers: {who}\n{ab}"
 
 
-def label_theme(client, members: list[dict], model: str) -> dict:
+def label_theme(members: list[dict], model: str) -> dict:
     """One model call per theme, cached by the exact member set and model."""
     key = hashlib.sha256(("|".join(sorted(r["id"] for r in members)) + model
                           + THEME_PROMPT).encode()).hexdigest()[:24]
     path = CACHE / f"label-{key}.json"
     if path.exists():
         return json.loads(path.read_text())
-    from google.genai import types
     prompt = THEME_PROMPT.format(
         n=len(members),
         sessions="\n\n".join(_session_block(i + 1, r) for i, r in enumerate(members)))
     for attempt in range(3):
         try:
-            resp = client.models.generate_content(
-                model=model, contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json", response_schema=THEME_SCHEMA,
-                    temperature=0.2))
-            out = json.loads(resp.text)
+            out = llm.generate(prompt, model=model, schema=THEME_SCHEMA,
+                               temperature=0.2).json()
             break
         except Exception as e:                          # transient 5xx / bad JSON
             if attempt == 2:
@@ -357,7 +355,7 @@ NAMING_SCHEMA = {
 }
 
 
-def name_pass(client, themes: list[dict], by_id: dict, model: str) -> dict:
+def name_pass(themes: list[dict], by_id: dict, model: str) -> dict:
     """One call that sees every theme, so names come out mutually distinct."""
     block = "\n\n".join(
         f"theme {th['id']} (area {th['area']}, {len(th['sessions'])} talks)\n"
@@ -371,13 +369,8 @@ def name_pass(client, themes: list[dict], by_id: dict, model: str) -> dict:
     if path.exists():
         out = json.loads(path.read_text())
     else:
-        from google.genai import types
-        resp = client.models.generate_content(
-            model=model, contents=prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json", response_schema=NAMING_SCHEMA,
-                temperature=0.2))
-        out = json.loads(resp.text)
+        out = llm.generate(prompt, model=model, schema=NAMING_SCHEMA,
+                           temperature=0.2).json()
         path.write_text(json.dumps(out, indent=1))
     return {"themes": {x["id"]: x["name"] for x in out["themes"]},
             "areas": {x["id"]: x["name"] for x in out["areas"]}}
@@ -430,9 +423,6 @@ def main() -> None:
             print(f"  ! override move skipped: {sid} -> {t}")
     members = {t: [recs[i] for i in np.where(lab == t)[0]] for t in range(k)}
 
-    from google import genai
-    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-
     # neighbours by centroid similarity: the "unexplored nearby" nudge
     sim = C @ C.T
     np.fill_diagonal(sim, -1)
@@ -441,7 +431,7 @@ def main() -> None:
     for t in range(k):
         ms = members[t]
         print(f"  labelling theme {t:2d} ({len(ms)} sessions)")
-        raw = label_theme(client, ms, args.model)
+        raw = label_theme(ms, args.model)
         lab_ = resolve_refs(raw, ms)
         mix: dict[str, int] = {}
         for r in ms:
@@ -461,7 +451,7 @@ def main() -> None:
         })
 
     by_id = {r["id"]: r for r in conferences.load_all()}
-    names = name_pass(client, themes, by_id, args.model)
+    names = name_pass(themes, by_id, args.model)
     for th in themes:
         th["name"] = names["themes"].get(th["id"], th["name"])
         o = ov.get("themes", {}).get(str(th["id"]))

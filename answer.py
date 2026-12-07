@@ -23,10 +23,9 @@ import time
 from dotenv import load_dotenv
 
 import tracing
-from google import genai
-from google.genai import types
 
 ROOT = pathlib.Path(__file__).parent
+import llm
 from engine import GEN_MODEL as MODEL   # single source of truth
 from engine import SYSTEM               # one prompt for CLI and UI paths
 from sitemaps import conferences
@@ -68,22 +67,19 @@ def build_context(mode: str, query: str, sessions: dict[str, dict],
     return ctx, used
 
 
-def ask(client: genai.Client, mode: str, query: str,
+def ask(client, mode: str, query: str,
         sessions: dict[str, dict], conference: str | None = None) -> dict:
     t0 = time.perf_counter()
     ctx, used = build_context(mode, query, sessions, conference)
     t_retrieval = time.perf_counter() - t0
 
     t1 = time.perf_counter()
-    resp = client.models.generate_content(
-        model=MODEL,
-        contents=f"Conference sessions:\n\n{ctx}\n\nQuestion: {query}",
-        config=types.GenerateContentConfig(system_instruction=SYSTEM, temperature=0.0))
+    res = llm.generate(f"Conference sessions:\n\n{ctx}\n\nQuestion: {query}",
+                       system=SYSTEM, temperature=0.0)
     t_gen = time.perf_counter() - t1
 
-    u = resp.usage_metadata
-    return {"mode": mode, "text": (resp.text or "").strip(), "n_sessions": len(used),
-            "prompt_tokens": u.prompt_token_count, "output_tokens": u.candidates_token_count,
+    return {"mode": mode, "text": res.text, "n_sessions": len(used),
+            "prompt_tokens": res.prompt_tokens, "output_tokens": res.output_tokens,
             "retrieval_s": t_retrieval, "generation_s": t_gen, "sessions": used}
 
 
@@ -98,7 +94,7 @@ def main() -> None:
 
     load_dotenv(ROOT / ".env")
     tracing.sync_env()          # CLI path never traces; see tracing.py
-    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+    client = None                    # generation goes through llm.py
     sessions = load_sessions()
 
     for mode in (["rag", "full"] if a.compare else [a.mode]):

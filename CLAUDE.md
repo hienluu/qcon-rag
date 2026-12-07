@@ -17,6 +17,12 @@ to the 0.3 line. Relaxing any one bound breaks `import ragas` at import time.
 - **`tracing.py` owns `LANGSMITH_TRACING`.** Only `server.py` calls
   `tracing.enable()`. Any new `load_dotenv()` call **must** be followed by
   `tracing.sync_env()`, or `.env` will silently re-enable tracing for batch runs.
+- **Generation goes through `llm.py`; embeddings do not.** `LLM_BASE_URL` in
+  `.env` switches all generation (answers, Atlas, theme building, the agent via
+  LiteLLM) to an OpenAI-compatible endpoint; `LLM_PROVIDER=gemini` forces
+  Gemini. Embeddings always stay on `gemini-embedding-001`: the index was built
+  with it, and query vectors from another model would silently mis-rank. Don't
+  call `generate_content` directly in new code.
 - **Embeddings are asymmetric.** Documents use `RETRIEVAL_DOCUMENT`, queries use
   `RETRIEVAL_QUERY`. Mismatching them degrades retrieval with no error.
 - **Truncated MRL dims are not unit-norm.** 1536-d vectors come back at norm

@@ -37,10 +37,10 @@ from typing import Iterator
 ROOT = pathlib.Path(__file__).parent
 INSIGHTS = ROOT / "insights" / "insights.json"
 
-# One call per question, and the synthesis is the product, so flash rather than
-# flash-lite. Thinking set to low: measured 16s -> 7s on the same prompt with
+# One call per question, and the synthesis is the product: the "quality" tier
+# (gemini-3.5-flash by default; LLM_MODEL_QUALITY on an OpenAI endpoint).
+# Gemini thinking set to low: measured 16s -> 7s on the same prompt with
 # comparable output; flash-lite took 2.5s but gave a vaguer headline.
-ASK_MODEL = "gemini-3.5-flash"
 THINKING = "low"
 EVIDENCE = 12            # talks the answer is built from
 CANDIDATES = 36          # retrieval depth; the tail feeds the cross-field bridges
@@ -227,14 +227,9 @@ class Asker:
                                  for i, s in enumerate(evidence)),
             bridges="\n\n".join(_block(n + i + 1, recs[s], self._theme_name(self._theme_of(s)))
                                 for i, s in enumerate(bridges)) or "(none)")
-        from google.genai import types
-        resp = self.engine.client.models.generate_content(
-            model=ASK_MODEL, contents=prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json", response_schema=SCHEMA,
-                temperature=0.3,
-                thinking_config=types.ThinkingConfig(thinking_level=THINKING)))
-        raw = json.loads(resp.text)
+        import llm
+        raw = llm.generate(prompt, tier="quality", schema=SCHEMA,
+                           temperature=0.3, thinking=THINKING).json()
         ids = evidence + bridges
 
         def refs(xs):              # numbers -> session ids; invented numbers dropped

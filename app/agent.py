@@ -127,12 +127,23 @@ STYLE: be concise. Prefer a short list of sessions with day, time and room over
 prose. State scheduling details explicitly when they are asked for.
 """
 
+def _model():
+    """Gemini natively, or any OpenAI-compatible endpoint through LiteLLM —
+    chosen by LLM_PROVIDER, like the rest of the project (see llm.py)."""
+    import llm
+    name = llm.model_name("fast")          # read now, not at engine import time
+    if llm.provider() == "openai":
+        from google.adk.models.lite_llm import LiteLlm
+        # "openai/<name>" routes LiteLLM to an OpenAI-style /chat/completions,
+        # so the base URL can point at OpenAI, vLLM, Ollama, LM Studio, etc.
+        return LiteLlm(model=f"openai/{name}", api_base=llm.base_url(),
+                       api_key=llm.api_key(), num_retries=2)
+    return Gemini(model=name, retry_options=types.HttpRetryOptions(attempts=3))
+
+
 root_agent = Agent(
     name="root_agent",
-    model=Gemini(
-        model=MODEL,
-        retry_options=types.HttpRetryOptions(attempts=3),
-    ),
+    model=_model(),
     instruction=INSTRUCTION,
     tools=TOOLS,
 )

@@ -31,7 +31,10 @@ CHROMA_DIR = ROOT / "chroma"
 COLLECTION = "qcon_sessions"
 
 EMBED_MODEL = "gemini-embedding-001"
-GEN_MODEL = "gemini-3.5-flash-lite"
+# Generation goes through llm.py (Gemini or an OpenAI-compatible endpoint);
+# embeddings below stay on Gemini because the index was built with them.
+import llm  # noqa: E402
+GEN_MODEL = llm.model_name("fast")
 DIMS = 1536
 
 # Metadata fields a query can be narrowed on. One list drives both the Chroma
@@ -263,16 +266,13 @@ class RagEngine:
         prompt = f"Conference sessions:\n\n{ctx}\n\nQuestion: {query}"
 
         t = time.perf_counter()
-        resp = self.client.models.generate_content(
-            model=GEN_MODEL, contents=prompt,
-            config=types.GenerateContentConfig(system_instruction=SYSTEM, temperature=0.0))
+        res = llm.generate(prompt, system=SYSTEM, temperature=0.0)
         ms = (time.perf_counter() - t) * 1000
-        u = resp.usage_metadata
-        return {"answer": (resp.text or "").strip(), "prompt": prompt,
-                "system": SYSTEM, "model": GEN_MODEL,
+        return {"answer": res.text, "prompt": prompt,
+                "system": SYSTEM, "model": res.model,
                 "n_sessions": len(recs), "generation_ms": round(ms, 1),
-                "prompt_tokens": u.prompt_token_count,
-                "output_tokens": u.candidates_token_count,
+                "prompt_tokens": res.prompt_tokens,
+                "output_tokens": res.output_tokens,
                 "trace_url": tracing.trace_url(),
                 "citations": [{"n": i, "session_id": r["id"], "title": r["title"],
                                "url": r["url"]} for i, r in enumerate(recs, 1)]}
@@ -283,6 +283,7 @@ class RagEngine:
         return {
             "sessions": len(recs), "chunks": len(self.chunks),
             "dims": DIMS, "embed_model": EMBED_MODEL, "gen_model": GEN_MODEL,
+            "llm": llm.describe(),
             "chunk_types": dict(collections.Counter(c["metadata"]["chunk_type"] for c in self.chunks)),
             "dates": sorted({r["date"] for r in recs if r["date"]}),
             "kinds": dict(collections.Counter(r["kind"] for r in recs)),

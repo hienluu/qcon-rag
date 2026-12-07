@@ -143,6 +143,22 @@ def wrap_gemini_client(client):
         return client
 
 
+def wrap_openai_client(client):
+    """Same as wrap_gemini_client, for an OpenAI(-compatible) client."""
+    if not (_enabled and HAVE_LANGSMITH):
+        return client
+    try:
+        from langsmith import wrappers
+        return wrappers.wrap_openai(client, tracing_extra={
+            "tags": ["openai-compatible", "qcon-rag"],
+            "metadata": {"integration": "openai"},
+        })
+    except Exception as e:                             # never break startup
+        print(f"[tracing] wrap_openai unavailable ({type(e).__name__}); "
+              "falling back to manual spans")
+        return client
+
+
 def trace_url() -> str | None:
     """Deep link to the current run, for surfacing in the UI."""
     if not _enabled:
