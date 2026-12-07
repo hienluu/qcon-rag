@@ -1,0 +1,275 @@
+#!/usr/bin/env python3
+"""Answering for the Program Atlas: synthesis that nudges, not just responds.
+
+Two kinds of question come in, and they need different machinery:
+
+  lookup     "how many keynotes at NYC", "when is X", "what's in room Y"
+             -> the ADK router agent (app/agent.py), whose filter/aggregate
+                tools are exact. Top-k retrieval cannot count.
+  landscape  "how are teams handling agent memory?"
+             -> hybrid retrieval, then ONE structured model call that groups
+                the evidence by approach and produces the nudges:
+                  bridges      the same problem in a different area of the
+                               program (the cross-field transfer a reader is
+                               least likely to find alone)
+                  follow_ups   the question through the other two role lenses
+                  blind_spot   one question the reader probably hasn't asked
+
+Disagreements and failure stories were dropped from answers until they can be
+checked (each side backed by a verbatim quote from the cited abstract). As
+generated, they were the model's inference from short abstracts, unverified.
+
+The router is a keyword heuristic, not a model call: it is free, instant and
+inspectable, and a miss is cheap (a lookup sent to synthesis still cites real
+talks; synthesis sent to the agent still answers).
+
+  .venv/bin/python ask.py "how are teams testing agents?" --lens director
+"""
+from __future__ import annotations
+
+import json
+import pathlib
+import re
+import time
+from collections import Counter
+from typing import Iterator
+
+ROOT = pathlib.Path(__file__).parent
+INSIGHTS = ROOT / "insights" / "insights.json"
+
+# One call per question, and the synthesis is the product, so flash rather than
+# flash-lite. Thinking set to low: measured 16s -> 7s on the same prompt with
+# comparable output; flash-lite took 2.5s but gave a vaguer headline.
+ASK_MODEL = "gemini-3.5-flash"
+THINKING = "low"
+EVIDENCE = 12            # talks the answer is built from
+CANDIDATES = 36          # retrieval depth; the tail feeds the cross-field bridges
+ABSTRACT_CHARS = 1100
+
+LENSES = {
+    "staff": "a staff engineer: wants HOW it was built — techniques, mechanisms, tools",
+    "architect": "a software architect: wants TRADEOFFS — structure, alternatives, where it breaks",
+    "director": "a director of engineering: wants the ORG view — team shape, adoption, cost, risk",
+}
+
+_LOOKUP = re.compile(r"""(
+    \bhow\ many\b | \bcount\b | \bnumber\ of\b | \blist\ (all|every)\b |
+    \bwhen\ (is|does|are)\b | \bwhat\ time\b | \bwhich\ (room|day|track)\b |
+    \bwhere\ is\b | \bschedule\b | \bagenda\b | \bkeynotes?\b |
+    \b(monday|tuesday|wednesday|thursday|friday)\b |
+    \b(june|november|december)\ \d | \bfirst\ (talk|session)\b | \blast\ (talk|session)\b |
+    \bwho\ is\ (speaking|presenting|giving)\b | \bwhat\ is\ \w+(\ \w+)?\ (presenting|talking\ about)\b
+)""", re.I | re.X)
+
+
+def route(question: str) -> str:
+    return "lookup" if _LOOKUP.search(question) else "landscape"
+
+
+# --------------------------------------------------------------------- schema
+_REFS = {"type": "array", "items": {"type": "integer"}}
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "covered": {"type": "boolean"},
+        "headline": {"type": "string"},
+        "approaches": {"type": "array", "items": {"type": "object", "properties": {
+            "name": {"type": "string"}, "detail": {"type": "string"}, "refs": _REFS},
+            "required": ["name", "detail", "refs"]}},
+        "bridges": {"type": "array", "items": {"type": "object", "properties": {
+            "ref": {"type": "integer"}, "why": {"type": "string"}},
+            "required": ["ref", "why"]}},
+        "blind_spot": {"type": "object", "properties": {
+            "question": {"type": "string"}, "why": {"type": "string"}, "refs": _REFS},
+            "required": ["question", "why", "refs"]},
+        "follow_ups": {"type": "array", "items": {"type": "object", "properties": {
+            "lens": {"type": "string", "enum": list(LENSES)},
+            "question": {"type": "string"}},
+            "required": ["lens", "question"]}},
+    },
+    "required": ["covered", "headline", "approaches",
+                 "bridges", "blind_spot", "follow_ups"],
+}
+
+PROMPT = """\
+You help {lens_desc} learn from the 2026 QCon conference programs (QCon AI
+Boston, QCon San Francisco, QCon AI New York). They asked:
+
+  "{question}"
+
+EVIDENCE talks [1-{n}] were retrieved for the question. BRIDGE candidates
+[{b0}-{b1}] come from other areas of the program.
+
+Rules:
+- Use ONLY these abstracts. An abstract describes what a talk promises, not a
+  proven result: write "X describes ..." / "X argues ...", never "X achieved".
+- Every claim cites talks by number. Never cite a number that isn't listed.
+- covered: false if the evidence does not actually address the question. Then
+  say so in the headline and leave approaches empty; still fill blind_spot and
+  follow_ups with the closest things the program DOES cover.
+- headline: 1-2 sentences that directly answer, written for this reader.
+- approaches: the DISTINCT ways teams tackle it (2-5), each grouping several
+  talks where possible. Skip evidence talks that are off-topic.
+- bridges: 0-2 BRIDGE candidates that solve the SAME underlying problem in a
+  different setting (e.g. durable workflows for agent state). Explain the
+  transferable idea in one sentence. Include none rather than a weak link.
+- blind_spot: one question this reader probably has NOT thought to ask but
+  should, given the evidence — something adjacent that changes the decision.
+  Cite the talks that raise it. Phrase it as a question they could ask next.
+- follow_ups: exactly one question for each of the two OTHER lenses
+  ({other_lenses}), each a natural next question from that role's angle.
+
+EVIDENCE
+{evidence}
+
+BRIDGE CANDIDATES
+{bridges}
+"""
+
+
+def _company(tagline: str | None) -> str:
+    m = re.search(r"@\s*([^,(]+)", tagline or "")
+    return m.group(1).strip() if m else ""
+
+
+def _block(n: int, r: dict, theme_name: str | None) -> str:
+    who = "; ".join(f"{s['name']}" + (f" ({c})" if (c := _company(s.get("tagline"))) else "")
+                    for s in r["speakers"] if s.get("name")) or "no speaker listed"
+    ab = (r.get("abstract") or "").strip()
+    if len(ab) > ABSTRACT_CHARS:
+        ab = ab[:ABSTRACT_CHARS].rsplit(" ", 1)[0] + " ..."
+    th = f" | theme: {theme_name}" if theme_name else ""
+    return f"[{n}] {r['title']} ({r['conference']}{th})\n    {who}\n    {ab}"
+
+
+class Asker:
+    def __init__(self, engine) -> None:
+        self.engine = engine                     # shared RagEngine: one index, one client
+        self.insights = json.loads(INSIGHTS.read_text()) if INSIGHTS.exists() else None
+        self._agent = None
+        self._cache: dict[tuple, list[dict]] = {}
+
+    # ----------------------------------------------------------- helpers
+    def _theme_of(self, sid: str) -> int | None:
+        if not self.insights:
+            return None
+        return (self.insights["sessions"].get(sid) or {}).get("theme")
+
+    def _theme_name(self, tid: int | None) -> str | None:
+        return self.insights["themes"][tid]["name"] if tid is not None and self.insights else None
+
+    def _area(self, tid: int | None) -> int | None:
+        return self.insights["themes"][tid]["area"] if tid is not None and self.insights else None
+
+    # ------------------------------------------------------------- entry
+    def ask(self, question: str, conference: str | None = None,
+            lens: str = "architect") -> Iterator[dict]:
+        """Yields progress events, then one {"type": "answer"} event.
+        Identical questions replay from memory: answers are not free."""
+        lens = lens if lens in LENSES else "architect"
+        key = (question.strip().lower(), conference, lens)
+        if key in self._cache:
+            yield from self._cache[key]
+            return
+        events: list[dict] = []
+        kind = route(question)
+        gen = self._lookup(question, conference) if kind == "lookup" \
+            else self._landscape(question, conference, lens)
+        for ev in gen:
+            events.append(ev)
+            yield ev
+        if events and events[-1].get("type") == "answer":
+            self._cache[key] = events
+
+    # ----------------------------------------------------------- lookups
+    def _lookup(self, question: str, conference: str | None) -> Iterator[dict]:
+        yield {"type": "stage", "stage": "lookup",
+               "detail": "Exact lookup: counting and scheduling go through structured queries"}
+        if self._agent is None:
+            from agent_runner import AgentRunner
+            self._agent = AgentRunner(user_id="atlas")
+        out = self._agent.ask(question, conference)
+        yield {"type": "answer", "kind": "lookup", "question": question,
+               "text": out["text"], "sessions": out["session_ids"][:40],
+               "tool_calls": out["tool_calls"], "latency_s": round(out["latency_s"], 2)}
+
+    # --------------------------------------------------------- landscape
+    def _landscape(self, question: str, conference: str | None,
+                   lens: str) -> Iterator[dict]:
+        t0 = time.perf_counter()
+        scope = "all three programs" if not conference else conference
+        yield {"type": "stage", "stage": "search", "detail": f"Searching {scope}"}
+        r = self.engine.retrieve(question, k=CANDIDATES, pool=60, conference=conference)
+        ranked = [s["session_id"] for s in r["selected"]]
+        recs = self.engine.sessions
+        evidence = ranked[:EVIDENCE]
+
+        # bridge candidates: still relevant, but from areas the evidence barely touches
+        ev_areas = Counter(self._area(self._theme_of(s)) for s in evidence)
+        main_areas = {a for a, n in ev_areas.items() if n >= 2}
+        bridges = [s for s in ranked[EVIDENCE:]
+                   if self._area(self._theme_of(s)) not in main_areas][:5]
+
+        themes = Counter(t for s in evidence if (t := self._theme_of(s)) is not None)
+        yield {"type": "stage", "stage": "found",
+               "detail": f"{len(evidence)} talks across {len(themes)} themes",
+               "themes": [{"id": t, "count": n} for t, n in themes.most_common()]}
+
+        yield {"type": "stage", "stage": "synthesize",
+               "detail": "Grouping the talks by approach"}
+        others = [l for l in LENSES if l != lens]
+        n, nb = len(evidence), len(bridges)
+        prompt = PROMPT.format(
+            lens_desc=LENSES[lens], question=question, n=n,
+            b0=n + 1, b1=n + nb,
+            other_lenses=" and ".join(others),
+            evidence="\n\n".join(_block(i + 1, recs[s], self._theme_name(self._theme_of(s)))
+                                 for i, s in enumerate(evidence)),
+            bridges="\n\n".join(_block(n + i + 1, recs[s], self._theme_name(self._theme_of(s)))
+                                for i, s in enumerate(bridges)) or "(none)")
+        from google.genai import types
+        resp = self.engine.client.models.generate_content(
+            model=ASK_MODEL, contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json", response_schema=SCHEMA,
+                temperature=0.3,
+                thinking_config=types.ThinkingConfig(thinking_level=THINKING)))
+        raw = json.loads(resp.text)
+        ids = evidence + bridges
+
+        def refs(xs):              # numbers -> session ids; invented numbers dropped
+            return [ids[i - 1] for i in xs if 1 <= i <= len(ids)]
+
+        out = {
+            "type": "answer", "kind": "landscape", "question": question,
+            "conference": conference, "lens": lens,
+            "covered": raw["covered"], "headline": raw["headline"],
+            "approaches": [{"name": a["name"], "detail": a["detail"], "sessions": refs(a["refs"])}
+                           for a in raw["approaches"]],
+            # a bridge must point at a bridge candidate, not back into the evidence
+            "bridges": [{"session": ids[b["ref"] - 1], "why": b["why"]}
+                        for b in raw["bridges"] if n < b["ref"] <= n + nb],
+            "blind_spot": {**raw["blind_spot"], "sessions": refs(raw["blind_spot"].get("refs", []))},
+            "follow_ups": [f for f in raw["follow_ups"] if f["lens"] in others],
+            "evidence": evidence,
+            "themes": [{"id": t, "count": c} for t, c in themes.most_common()],
+            "latency_s": round(time.perf_counter() - t0, 2),
+        }
+        out["blind_spot"].pop("refs", None)
+        yield out
+
+
+if __name__ == "__main__":
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("question", nargs="+")
+    ap.add_argument("--lens", default="architect", choices=list(LENSES))
+    ap.add_argument("--conference")
+    a = ap.parse_args()
+    from engine import RagEngine
+    asker = Asker(RagEngine())
+    for ev in asker.ask(" ".join(a.question), a.conference, a.lens):
+        if ev["type"] == "stage":
+            print(f"… {ev['detail']}")
+        else:
+            print(json.dumps({k: v for k, v in ev.items() if k != "type"}, indent=1)[:6000])

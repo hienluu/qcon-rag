@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Program Atlas</title>
+<meta name="description" content="An unofficial map of the QCon 2026 programs: what practitioners are working on and how they approach it." />
+<style>
+  :root{
+    --bg:#f6f5f1; --surface:#ffffff; --surface2:#efede7; --line:#dcd9d0; --line2:#c9c5ba;
+    --fg:#1c1b18; --dim:#5f5c54; --dimmer:#8c887d;
+    --accent:#1f5f8b; --accent-soft:#e3edf4; --warn:#a4461d; --warn-soft:#f8e7dc;
+    --bos:#2b7a9e; --sf:#c9731c; --nyc:#7d4fa8;
+    --radius:10px;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#141412; --surface:#1c1c19; --surface2:#24241f; --line:#33332d; --line2:#45453d;
+      --fg:#ecebe6; --dim:#a8a59b; --dimmer:#77746b;
+      --accent:#7db4dc; --accent-soft:#1d2a33; --warn:#e48a5c; --warn-soft:#33231a;
+      --bos:#5fb3d6; --sf:#e6a05a; --nyc:#b38ad9;
+    }
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 var(--sans)}
+  a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+  button{font:inherit;color:inherit;cursor:pointer}
+  .wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+  @media(max-width:600px){.wrap{padding:0 16px}}
+
+  /* ---------- header */
+  header.top{border-bottom:1px solid var(--line);background:var(--surface)}
+  .top .wrap{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-top:14px;padding-bottom:14px}
+  .brand{display:flex;flex-direction:column;line-height:1.2;text-decoration:none;color:inherit}
+  .brand b{font-family:var(--serif);font-size:22px;font-weight:600;letter-spacing:-.01em}
+  .brand span{font-size:12px;color:var(--dim)}
+  .spacer{flex:1}
+  .seg{display:inline-flex;border:1px solid var(--line2);border-radius:999px;padding:2px;background:var(--surface2)}
+  .seg button{border:0;background:transparent;padding:5px 12px;border-radius:999px;font-size:13px;color:var(--dim)}
+  .seg button[aria-pressed="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12);font-weight:600}
+  .ctl{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim)}
+  .pill{border:1px solid var(--line2);background:transparent;border-radius:999px;padding:5px 11px;font-size:13px}
+  .pill.on{background:var(--warn-soft);border-color:var(--warn);color:var(--warn);font-weight:600}
+
+  /* ---------- intro */
+  .intro{padding:28px 0 8px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+  .intro h1{font-family:var(--serif);font-weight:500;font-size:30px;line-height:1.2;margin:0 0 8px;letter-spacing:-.015em;max-width:760px}
+  .intro p{margin:0;color:var(--dim);max-width:720px}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--dim)}
+  .legend button{border:1px solid transparent;background:none;padding:3px 8px;border-radius:6px;display:flex;align-items:center;gap:6px;color:var(--dim)}
+  .legend button[aria-pressed="true"]{border-color:var(--line2);background:var(--surface);color:var(--fg)}
+  .legend button[aria-pressed="false"].some{opacity:.45}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}
+  @media(max-width:760px){.intro{grid-template-columns:minmax(0,1fr)}.intro h1{font-size:24px}}
+  .trail{font-size:13px;color:var(--dim);padding:10px 0 4px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .meter{width:120px;height:6px;border-radius:3px;background:var(--surface2);overflow:hidden;border:1px solid var(--line)}
+  .meter i{display:block;height:100%;background:var(--accent)}
+
+  /* ---------- map: areas as flex blocks, themes as tiles; both grow with talk count */
+  .map{display:flex;flex-wrap:wrap;gap:14px;padding:14px 0 40px;align-items:flex-start}
+  .area{flex:var(--n) 1 calc(var(--n) * 9px + 220px);min-width:min(260px,100%);border:1px solid var(--line);
+    border-radius:calc(var(--radius) + 4px);background:var(--surface);padding:12px}
+  .area h2{margin:0 2px 10px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);font-weight:600;
+    display:flex;justify-content:space-between;gap:8px}
+  .area h2 input{font:inherit;text-transform:none;letter-spacing:0;color:var(--fg);background:var(--surface2);border:1px solid var(--line2);border-radius:6px;padding:2px 6px;width:100%}
+  .tiles{display:flex;flex-wrap:wrap;gap:8px}
+  .tile{flex:var(--n) 1 calc(var(--n) * 6px + 170px);min-height:calc(var(--n) * 4px + 112px);text-align:left;
+    background:var(--surface2);border:1px solid var(--line);border-radius:var(--radius);padding:12px 12px 10px;
+    display:flex;flex-direction:column;gap:6px;position:relative;min-width:0;transition:border-color .12s, transform .12s, opacity .2s}
+  @media(max-width:600px){.tile{min-height:0;flex-basis:100%}.top .ctl>span{display:none}}
+  .tile:hover{border-color:var(--accent)}
+  .tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .tile .nm{font-family:var(--serif);font-size:18px;line-height:1.2;font-weight:600}
+  .tile .tg{font-size:13px;color:var(--dim);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .tile .ft{margin-top:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dimmer)}
+  .tile .ct{font-family:var(--mono);color:var(--fg);font-size:13px}
+  .tile.seen::after{content:"seen";position:absolute;top:9px;right:10px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--dimmer)}
+  .tile.faded{opacity:.35}
+  .tile .rv{font-family:var(--mono);font-size:11px;color:var(--warn)}
+  .mix{display:flex;height:6px;border-radius:3px;overflow:hidden;flex:1;min-width:40px;background:var(--line)}
+  .mix i{display:block;height:100%}
+  .solo{font-size:11px;color:var(--dim);border:1px dashed var(--line2);border-radius:4px;padding:0 5px}
+
+  /* ---------- theme page */
+  .theme{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:32px;padding:24px 0 60px}
+  @media(max-width:960px){.theme{grid-template-columns:1fr}}
+  .crumbs{font-size:13px;color:var(--dim);margin-bottom:6px}
+  .crumbs a{color:var(--dim)}
+  .theme h1{font-family:var(--serif);font-weight:600;font-size:34px;line-height:1.15;margin:0 0 8px;letter-spacing:-.015em}
+  .theme h1 input,.theme .lede input{font:inherit;color:inherit;width:100%;background:var(--surface);border:1px solid var(--warn);border-radius:6px;padding:2px 8px}
+  .lede{font-size:18px;color:var(--dim);margin:0 0 14px;font-family:var(--serif);font-style:italic}
+  .stats{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--dim);margin-bottom:20px}
+  .stats .mix{max-width:220px;height:8px}
+  .lens{border-left:3px solid var(--accent);background:var(--accent-soft);padding:12px 16px;border-radius:0 var(--radius) var(--radius) 0;margin:0 0 26px}
+  .lens .k{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);font-weight:700}
+  .lens p{margin:4px 0 0;font-size:16px}
+  .lens .others{margin-top:8px;font-size:13px;color:var(--dim)}
+  .lens .others button{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+  section.blk{margin:0 0 30px}
+  section.blk>h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin:0 0 12px;font-weight:700;
+    display:flex;gap:10px;align-items:baseline}
+  section.blk>h3 small{text-transform:none;letter-spacing:0;font-weight:400;color:var(--dimmer);font-size:12px}
+  .summary{font-size:16px;margin:0 0 30px;max-width:70ch}
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+  .card h4{margin:0 0 6px;font-size:15px}
+  .card p{margin:0 0 10px;font-size:14px;color:var(--dim)}
+  .refs{display:flex;flex-direction:column;gap:4px}
+  .ref{all:unset;cursor:pointer;font-size:13px;line-height:1.35;display:flex;gap:7px;align-items:baseline;color:var(--fg)}
+  .ref:hover .t,.ref:focus-visible .t{text-decoration:underline;text-underline-offset:2px}
+  .ref:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+  .ref .dot{transform:translateY(1px)}
+  .tension{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:12px}
+  .tension .q{font-family:var(--serif);font-size:17px;font-weight:600;margin:0 0 12px}
+  .sides{display:grid;grid-template-columns:1fr 1fr;gap:0}
+  .side{padding:0 14px}
+  .side:first-child{padding-left:0;border-right:1px solid var(--line)}
+  .side:last-child{padding-right:0}
+  .side p{margin:0 0 8px;font-size:14px}
+  @media(max-width:640px){.sides{grid-template-columns:1fr}.side{padding:0}.side:first-child{border-right:0;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px}}
+  .lessons{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+  .lessons li{background:var(--warn-soft);border-radius:var(--radius);padding:12px 14px}
+  .lessons li p{margin:0 0 6px}
+  .talks{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+  .talks li{border-bottom:1px solid var(--line);padding:10px 0;display:flex;gap:10px;align-items:flex-start}
+  .talks .main{flex:1;min-width:0}
+  .talks .ttl{all:unset;cursor:pointer;font-weight:600;line-height:1.35}
+  .talks .ttl:hover,.talks .ttl:focus-visible{text-decoration:underline;text-underline-offset:2px}
+  .talks .who{font-size:13px;color:var(--dim)}
+  .talks .misfit{font-size:11px;color:var(--warn);border:1px solid var(--warn);border-radius:4px;padding:0 5px;margin-left:6px;white-space:nowrap}
+  .talks select{font:inherit;font-size:12px;max-width:180px;background:var(--surface);color:var(--fg);border:1px solid var(--line2);border-radius:6px;padding:2px 4px}
+  .badge{font-size:11px;font-weight:700;letter-spacing:.04em;border-radius:4px;padding:1px 6px;color:#fff;white-space:nowrap;flex:none}
+
+  aside.rail{display:flex;flex-direction:column;gap:20px}
+  @media(min-width:961px){aside.rail{position:sticky;top:16px;align-self:start}}
+  .rail h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin:0 0 4px;font-weight:700}
+  .rail .why{font-size:12px;color:var(--dimmer);margin:0 0 10px}
+  .nudge{all:unset;cursor:pointer;display:block;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;margin-bottom:8px}
+  .nudge:hover,.nudge:focus-visible{border-color:var(--accent)}
+  .nudge b{display:block;font-size:14px}
+  .nudge span{font-size:12px;color:var(--dim)}
+  .nudge .new{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);font-weight:700;margin-bottom:2px}
+  .companies{display:flex;flex-wrap:wrap;gap:6px}
+  .companies span{font-size:12px;border:1px solid var(--line2);border-radius:999px;padding:2px 9px;color:var(--dim)}
+
+  /* ---------- session dialog */
+  dialog{border:0;border-radius:14px;padding:0;max-width:720px;width:calc(100% - 32px);background:var(--surface);color:var(--fg);
+    box-shadow:0 20px 60px rgba(0,0,0,.35)}
+  dialog::backdrop{background:rgba(20,18,14,.55)}
+  .dlg{padding:22px 24px 24px;max-height:85vh;overflow:auto}
+  .dlg h2{font-family:var(--serif);font-size:24px;line-height:1.2;margin:8px 0 10px}
+  .dlg .when{font-size:13px;color:var(--dim);margin-bottom:14px}
+  .dlg .abs p{margin:0 0 10px}
+  .dlg .note{font-size:12px;color:var(--dimmer);margin:4px 0 14px}
+  .spk{display:flex;gap:10px;align-items:center;margin:0 0 10px}
+  .spk img,.spk .ini{width:40px;height:40px;border-radius:50%;object-fit:cover;flex:none;background:var(--surface2);
+    display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--dim);font-size:14px}
+  .spk div{font-size:13px;color:var(--dim);line-height:1.35}
+  .spk b{color:var(--fg);font-size:14px}
+  .dlg .close{float:right;border:1px solid var(--line2);background:none;border-radius:8px;padding:4px 10px}
+  .dlg .foot{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:14px}
+
+  /* ---------- review bar */
+  .reviewbar{position:fixed;left:0;right:0;bottom:0;background:var(--warn-soft);border-top:1px solid var(--warn);
+    padding:10px 0;font-size:14px;z-index:5}
+  .reviewbar .wrap{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .reviewbar button{border:1px solid var(--warn);background:var(--surface);border-radius:8px;padding:5px 12px}
+  .reviewbar button.primary{background:var(--warn);color:#fff;font-weight:600}
+  .reviewbar code{font-family:var(--mono);font-size:12px}
+  body.reviewing{padding-bottom:70px}
+
+  /* ---------- asking */
+  .askbox{display:flex;gap:8px;align-items:stretch;background:var(--surface);border:1px solid var(--line2);
+    border-radius:12px;padding:6px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+  .askbox:focus-within{border-color:var(--accent)}
+  .askbox input{flex:1;min-width:0;border:0;background:transparent;color:var(--fg);font:inherit;font-size:17px;padding:8px 10px}
+  .askbox input:focus{outline:none}
+  .askbox select{border:0;background:var(--surface2);color:var(--dim);font:inherit;font-size:13px;border-radius:8px;padding:0 8px;max-width:150px}
+  .askbox button{border:0;background:var(--accent);color:#fff;font-weight:600;border-radius:8px;padding:0 16px}
+  @media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .askbox button{color:#0d1a24}}
+  .askbox.small input{font-size:14px;padding:5px 8px}
+  .askbox.small{padding:4px;border-radius:10px;flex:1;max-width:520px}
+  .askbox.small button{padding:0 12px;font-size:13px}
+  @media(max-width:600px){.askbox select{display:none}}
+  .hero-ask{margin:18px 0 6px;max-width:820px}
+  .examples{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;max-width:900px}
+  .examples button{border:1px solid var(--line2);background:transparent;border-radius:999px;padding:5px 12px;font-size:13px;color:var(--dim);text-align:left}
+  .examples button:hover{border-color:var(--accent);color:var(--fg)}
+  .examples .lbl{font-size:12px;color:var(--dimmer);align-self:center;margin-right:2px}
+  .stages{list-style:none;padding:0;margin:8px 0 24px;display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--dim)}
+  .stages li{display:flex;gap:8px;align-items:center}
+  .stages li.done::before{content:"✓";color:var(--accent);font-weight:700;width:14px}
+  .stages li.now::before{content:"";width:12px;height:12px;border:2px solid var(--line2);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin:0 1px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media(prefers-reduced-motion:reduce){.stages li.now::before{animation:none}}
+  .headline{font-size:19px;line-height:1.5;margin:4px 0 0;font-family:var(--serif)}
+  .notcovered{background:var(--warn-soft);border-radius:var(--radius);padding:12px 14px;margin:0 0 22px;font-size:14px}
+  .themechips{display:flex;flex-wrap:wrap;gap:8px}
+  .themechips button{border:1px solid var(--line2);background:var(--surface);border-radius:8px;padding:6px 10px;font-size:13px;text-align:left}
+  .themechips button:hover{border-color:var(--accent)}
+  .themechips small{color:var(--dimmer);margin-left:4px}
+  .themechips .new{color:var(--accent);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-left:6px}
+  .blind{background:var(--surface);border:1px solid var(--accent);border-radius:var(--radius);padding:12px}
+  .blind .q{all:unset;cursor:pointer;display:block;font-family:var(--serif);font-size:17px;font-weight:600;line-height:1.3;margin:0 0 6px;color:var(--fg)}
+  .blind .q:hover,.blind .q:focus-visible{text-decoration:underline;text-underline-offset:3px}
+  .blind p{margin:0 0 8px;font-size:13px;color:var(--dim)}
+  .bridge{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;margin-bottom:8px}
+  .bridge p{margin:6px 0 0;font-size:13px;color:var(--dim)}
+  .follow{all:unset;cursor:pointer;display:block;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;margin-bottom:8px;font-size:14px}
+  .follow:hover,.follow:focus-visible{border-color:var(--accent)}
+  .follow .who{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--dimmer);font-weight:700;margin-bottom:2px}
+  .prose{font-size:16px;max-width:70ch}
+  .prose p{margin:0 0 10px}
+  .meta{font-size:12px;color:var(--dimmer);margin-top:18px}
+  .recent{font-size:13px;color:var(--dim);margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .recent a{color:var(--dim)}
+
+  footer{border-top:1px solid var(--line);padding:18px 0 30px;font-size:12px;color:var(--dimmer)}
+  .empty{padding:60px 0;color:var(--dim)}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#/"><b>Program Atlas</b><span>An unofficial map of the QCon 2026 programs</span></a>
+    <div class="spacer"></div>
+    <form class="askbox small" id="head-ask" role="search" hidden>
+      <input name="q" type="search" placeholder="Ask about the programs…" aria-label="Ask a question" autocomplete="off">
+      <button type="submit">Ask</button>
+    </form>
+    <div class="ctl"><span id="lens-label">I'm a</span>
+      <div class="seg" role="group" aria-labelledby="lens-label" id="lens"></div>
+    </div>
+    <button class="pill" id="review-toggle" hidden>Review</button>
+  </div>
+</header>
+
+<main id="view" class="wrap"></main>
+
+<footer><div class="wrap">
+  Unofficial. Not affiliated with QCon or InfoQ. Built from the public session pages of
+  <a href="https://boston.qcon.ai">QCon AI Boston</a>, <a href="https://qconsf.com">QCon San Francisco</a> and
+  <a href="https://newyork.qcon.ai">QCon AI New York</a>. Themes and approaches are summarised by a model
+  from talk abstracts, which describe what a talk promises rather than what it showed. <a href="/explorer">Retrieval explorer</a>
+</div></footer>
+
+<dialog id="dlg"><div class="dlg" id="dlg-body"></div></dialog>
+<div class="reviewbar" id="reviewbar" hidden><div class="wrap" id="reviewbar-body"></div></div>
+
+<script>
+const $ = (s, el=document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('atlas.'+k); return v == null ? d : JSON.parse(v); }catch{ return d; } },
+  set(k, v){ try{ localStorage.setItem('atlas.'+k, JSON.stringify(v)); }catch{} },
+};
+
+const LENSES = [
+  {id:'staff', label:'Staff engineer', short:'staff engineers'},
+  {id:'architect', label:'Architect', short:'architects'},
+  {id:'director', label:'Director', short:'directors'},
+];
+const CONF = {
+  'boston-2026': {short:'BOS', label:'QCon AI Boston', when:'Jun 1–2', color:'var(--bos)'},
+  'sf-2026':     {short:'SF',  label:'QCon San Francisco', when:'Nov 16–18', color:'var(--sf)'},
+  'nyc-2026':    {short:'NYC', label:'QCon AI New York', when:'Dec 15–16', color:'var(--nyc)'},
+};
+
+// Starting points per role. The map is the browse path; these are the ask path.
+const EXAMPLES = {
+  staff: ['How are teams giving agents durable memory and state?',
+          'How do teams test agents before they reach production?',
+          'What does a production agent harness actually contain?'],
+  architect: ['Frontier models or swarms of smaller open models?',
+              'Where should verification live when agents write most of the code?',
+              'How are teams isolating agents that can act on production systems?'],
+  director: ['How are companies measuring the ROI of AI coding tools?',
+             'How are engineering orgs restructuring around AI?',
+             'What goes wrong when teams roll out agents too fast?'],
+};
+
+// Disagreements and failure stories are hidden until they can be verified:
+// today they are a model's reading of abstracts, with nothing checking that a
+// cited talk holds the position attributed to it. The theme data still has them.
+const SHOW_TENSIONS_AND_LESSONS = false;
+
+let D = null;                                     // /api/insights payload
+const S = {
+  lens: store.get('lens', 'architect'),
+  confs: new Set(Object.keys(CONF)),              // conference focus on the map
+  seen: new Set(store.get('seen', [])),
+  review: false,
+  edits: {themes:{}, areas:{}, moves:{}},
+};
+const canReview = ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+
+// ---------------------------------------------------------------- helpers
+const theme = id => D.themes[id];
+const sess = id => D.session_index[id];
+const themeName = th => S.edits.themes[th.id]?.name ?? th.name;
+const themeTag  = th => S.edits.themes[th.id]?.tagline ?? th.tagline;
+const areaName  = a  => S.edits.areas[a.id] ?? a.name;
+const confDot = cid => `<span class="dot" style="background:${CONF[cid]?.color}" aria-hidden="true"></span>`;
+const confBadge = cid => `<span class="badge" style="background:${CONF[cid]?.color}">${CONF[cid]?.short}</span>`;
+
+function mixBar(mix){
+  const tot = Object.values(mix).reduce((a,b)=>a+b, 0) || 1;
+  const label = Object.entries(mix).map(([c,n]) => `${CONF[c].short} ${n}`).join(', ');
+  return `<span class="mix" role="img" aria-label="${esc(label)}">` +
+    Object.keys(CONF).filter(c => mix[c]).map(c =>
+      `<i style="width:${100*mix[c]/tot}%;background:${CONF[c].color}"></i>`).join('') + `</span>`;
+}
+
+function focusCount(th){
+  return th.sessions.filter(id => S.confs.has(sess(id).conference_id)).length;
+}
+
+function speakersLine(s){
+  return s.speakers.map(p => {
+    const co = (p.tagline || '').match(/@\s*([^,(]+)/);
+    return esc(p.name) + (co ? ` <span style="color:var(--dimmer)">· ${esc(co[1].trim())}</span>` : '');
+  }).join(', ') || '<i>no speaker listed</i>';
+}
+
+function refList(ids){
+  return `<div class="refs">` + ids.map(id => {
+    const s = sess(id); if(!s) return '';
+    return `<button class="ref" data-s="${esc(id)}">${confDot(s.conference_id)}<span class="t">${esc(s.title)}</span></button>`;
+  }).join('') + `</div>`;
+}
+
+function markSeen(id){
+  S.seen.add(id); store.set('seen', [...S.seen]);
+}
+
+// ---------------------------------------------------------------- header
+function renderLens(){
+  $('#lens').innerHTML = LENSES.map(l =>
+    `<button data-lens="${l.id}" aria-pressed="${S.lens===l.id}">${l.label}</button>`).join('');
+}
+$('#lens').addEventListener('click', e => {
+  const b = e.target.closest('button[data-lens]'); if(!b) return;
+  S.lens = b.dataset.lens; store.set('lens', S.lens); renderLens(); route();
+});
+
+// ---------------------------------------------------------------- map
+function renderMap(){
+  const total = Object.keys(D.sessions).filter(id => D.sessions[id].theme != null).length;
+  const legend = Object.entries(CONF).map(([cid,c]) => {
+    const on = S.confs.has(cid);
+    return `<button data-conf="${cid}" aria-pressed="${on}" class="${S.confs.size<3?'some':''}">${confDot(cid)}${c.label} <span style="color:var(--dimmer)">${c.when}</span></button>`;
+  }).join('');
+  const seen = D.themes.filter(t => S.seen.has(t.id)).length;
+
+  const areas = [...D.areas].sort((a,b) =>
+    b.themes.reduce((n,t)=>n+theme(t).sessions.length,0) - a.themes.reduce((n,t)=>n+theme(t).sessions.length,0));
+
+  $('#view').innerHTML = `
+    <div class="intro">
+      <div>
+        <h1>What ${total} practitioner talks across three QCon programs say engineering teams are working on.</h1>
+        <p>Talks are grouped by what they're about, not by track or day. Open a theme to see the distinct approaches teams take and who is presenting them. Or ask.</p>
+        <form class="askbox hero-ask" id="hero-ask" role="search">
+          <input name="q" type="search" placeholder="How are other teams handling…" aria-label="Ask a question" autocomplete="off">
+          <select name="c" aria-label="Which conference">${scopeOptions()}</select>
+          <button type="submit">Ask</button>
+        </form>
+        <div class="examples"><span class="lbl">For ${LENSES.find(l=>l.id===S.lens).short}:</span>
+          ${EXAMPLES[S.lens].map(q => `<button data-ask="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+        ${recentHtml()}
+      </div>
+      <div class="legend" role="group" aria-label="Focus on conferences">${legend}</div>
+    </div>
+    <div class="trail">
+      <span>You've opened ${seen} of ${D.themes.length} themes</span>
+      <span class="meter" aria-hidden="true"><i style="width:${100*seen/D.themes.length}%"></i></span>
+      ${seen && seen < D.themes.length ? `<span>Themes you haven't opened carry no “seen” mark.</span>` : ''}
+    </div>
+    <div class="map">${areas.map(renderArea).join('')}</div>`;
+}
+
+function renderArea(a){
+  const n = a.themes.reduce((s,t)=>s+theme(t).sessions.length, 0);
+  const tiles = [...a.themes].sort((x,y)=>theme(y).sessions.length-theme(x).sessions.length).map(tid => {
+    const th = theme(tid), f = focusCount(th);
+    const only = Object.keys(th.conference_mix);
+    return `<button class="tile ${S.seen.has(tid)?'seen':''} ${f===0?'faded':''}" style="--n:${th.sessions.length}" data-theme="${tid}">
+      ${S.review ? `<span class="rv">#${tid}${th.misfits.length?` · ${th.misfits.length} ⚠`:''}</span>` : ''}
+      <span class="nm">${esc(themeName(th))}</span>
+      <span class="tg">${esc(themeTag(th))}</span>
+      <span class="ft"><span class="ct">${S.confs.size<3 ? `${f}<span style="color:var(--dimmer)">/${th.sessions.length}</span>` : th.sessions.length}</span> talks
+        ${mixBar(th.conference_mix)}
+        ${only.length===1 ? `<span class="solo">${CONF[only[0]].short} only</span>` : ''}</span>
+    </button>`;
+  }).join('');
+  const head = S.review
+    ? `<input data-area="${a.id}" value="${esc(areaName(a))}" aria-label="Area name">`
+    : `<span>${esc(areaName(a))}</span><span>${n}</span>`;
+  return `<section class="area" style="--n:${n}"><h2>${head}</h2><div class="tiles">${tiles}</div></section>`;
+}
+
+// ---------------------------------------------------------------- theme
+function renderTheme(tid){
+  const th = theme(tid);
+  if(!th){ $('#view').innerHTML = `<p class="empty">No such theme. <a href="#/">Back to the map</a></p>`; return; }
+  markSeen(tid);
+  const area = D.areas.find(a => a.id === th.area);
+  const lens = LENSES.find(l => l.id === S.lens);
+  const others = LENSES.filter(l => l.id !== S.lens);
+  const companies = {};
+  th.sessions.forEach(id => (sess(id).companies||[]).forEach(c => companies[c] = (companies[c]||0)+1));
+  const topCos = Object.entries(companies).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,14);
+  const misfits = new Set(th.misfits);
+
+  const title = S.review
+    ? `<h1><input id="ed-name" value="${esc(themeName(th))}" aria-label="Theme name"></h1>
+       <p class="lede"><input id="ed-tag" value="${esc(themeTag(th))}" aria-label="Theme tagline"></p>`
+    : `<h1>${esc(themeName(th))}</h1><p class="lede">${esc(themeTag(th))}</p>`;
+
+  const approaches = th.approaches.length ? `
+    <section class="blk"><h3>How teams approach it <small>${th.approaches.length} distinct approaches</small></h3>
+      <div class="cards">${th.approaches.map(a => `
+        <div class="card"><h4>${esc(a.name)}</h4><p>${esc(a.detail)}</p>${refList(a.sessions)}</div>`).join('')}
+      </div></section>` : '';
+
+  const tensions = SHOW_TENSIONS_AND_LESSONS && th.tensions.length ? `
+    <section class="blk"><h3>Where speakers disagree <small>positions taken in the abstracts</small></h3>
+      ${th.tensions.map(t => `<div class="tension"><p class="q">${esc(t.question)}</p>
+        <div class="sides">${t.sides.slice(0,2).map(sd => `<div class="side"><p>${esc(sd.position)}</p>${refList(sd.sessions)}</div>`).join('')}</div>
+        ${t.sides.length > 2 ? t.sides.slice(2).map(sd => `<div class="side" style="margin-top:12px;border:0;padding:0"><p>${esc(sd.position)}</p>${refList(sd.sessions)}</div>`).join('') : ''}
+      </div>`).join('')}
+    </section>` : '';
+
+  const lessons = SHOW_TENSIONS_AND_LESSONS && th.lessons.length ? `
+    <section class="blk"><h3>What went wrong <small>failure stories and anti-patterns</small></h3>
+      <ul class="lessons">${th.lessons.map(l => `<li><p>${esc(l.lesson)}</p>${refList(l.sessions)}</li>`).join('')}</ul>
+    </section>` : '';
+
+  const moveOpts = cur => D.themes.map(t =>
+    `<option value="${t.id}" ${t.id===cur?'selected':''}>${t.id===cur?'stay: ':'→ '}${esc(themeName(t))}</option>`).join('');
+  const talks = `
+    <section class="blk"><h3>All talks <small>most typical of the theme first</small></h3>
+      <ul class="talks">${th.sessions.map(id => {
+        const s = sess(id), moved = S.edits.moves[id];
+        return `<li>${confBadge(s.conference_id)}<div class="main">
+          <button class="ttl" data-s="${esc(id)}">${esc(s.title)}</button>
+          ${S.review && misfits.has(id) ? `<span class="misfit" title="The model thinks this talk does not belong here">may not belong</span>` : ''}
+          <div class="who">${speakersLine(s)}${s.kind==='keynote' ? ' · keynote' : ''}</div></div>
+          ${S.review ? `<select data-move="${esc(id)}" aria-label="Move talk to theme">${moveOpts(moved ?? tid)}</select>` : ''}
+        </li>`;}).join('')}
+      </ul></section>`;
+
+  const near = th.neighbors.map(n => theme(n)).sort((a,b) => S.seen.has(a.id) - S.seen.has(b.id));
+  const sameArea = area.themes.filter(t => t !== tid && !th.neighbors.includes(t)).map(theme);
+  const nudge = (t, why) => `<button class="nudge" data-theme="${t.id}">
+      ${S.seen.has(t.id)?'':'<span class="new">Not explored yet</span>'}<b>${esc(themeName(t))}</b>
+      <span>${why || esc(themeTag(t))}</span></button>`;
+
+  $('#view').innerHTML = `
+    <div class="theme">
+      <article>
+        <div class="crumbs"><a href="#/">Map</a> › ${esc(areaName(area))}</div>
+        ${title}
+        <div class="stats"><span><b>${th.sessions.length}</b> talks</span>${mixBar(th.conference_mix)}
+          <span>${Object.entries(th.conference_mix).map(([c,n]) => `${CONF[c].short} ${n}`).join(' · ')}</span></div>
+        <div class="lens"><div class="k">For ${lens.short}</div><p>${esc(th.lenses[S.lens])}</p>
+          <div class="others">The same theme looks different to
+            ${others.map(o => `<button data-lens-peek="${o.id}">${o.short}</button>`).join(' and ')}.</div></div>
+        <p class="summary">${esc(th.summary)}</p>
+        ${approaches}${tensions}${lessons}${talks}
+      </article>
+      <aside class="rail">
+        <div><h3>Nearby</h3><p class="why">Themes whose talks are closest to this one.</p>
+          ${near.map(t => nudge(t)).join('')}</div>
+        ${sameArea.length ? `<div><h3>Also in ${esc(areaName(area))}</h3>${sameArea.map(t => nudge(t)).join('')}</div>` : ''}
+        ${topCos.length ? `<div><h3>Who's presenting</h3><p class="why">Companies from speaker titles.</p>
+          <div class="companies">${topCos.map(([c,n]) => `<span>${esc(c)}${n>1?` ×${n}`:''}</span>`).join('')}</div></div>` : ''}
+      </aside>
+    </div>`;
+  window.scrollTo(0, 0);
+}
+
+// ---------------------------------------------------------------- asking
+const answers = new Map();                        // in-page cache: back/forward is instant
+
+function scopeOptions(sel){
+  const cur = sel ?? (S.confs.size === 1 ? [...S.confs][0] : '');
+  return `<option value="">All three programs</option>` + Object.entries(CONF).map(([cid,c]) =>
+    `<option value="${cid}" ${cur===cid?'selected':''}>${c.label}</option>`).join('');
+}
+
+function recentHtml(){
+  const r = store.get('recent', []);
+  if(!r.length) return '';
+  return `<div class="recent"><span>Recently asked:</span>${r.slice(0,4).map(x =>
+    `<a href="${askHref(x.q, x.c)}">${esc(x.q)}</a>`).join('<span aria-hidden="true">·</span>')}</div>`;
+}
+
+function askHref(q, c){
+  const p = new URLSearchParams({q}); if(c) p.set('c', c);
+  return '#/ask?' + p.toString();
+}
+
+function ask(q, c){
+  q = (q || '').trim(); if(!q) return;
+  const r = store.get('recent', []).filter(x => x.q !== q);
+  r.unshift({q, c: c || ''}); store.set('recent', r.slice(0, 8));
+  location.hash = askHref(q, c);
+}
+
+document.addEventListener('submit', e => {
+  if(!['hero-ask','head-ask'].includes(e.target.id)) return;
+  e.preventDefault();
+  const f = new FormData(e.target);
+  ask(f.get('q'), f.get('c') || (S.confs.size === 1 ? [...S.confs][0] : ''));
+});
+
+let es = null;                                     // the in-flight EventSource
+function renderAsk(params){
+  const q = params.get('q') || '', c = params.get('c') || '';
+  const key = `${q}|${c}|${S.lens}`;
+  if(es){ es.close(); es = null; }
+  const scope = c ? CONF[c]?.label : 'all three programs';
+  $('#view').innerHTML = `
+    <div class="theme">
+      <article id="ans">
+        <div class="crumbs"><a href="#/">Map</a> › Question · ${esc(scope)}</div>
+        <h1>${esc(q)}</h1>
+        <ul class="stages" id="stages"><li class="now">Starting…</li></ul>
+      </article>
+      <aside class="rail" id="ans-rail"></aside>
+    </div>`;
+  window.scrollTo(0, 0);
+  if(answers.has(key)){ showAnswer(answers.get(key)); return; }
+
+  const stages = [];
+  const p = new URLSearchParams({q, lens: S.lens}); if(c) p.set('conference', c);
+  es = new EventSource('/api/ask?' + p.toString());
+  es.onmessage = m => {
+    const ev = JSON.parse(m.data);
+    if(ev.type === 'stage'){
+      stages.push(ev.detail);
+      $('#stages').innerHTML = stages.map((s,i) =>
+        `<li class="${i === stages.length-1 ? 'now' : 'done'}">${esc(s)}</li>`).join('');
+    } else if(ev.type === 'answer'){
+      es.close(); es = null; answers.set(key, ev); showAnswer(ev);
+    } else if(ev.type === 'error'){
+      es.close(); es = null;
+      $('#stages').outerHTML = `<p class="notcovered">Something went wrong: ${esc(ev.detail)}</p>`;
+    }
+  };
+  // EventSource retries forever on a dropped connection; one failure is enough here.
+  es.onerror = () => { if(es){ es.close(); es = null;
+    const st = $('#stages'); if(st) st.outerHTML = `<p class="notcovered">Lost the connection to the server. Is it still running?</p>`; } };
+}
+
+function themeChips(list){
+  return `<div class="themechips">${list.map(({id, count}) => { const t = theme(id); return t ? `
+    <button data-theme="${id}">${esc(themeName(t))}<small>${count} talk${count===1?'':'s'}</small>${S.seen.has(id)?'':'<span class="new">new to you</span>'}</button>` : ''; }).join('')}</div>`;
+}
+
+function mdLite(text){
+  // the agent writes light markdown: bold, numbered and bulleted lists
+  return text.split(/\n{2,}/).map(par => '<p>' + esc(par)
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+    .replace(/\n/g, '<br>') + '</p>').join('');
+}
+
+function talkList(ids){
+  return `<ul class="talks">${ids.map(id => { const s = sess(id); if(!s) return ''; return `
+    <li>${confBadge(s.conference_id)}<div class="main"><button class="ttl" data-s="${esc(id)}">${esc(s.title)}</button>
+      <div class="who">${speakersLine(s)}${s.kind==='keynote' ? ' · keynote' : ''}</div></div></li>`; }).join('')}</ul>`;
+}
+
+function showAnswer(a){
+  const art = $('#ans'), rail = $('#ans-rail');
+  const head = art.querySelector('h1').outerHTML, crumbs = art.querySelector('.crumbs').outerHTML;
+  const lens = LENSES.find(l => l.id === (a.lens || S.lens));
+
+  if(a.kind === 'lookup'){
+    art.innerHTML = crumbs + head + `
+      <div class="prose">${mdLite(a.text)}</div>
+      ${a.sessions.length ? `<section class="blk" style="margin-top:24px"><h3>Talks this came from <small>exact lookup, ${a.sessions.length} talk${a.sessions.length===1?'':'s'}</small></h3>${talkList(a.sessions.slice(0,20))}</section>` : ''}
+      <p class="meta">Answered with exact schedule queries (${a.tool_calls.map(t => esc(t.name)).join(', ') || 'no tools'}) in ${a.latency_s}s.</p>`;
+    const th = {};
+    a.sessions.forEach(id => { const t = sess(id)?.theme; if(t != null) th[t] = (th[t]||0)+1; });
+    const list = Object.entries(th).map(([id,count]) => ({id:+id, count})).sort((x,y) => y.count-x.count).slice(0,5);
+    rail.innerHTML = list.length ? `<div><h3>What these talks are about</h3><p class="why">Themes the answer's talks belong to.</p>${themeChips(list)}</div>` : '';
+    return;
+  }
+
+  const sec = (title, note, body) => body ? `<section class="blk"><h3>${title} <small>${note}</small></h3>${body}</section>` : '';
+  const approaches = a.approaches.length ? `<div class="cards">${a.approaches.map(x => `
+      <div class="card"><h4>${esc(x.name)}</h4><p>${esc(x.detail)}</p>${refList(x.sessions)}</div>`).join('')}</div>` : '';
+  const tensions = (a.tensions || []).map(t => `<div class="tension"><p class="q">${esc(t.question)}</p>
+      <div class="sides">${t.sides.slice(0,2).map(sd => `<div class="side"><p>${esc(sd.position)}</p>${refList(sd.sessions)}</div>`).join('')}</div></div>`).join('');
+  const lessons = (a.lessons || []).length ? `<ul class="lessons">${a.lessons.map(l => `<li><p>${esc(l.lesson)}</p>${refList(l.sessions)}</li>`).join('')}</ul>` : '';
+
+  art.innerHTML = crumbs + head + `
+    <div class="lens"><div class="k">For ${lens.short}</div><p class="headline">${esc(a.headline)}</p></div>
+    ${a.covered ? '' : `<p class="notcovered">The programs don't cover this directly. The directions on the right are the closest things they do cover.</p>`}
+    ${a.themes.length ? `<section class="blk"><h3>Where this sits on the map <small>themes of the talks used</small></h3>${themeChips(a.themes)}</section>` : ''}
+    ${sec('How teams approach it', `${a.approaches.length} distinct approaches`, approaches)}
+    ${sec('Where speakers disagree', 'positions taken in the abstracts', tensions)}
+    ${sec('What went wrong', 'failure stories and anti-patterns', lessons)}
+    ${sec('Talks this is built from', `${a.evidence.length} most relevant abstracts`, talkList(a.evidence))}
+    <p class="meta">Summarised by a model from talk abstracts in ${a.latency_s}s. Abstracts describe what a talk promises; open a talk to read it in full.</p>`;
+
+  const bs = a.blind_spot;
+  const others = a.follow_ups.map(f => ({...f, l: LENSES.find(l => l.id === f.lens)})).filter(f => f.l);
+  rail.innerHTML = `
+    ${bs?.question ? `<div><h3>You might not have asked</h3><p class="why">A question the talks raise that bears on yours.</p>
+      <div class="blind"><button class="q" data-ask="${esc(bs.question)}">${esc(bs.question)} →</button><p>${esc(bs.why)}</p>${refList(bs.sessions || [])}</div></div>` : ''}
+    ${a.bridges.length ? `<div><h3>Same problem, elsewhere</h3><p class="why">Talks from another part of the program with an idea that transfers.</p>
+      ${a.bridges.map(b => `<div class="bridge">${refList([b.session])}<p>${esc(b.why)}</p></div>`).join('')}</div>` : ''}
+    ${others.length ? `<div><h3>From another seat</h3><p class="why">What the other roles would ask next.</p>
+      ${others.map(f => `<button class="follow" data-ask="${esc(f.question)}" data-ask-lens="${f.lens}"><span class="who">${esc(f.l.label)}</span>${esc(f.question)}</button>`).join('')}</div>` : ''}`;
+}
+
+// ---------------------------------------------------------------- session dialog
+function openSession(id){
+  const s = sess(id); if(!s) return;
+  const th = s.theme != null ? theme(s.theme) : null;
+  const when = [s.day_of_week, s.date && new Date(s.date+'T12:00').toLocaleDateString(undefined,{month:'short',day:'numeric'}),
+                s.start_time && `${s.start_time} ${s.timezone||''}`.trim(),
+                s.duration_minutes && `${s.duration_minutes} min`, s.location].filter(Boolean).join(' · ');
+  const ini = n => n.split(/\s+/).map(w=>w[0]).slice(0,2).join('');
+  $('#dlg-body').innerHTML = `
+    <button class="close" id="dlg-close">Close</button>
+    ${confBadge(s.conference_id)} <span style="font-size:13px;color:var(--dim)">${CONF[s.conference_id].label} 2026${s.kind==='keynote'?' · Keynote':''}${s.track?` · ${esc(s.track)}`:''}</span>
+    <h2>${esc(s.title)}</h2>
+    <div class="when">${esc(when)}</div>
+    ${s.speakers.map(p => `<div class="spk">${p.photo_url
+        ? `<img src="${esc(p.photo_url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<span class=ini>${esc(ini(p.name))}</span>'">`
+        : `<span class="ini">${esc(ini(p.name))}</span>`}
+      <div><b>${esc(p.name)}</b><br>${esc(p.tagline||'')}</div></div>`).join('')}
+    <div class="abs">${s.abstract_paragraphs.map(p => `<p>${esc(p)}</p>`).join('') || '<p><i>No abstract published.</i></p>'}</div>
+    <div class="foot"><a href="${esc(s.url)}" target="_blank" rel="noopener">Official session page ↗</a>
+      ${th ? `<a href="#/t/${th.id}" id="dlg-theme">Theme: ${esc(themeName(th))}</a>` : ''}</div>`;
+  $('#dlg-close').onclick = () => $('#dlg').close();
+  const tl = $('#dlg-theme'); if(tl) tl.onclick = () => $('#dlg').close();
+  $('#dlg').showModal();
+}
+$('#dlg').addEventListener('click', e => { if(e.target.id === 'dlg') $('#dlg').close(); });
+
+// ---------------------------------------------------------------- review mode
+function initEdits(){
+  const ov = D.overrides || {};
+  for(const [k,v] of Object.entries(ov.themes || {})){
+    const th = theme(+k);
+    if(th && th.sessions.includes(v.anchor)) S.edits.themes[k] = {...v};
+  }
+  Object.assign(S.edits.areas, ov.areas || {});
+  Object.assign(S.edits.moves, ov.moves || {});
+}
+
+function editCount(){
+  return Object.keys(S.edits.themes).length + Object.keys(S.edits.areas).length + Object.keys(S.edits.moves).length;
+}
+
+function renderReviewBar(){
+  const bar = $('#reviewbar');
+  bar.hidden = !S.review; document.body.classList.toggle('reviewing', S.review);
+  $('#review-toggle').classList.toggle('on', S.review);
+  if(!S.review) return;
+  const n = editCount(), m = Object.keys(S.edits.moves).length;
+  $('#reviewbar-body').innerHTML = `<b>Reviewing themes</b>
+    <span>${n} edit${n===1?'':'s'}${m ? ` (${m} move${m===1?'':'s'}: re-run <code>build_insights.py</code> to relabel)` : ''}</span>
+    <span class="spacer"></span><span id="save-msg"></span>
+    <button class="primary" id="save-edits">Save to insights/overrides.json</button>`;
+  $('#save-edits').onclick = saveEdits;
+}
+
+async function saveEdits(){
+  // A rename is pinned to an anchor talk so a re-cluster can't misapply it.
+  // The anchor must be a talk that is staying in the theme, not one being moved out.
+  for(const [tid, ed] of Object.entries(S.edits.themes)){
+    const stay = theme(+tid).sessions.filter(id => !(id in S.edits.moves));
+    if(!stay.includes(ed.anchor)) ed.anchor = stay[0];
+  }
+  const res = await fetch('/api/overrides', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(S.edits)});
+  const msg = $('#save-msg');
+  if(res.ok){ msg.textContent = 'Saved.'; }
+  else { msg.textContent = 'Save failed: ' + (await res.json().catch(()=>({}))).detail; }
+}
+
+document.addEventListener('input', e => {
+  if(!S.review) return;
+  const tid = (location.hash.match(/^#\/t\/(\d+)/) || [])[1];
+  if(e.target.id === 'ed-name' || e.target.id === 'ed-tag'){
+    const th = theme(+tid), cur = S.edits.themes[tid] || {anchor: th.sessions[0]};
+    if(e.target.id === 'ed-name') cur.name = e.target.value; else cur.tagline = e.target.value;
+    if(cur.name === th.name) delete cur.name;
+    if(cur.tagline === th.tagline) delete cur.tagline;
+    if(cur.name || cur.tagline) S.edits.themes[tid] = cur; else delete S.edits.themes[tid];
+    renderReviewBar();
+  }
+  if(e.target.dataset.area != null){
+    const a = D.areas.find(x => x.id === +e.target.dataset.area);
+    if(e.target.value && e.target.value !== a.name) S.edits.areas[a.id] = e.target.value; else delete S.edits.areas[a.id];
+    renderReviewBar();
+  }
+});
+document.addEventListener('change', e => {
+  const sid = e.target.dataset?.move; if(!sid) return;
+  const to = +e.target.value, from = sess(sid).theme;
+  if(to === from) delete S.edits.moves[sid]; else S.edits.moves[sid] = to;
+  renderReviewBar();
+});
+$('#review-toggle').onclick = () => { S.review = !S.review; renderReviewBar(); route(); };
+
+// ---------------------------------------------------------------- events + routing
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-theme]');
+  if(t && !(S.review && e.target.closest('input,select'))){ location.hash = `#/t/${t.dataset.theme}`; return; }
+  const s = e.target.closest('[data-s]'); if(s){ openSession(s.dataset.s); return; }
+  const c = e.target.closest('[data-conf]');
+  if(c){
+    const cid = c.dataset.conf;
+    // first click narrows to that conference; clicking the only one restores all
+    if(S.confs.size === 3) S.confs = new Set([cid]);
+    else if(S.confs.has(cid) && S.confs.size === 1) S.confs = new Set(Object.keys(CONF));
+    else S.confs.has(cid) ? S.confs.delete(cid) : S.confs.add(cid);
+    renderMap(); return;
+  }
+  const q = e.target.closest('[data-ask]');
+  if(q){
+    if(q.dataset.askLens){ S.lens = q.dataset.askLens; store.set('lens', S.lens); renderLens(); }
+    const c = (new URLSearchParams((location.hash.split('?')[1]) || '')).get('c') || '';
+    ask(q.dataset.ask, c); return;
+  }
+  const p = e.target.closest('[data-lens-peek]');
+  if(p){ S.lens = p.dataset.lensPeek; store.set('lens', S.lens); renderLens(); route(); }
+});
+
+function route(){
+  const m = location.hash.match(/^#\/t\/(\d+)/);
+  const isAsk = location.hash.startsWith('#/ask?');
+  $('#head-ask').hidden = !(m || isAsk);
+  if(isAsk){
+    const params = new URLSearchParams(location.hash.slice(6));
+    $('#head-ask').q.value = params.get('q') || '';
+    renderAsk(params);
+  }
+  else if(m) renderTheme(+m[1]);
+  else renderMap();
+}
+window.addEventListener('hashchange', route);
+
+(async function boot(){
+  renderLens();
+  try{
+    const res = await fetch('/api/insights');
+    if(!res.ok) throw new Error((await res.json().catch(()=>({}))).detail || res.statusText);
+    D = await res.json();
+  }catch(err){
+    $('#view').innerHTML = `<p class="empty">Couldn't load the theme data: ${esc(err.message)}</p>`;
+    return;
+  }
+  initEdits();
+  if(canReview){ $('#review-toggle').hidden = false; }
+  if(canReview && new URLSearchParams(location.search).has('review')) S.review = true;
+  renderReviewBar();
+  route();
+})();
+</script>
+</body>
+</html>

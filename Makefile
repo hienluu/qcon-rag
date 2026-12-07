@@ -2,7 +2,7 @@ PY := .venv/bin/python
 PORT ?= 8100
 CONFS ?= boston-2026 sf-2026 nyc-2026   # override: make crawl CONFS=sf-2026
 
-.PHONY: help setup crawl parse evalset index serve search eval eval-fast clean-index
+.PHONY: help setup crawl parse evalset index insights serve search eval eval-fast clean-index
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -23,7 +23,10 @@ evalset:      ## rebuild evalset.jsonl from the session data
 index:        ## chunk + embed every parsed conference into one Chroma index (API cost)
 	$(PY) index_sessions.py
 
-serve:        ## run the web UI (override with: make serve PORT=8000)
+insights:     ## cluster talks into themes + label them (insights/; cached, ~20 Gemini calls fresh)
+	$(PY) build_insights.py
+
+serve:        ## run the web UI: atlas at /, retrieval explorer at /explorer (PORT=8000 to override)
 	$(PY) -m uvicorn server:app --port $(PORT) --reload
 
 search:       ## one-off CLI query: make search Q="durable agent state"

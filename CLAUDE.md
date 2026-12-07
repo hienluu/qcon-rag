@@ -50,6 +50,18 @@ use them as the regression signal. RAGAS numbers vary with the judge model.
 → `parse_sessions.py` → `sitemaps/<conf>-sessions.jsonl` (committed)
 → `index_sessions.py` (all conferences) → `chunks.jsonl` + `chroma/` (gitignored)
 
+`build_insights.py` (`make insights`) → `insights/insights.json` + `themes.md`
+(committed): themes, approaches, companies. Tensions/lessons are generated but
+hidden until quote-verified (`SHOW_TENSIONS_AND_LESSONS`). Reviewer edits live in
+`insights/overrides.json` and are re-applied on every build; never hand-edit
+`insights.json`. Theme ids are stable only for the same data — adding a
+conference re-clusters, and overrides are anchor-checked for that reason.
+
+The UI is `static/atlas.html` at `/` (themes + asking, via `ask.py`) and the
+glass-box `static/index.html` at `/explorer`. `ask.py` routes count/schedule
+questions to the ADK agent (exact tools) and everything else to one structured
+synthesis call; the router is a regex, deliberately.
+
 `search.py`/`answer.py` are the CLI path; `engine.py`/`server.py` are the UI path.
 They deliberately duplicate a little retrieval logic — `engine.py` additionally
 returns full introspection (per-retriever ranks, BM25 term contributions, RRF

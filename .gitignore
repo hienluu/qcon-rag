@@ -26,3 +26,6 @@ sitemaps/nyc-2026/
 
 # agents-cli local run logs
 .google-agents-cli/
+
+# insight build caches (embeddings, per-theme labels) — rebuild with build_insights.py
+insights/.cache/
