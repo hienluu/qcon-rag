@@ -9,9 +9,10 @@ vary (16/52 Boston pages have no Topics, unconference sessions have no Speaker),
 so a missing field yields null/[] and is reported in the coverage summary rather
 than raising.
 
-Two page layouts exist. Boston uses a sidebar of labelled <h4>s; SF puts date,
-time, duration and room in one hero line and the rest in labelled <h2> cards.
-`parse_file` detects which by the hero title id.
+Three page layouts exist. Boston uses a sidebar of labelled <h4>s; SF puts date,
+time, duration and room in one hero line and the rest in labelled <h2> cards
+(detected by the hero title id); NYC has a similar hero marked by an `ai-tag`
+span, publishes no duration, topics or track, and separates the room with "·".
 """
 from __future__ import annotations
 
@@ -305,6 +306,77 @@ def sf_fields(root: Node, title_el: Node, hero: str | None, year: int) -> dict:
     }
 
 
+# --------------------------------------------------------------------------
+# NYC layout
+# --------------------------------------------------------------------------
+def nyc_hero(root: Node) -> Node | None:
+    return next((s for s in root.find_all("section")
+                 if s.find("span", cls_has=["ai-tag"]) and s.find("h1")), None)
+
+
+def nyc_abstract(root: Node) -> list[str]:
+    """Paragraphs, headings and list items in order — takeaways are <li>s."""
+    card = sf_card(root, "Abstract")
+    prose = card.find("div", cls_has=["prose"]) if card else None
+    out: list[str] = []
+
+    def visit(n: Node) -> None:
+        for c in n.children:
+            if not isinstance(c, Node):
+                continue
+            if c.tag in ("p", "li", "h2", "h3", "h4"):
+                if t := c.text():
+                    out.append(f"- {t}" if c.tag == "li" else t)
+            else:
+                visit(c)
+
+    if prose:
+        visit(prose)
+    return out
+
+
+def nyc_speakers(root: Node) -> list[dict]:
+    card = next((c for label in ("Speaker", "Speakers", "Keynote speaker", "Keynote speakers")
+                 if (c := sf_card(root, label))), None)
+    speakers = []
+    for a in (card.find_all("a") if card else []):
+        href = a.attrs.get("href") or ""
+        if not href.startswith("/speakers/") or not a.parent:
+            continue
+        ps = [p.text() for p in a.parent.find_all("p")]
+        if not ps or not ps[0]:
+            continue
+        img = a.parent.parent.find("img") if a.parent.parent else None
+        speakers.append({
+            "name": ps[0],
+            "tagline": (ps[1] if len(ps) > 1 else None) or None,
+            "bio": None,
+            "profile_url": href,
+            "photo_url": img.attrs.get("src") if img else None,
+            "socials": None,
+        })
+    return speakers
+
+
+def nyc_fields(root: Node, hero: Node, year: int) -> dict:
+    # "Wednesday Dec 16 / 10:30AM EST · Newport GBR 2" (room sometimes absent).
+    # A second hero line gives the event's date range; require the time.
+    raw = next((t for p in hero.find_all("p")
+                if re.search(r"/ *\d{1,2}:\d{2}", t := p.text())), None)
+    when = parse_date(raw, year)
+    if when["date"]:
+        when["day_of_week"] = datetime.date.fromisoformat(when["date"]).strftime("%A")
+    return {
+        "title": hero.find("h1").text() or None,
+        "abstract_paragraphs": nyc_abstract(root),
+        "speakers": nyc_speakers(root),
+        "topics": [],                       # not published on NYC pages
+        "track": None,
+        "location": ((raw or "").partition("·")[2].strip() or None),
+        **when,
+    }
+
+
 def boston_fields(root: Node, year: int) -> dict:
     h1 = root.find("h1")
     return {
@@ -325,8 +397,12 @@ def parse_file(path: pathlib.Path, url: str | None, kind: str, slug: str,
     root = parse_dom(frag) if frag else Node("#root")
 
     title_el, hero = sf_hero(root)
-    f = (sf_fields(root, title_el, hero, conf["year"]) if title_el
-         else boston_fields(root, conf["year"]))
+    if title_el:
+        f = sf_fields(root, title_el, hero, conf["year"])
+    elif nyc := nyc_hero(root):
+        f = nyc_fields(root, nyc, conf["year"])
+    else:
+        f = boston_fields(root, conf["year"])
     abstract = f.pop("abstract_paragraphs")
     return {
         "id": f"{conf['id_prefix']}/{kind}/{slug}",

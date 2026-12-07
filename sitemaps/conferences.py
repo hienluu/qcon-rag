@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import re
 
 HERE = pathlib.Path(__file__).parent
 
@@ -28,6 +29,14 @@ CONFERENCES: dict[str, dict] = {
         "html_dir": "sf-2026",
         "out": "sf-2026-sessions.jsonl",
     },
+    "nyc-2026": {
+        "name": "QCon AI New York",
+        "year": 2026,
+        "id_prefix": "newyork2026",
+        "url_file": "nyc-2026-sessions.txt",
+        "html_dir": "nyc-2026",
+        "out": "nyc-2026-sessions.jsonl",
+    },
 }
 
 DEFAULT = "boston-2026"
@@ -40,7 +49,9 @@ def get(conf_id: str) -> dict:
 
 
 _ALIASES = {"sf": "sf-2026", "san francisco": "sf-2026", "qcon sf": "sf-2026",
-            "boston": "boston-2026", "qcon ai": "boston-2026"}
+            "boston": "boston-2026",
+            "nyc": "nyc-2026", "ny": "nyc-2026", "new york": "nyc-2026"}
+# "QCon AI" alone is deliberately not an alias: Boston and New York both match.
 
 
 def resolve(value: str | None) -> str | None:
@@ -55,9 +66,11 @@ def resolve(value: str | None) -> str | None:
     for cid, c in CONFERENCES.items():
         if v in (c["id_prefix"], c["name"].lower(), f"{c['name'].lower()} {c['year']}"):
             return cid
-    for alias, cid in _ALIASES.items():
-        if alias in v:
-            return cid
+    # whole words only ("ny" must not match "any"); two events -> ambiguous
+    hits = {cid for alias, cid in _ALIASES.items()
+            if re.search(rf"\b{re.escape(alias)}\b", v)}
+    if len(hits) == 1:
+        return hits.pop()
     raise ValueError(f"unknown conference {value!r}; use one of: "
                      + ", ".join(f"{k} ({c['name']})" for k, c in CONFERENCES.items()))
 

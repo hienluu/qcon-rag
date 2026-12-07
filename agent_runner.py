@@ -19,15 +19,18 @@ import time
 ROOT = pathlib.Path(__file__).parent
 
 
-def _title_index() -> dict[str, str]:
-    """title -> session id.
+def _title_index() -> dict[str, list[dict]]:
+    """title -> sessions with that title (a talk can repeat across conferences).
 
     aggregate_sessions reports group members by title (it is a human-readable
     summary, not a join key), so titles have to be mapped back to IDs to count
     them as retrieved.
     """
     import sessions as S
-    return {(r.get("title") or ""): r["id"] for r in S.load()}
+    out: dict[str, list[dict]] = {}
+    for r in S.load():
+        out.setdefault(r.get("title") or "", []).append(r)
+    return out
 
 
 def _context_from_result(name: str, args: dict, result) -> list[str]:
@@ -63,8 +66,15 @@ def _context_from_result(name: str, args: dict, result) -> list[str]:
     return ["\n".join(lines)]
 
 
-def _ids_from_result(result, titles: dict[str, str]) -> list[str]:
-    """Session IDs mentioned anywhere in a tool result."""
+def _ids_from_result(result, titles: dict[str, list[dict]],
+                     conference: str | None = None) -> list[str]:
+    """Session IDs mentioned anywhere in a tool result. `conference` is the tool
+    call's own filter: it decides which session a repeated title refers to."""
+    from sitemaps import conferences
+    try:
+        conf = conferences.resolve(conference)
+    except ValueError:              # the tool call itself failed the same way
+        conf = None
     out: list[str] = []
     if not isinstance(result, dict):
         return out
@@ -75,8 +85,8 @@ def _ids_from_result(result, titles: dict[str, str]) -> list[str]:
                 out.append(sid)
     for g in result.get("groups") or []:
         for t in (g.get("sessions") or []) if isinstance(g, dict) else []:
-            if sid := titles.get(t):
-                out.append(sid)
+            out += [r["id"] for r in titles.get(t, [])
+                    if not conf or r["conference_id"] == conf]
     return out
 
 
@@ -136,7 +146,8 @@ class AgentRunner:
                     resp = fr.response if isinstance(fr.response, dict) else {}
                     inner = resp.get("result", resp)
                     args = pending_args.pop(fr.id or fr.name, {})
-                    session_ids += _ids_from_result(inner, self._titles)
+                    session_ids += _ids_from_result(inner, self._titles,
+                                                    args.get("conference"))
                     contexts += _context_from_result(fr.name, args, inner)
             if u := getattr(ev, "usage_metadata", None):
                 prompt_tokens += getattr(u, "prompt_token_count", 0) or 0

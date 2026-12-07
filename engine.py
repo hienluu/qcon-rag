@@ -39,7 +39,7 @@ DIMS = 1536
 FILTER_FIELDS = ("conference_id", "date", "kind")
 
 SYSTEM = """You answer questions about QCon 2026 conference programs (QCon AI Boston,
-June 2026, and QCon San Francisco, November 2026).
+June 2026; QCon San Francisco, November 2026; and QCon AI New York, December 2026).
 
 Rules:
 - Use ONLY the sessions provided in the context. Never invent a talk, speaker, time, or room.
@@ -47,7 +47,7 @@ Rules:
 - If the context does not contain the answer, say so plainly rather than guessing.
 - Be concise. Prefer a short list of relevant talks over prose.
 - When the question is about scheduling (day, time, room), state those details explicitly.
-- Each session names its conference; if the question names one, ignore sessions from the other."""
+- Each session names its conference; if the question names one, ignore sessions from the others."""
 
 
 def tokenize(s: str) -> list[str]:

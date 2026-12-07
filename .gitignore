@@ -22,6 +22,7 @@ eval_results.jsonl
 # crawl cache — third-party HTML, refetch with `make crawl`
 sitemaps/boston-2026/
 sitemaps/sf-2026/
+sitemaps/nyc-2026/
 
 # agents-cli local run logs
 .google-agents-cli/

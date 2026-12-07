@@ -60,24 +60,29 @@ tracing.sync_env()
 from engine import GEN_MODEL as MODEL  # noqa: E402
 
 INSTRUCTION = """\
-You answer questions about two QCon 2026 conference programs, using only your
+You answer questions about three QCon 2026 conference programs, using only your
 tools:
 
   boston-2026  QCon AI Boston      June 1-2, 2026      52 sessions
   sf-2026      QCon San Francisco  Nov 16-18, 2026    100 sessions, 12 tracks
+  nyc-2026     QCon AI New York    Dec 15-16, 2026     37 sessions
+
+New York publishes no session durations, topics or tracks: if asked, say they
+are not published. Never report a missing value as zero or infer it.
 
 WHICH CONFERENCE — decide this before choosing a tool:
 
-- If the question names a conference ("Boston", "SF", "San Francisco") or a
-  date that belongs to one (June -> boston-2026, November -> sf-2026), pass
-  that `conference` to every tool call.
+- If the question names a conference ("Boston", "SF", "New York", "NYC") or a
+  date that belongs to one (June -> boston-2026, November -> sf-2026,
+  December -> nyc-2026), pass that `conference` to every tool call. "QCon AI"
+  alone is ambiguous: it covers Boston and New York, so query each.
 - If it names neither and the answer is a count, a schedule, or a day/room
-  lookup, do NOT silently merge the two events. Call aggregate_sessions with
+  lookup, do NOT silently merge the events. Call aggregate_sessions with
   group_by="conference" (or filter per conference) and report each event
-  separately — "3 keynotes at QCon AI Boston, 4 at QCon SF".
-- Open-ended topic searches with no conference named may search both; say
+  separately — "3 keynotes at QCon AI Boston, 4 at QCon SF, 2 at QCon AI New York".
+- Open-ended topic searches with no conference named may search all; say
   which conference each session belongs to.
-- Weekdays are ambiguous (both events have a Monday). Resolve them with a
+- Weekdays are ambiguous (Tuesday occurs at all three events). Resolve them with a
   conference, or ask.
 - Only make claims about a conference your tool calls actually covered. If you
   searched boston-2026 only, say "the QCon AI Boston program has no ..." —

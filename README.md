@@ -1,8 +1,9 @@
 # QCon RAG Explorer
 
-A glass-box RAG pipeline over two QCon 2026 programs — [QCon AI Boston](https://boston.qcon.ai)
-(52 sessions, June) and [QCon San Francisco](https://qconsf.com) (100 sessions,
-November) in one index — hybrid dense + BM25 retrieval, and a web UI that exposes
+A glass-box RAG pipeline over three QCon 2026 programs — [QCon AI Boston](https://boston.qcon.ai)
+(52 sessions, June), [QCon San Francisco](https://qconsf.com) (100 sessions,
+November) and [QCon AI New York](https://newyork.qcon.ai) (37 sessions, December)
+in one index — hybrid dense + BM25 retrieval, and a web UI that exposes
 every stage instead of hiding it behind an answer box.
 
 Built for an audience of engineers who want to *see how RAG works*: the query
@@ -75,6 +76,7 @@ sitemaps/
   parse_sessions.py        HTML -> <conf>-sessions.jsonl + coverage report
   boston-ai-2026.xml       Boston source sitemap
   qconsf-sitemap.xml       SF source sitemap (presentation + keynote /nov2026/ URLs)
+  qcon-ai-newyork-sitemap.xml  NYC source sitemap (/newyork2026/ URLs)
 index_sessions.py          render chunks -> embed -> Chroma + chunks.jsonl
 search.py                  hybrid search, CLI + importable
 answer.py                  RAG vs full-context answering, with --compare
@@ -117,8 +119,8 @@ with `RETRIEVAL_QUERY`. Mismatching them degrades quality silently.
 **Structured metadata is first-class.** `date`, `start_time`, `location`, `kind`
 and `topics` are typed fields, filterable on both retrievers.
 
-**Two conferences, one index.** Every record carries `conference_id`
-(`boston-2026` / `sf-2026`) and IDs are prefixed (`boston2026/…`, `sf2026/…`).
+**Three conferences, one index.** Every record carries `conference_id`
+(`boston-2026` / `sf-2026` / `nyc-2026`) and IDs are prefixed (`boston2026/…`, …).
 `engine.FILTER_FIELDS` drives both the Chroma `where` and the BM25 pre-filter,
 so a conference filter cannot reach only one retriever;
 `tests/unit/test_conferences.py` checks that a Boston-scoped query returns no SF
@@ -127,8 +129,13 @@ conference are not silently merged: the agent breaks counts down per event, and
 a bare weekday ("Monday") raises as ambiguous instead of picking one. The two
 sites use different page layouts; `parse_sessions.py` detects which.
 
-Adding SF left Boston's scoped metrics unchanged (rag recall 0.763 / MRR 0.832,
-identical before and after). Unscoped, Boston questions lose MRR (0.832 → 0.691)
+Boston-scoped metrics are unchanged on the CLI path (`search.py`, recall 0.763 /
+MRR 0.832) because it builds BM25 over the filtered corpus. `engine.py` (UI and
+agent) weights BM25 over every conference, so its scoped rankings *do* move as
+events are added: recall/MRR 0.763/0.832 Boston-only, 0.792/0.843 with SF,
+0.782/0.843 with NYC. Agent mode with three events: recall 0.942, MRR 0.923,
+answer_exact 1.000 (the table below predates SF and NYC).
+Unscoped (Boston + SF), Boston questions lose MRR (0.832 → 0.691)
 as SF talks compete — and one "unanswerable" question stops being unanswerable:
 SF really does have Kubernetes autoscaling talks. Eval rows therefore carry a
 `conference`; `--unscoped` ignores it to measure the cross-event effect.
@@ -150,6 +157,9 @@ answer is a `len()` — exact by construction. Run it with `--mode agent`.
 - **SF pages carry no speaker bios** (only name + tagline; bios are on profile
   pages, not crawled), so SF sessions have no speaker chunks. Speaker names are
   still in every chunk header.
+- **NYC pages publish no duration, topics, tracks or bios**; those stay null.
+- **List items are dropped from Boston and SF abstracts** (17/52 and 34/94 have
+  some): their extractors read only `<p>`. The NYC extractor keeps them.
 - **Refusal scoring is keyword-based** and misses valid phrasings ("they do not
   store pricing"). Read unanswerable answers before trusting `refused` < 1.0.
 

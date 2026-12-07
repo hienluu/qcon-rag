@@ -1,7 +1,7 @@
-"""Two conferences share one index; these pin down that they stay apart.
+"""Several conferences share one index; these pin down that they stay apart.
 
-No API calls: the dense check reuses a stored SF embedding as the query vector,
-which is the strongest possible pull toward an SF leak under a Boston filter.
+No API calls: the dense check reuses a stored embedding from another event as the query vector,
+which is the strongest possible pull toward a leak under a Boston filter.
 Requires a built index (`make index`); skipped otherwise.
 """
 from __future__ import annotations
@@ -32,22 +32,25 @@ def test_ids_unique_and_prefixed():
 @pytest.mark.parametrize("raw,want", [
     ("SF", "sf-2026"), ("QCon San Francisco", "sf-2026"), ("sf-2026", "sf-2026"),
     ("Boston", "boston-2026"), ("boston2026", "boston-2026"), ("", None),
+    ("NYC", "nyc-2026"), ("QCon AI New York", "nyc-2026"), ("QCon AI New York 2026", "nyc-2026"),
 ])
 def test_resolve(raw, want):
     assert conferences.resolve(raw) == want
 
 
-def test_resolve_unknown_raises():
+@pytest.mark.parametrize("raw", ["QCon London", "QCon AI", "any", "Boston and NYC"])
+def test_resolve_unknown_or_ambiguous_raises(raw):
     # Silently dropping the filter would answer about the wrong event.
     with pytest.raises(ValueError):
-        conferences.resolve("QCon London")
+        conferences.resolve(raw)
 
 
 # --------------------------------------------------------- structured queries
 def test_counts_scoped_per_conference():
     assert S.aggregate_sessions(conference="boston-2026")["total"] == 52
     assert S.aggregate_sessions(conference="sf-2026")["total"] == 100
-    assert S.aggregate_sessions()["total"] == 152
+    assert S.aggregate_sessions()["total"] == 189
+    assert S.aggregate_sessions(conference="nyc-2026")["total"] == 37
 
 
 def test_weekday_ambiguous_without_conference():
@@ -80,8 +83,9 @@ def test_bm25_prefilter_scoped(engine):
     assert {engine.chunks[i]["metadata"]["conference_id"] for i in keep} == {"boston-2026"}
 
 
-def test_dense_filter_scoped(engine):
-    sf = engine.col.get(where={"conference_id": "sf-2026"}, limit=1, include=["embeddings"])
+@pytest.mark.parametrize("other", ["sf-2026", "nyc-2026"])
+def test_dense_filter_scoped(engine, other):
+    sf = engine.col.get(where={"conference_id": other}, limit=1, include=["embeddings"])
     vec = list(sf["embeddings"][0])
     res = engine.col.query(query_embeddings=[vec], n_results=30,
                            where=engine._where({"conference_id": "boston-2026", "kind": None}),

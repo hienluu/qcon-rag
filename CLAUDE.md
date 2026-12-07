@@ -1,6 +1,6 @@
 # Working in this repo
 
-RAG pipeline over QCon 2026 session data — QCon AI Boston and QCon SF, one index. See README.md for the full
+RAG pipeline over QCon 2026 session data — QCon AI Boston, QCon SF and QCon AI NYC, one index. See README.md for the full
 picture; this file covers things that are easy to get wrong.
 
 ## Environment
@@ -26,15 +26,15 @@ to the 0.3 line. Relaxing any one bound breaks `import ragas` at import time.
 - **Metadata filters must be applied to both retrievers**, not just the vector
   query — filter the BM25 corpus before scoring.
 - **Every parsed field is nullable.** Boston: 18/52 no topics, 2 no speaker.
-  SF: 69/100 no topics, 8 no speaker, no bios at all. `parse_sessions.py` prints
+  SF: 69/100 no topics, 8 no speaker, no bios at all. NYC: no topics, durations, tracks or bios. `parse_sessions.py` prints
   a coverage table; keep it that way rather than raising.
 - **Conferences share one index.** New metadata filters go in
   `engine.FILTER_FIELDS` (and `search.py`'s filter dict) so both retrievers get
-  them. Structured queries with no conference span both events; weekdays are
+  them. Structured queries with no conference span all events; weekdays are
   ambiguous across them and must raise, not guess. Conference names go through
   `sitemaps/conferences.resolve()`.
 - **Eval rows are conference-scoped** (`conference` in `evalset.jsonl`). An
-  "unanswerable" Boston question may be answerable from SF.
+  "unanswerable" Boston question may be answerable from SF or NYC.
 
 ## Changing retrieval or chunking
 
