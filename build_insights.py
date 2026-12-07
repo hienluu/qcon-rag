@@ -205,6 +205,42 @@ def two_level(X: np.ndarray, n_areas: int):
     return lab, np.asarray(cents), area_of
 
 
+def previous_assignment() -> tuple[dict, dict] | None:
+    """Theme of each talk, and area of each theme, from the committed build.
+
+    Themes are a reviewed taxonomy, not a disposable cache. k-means on this
+    corpus is unstable: re-embedding ~60 edited abstracts reshuffled all 18
+    themes, which would silently void every review edit. So membership is
+    frozen once it exists; only descriptions are regenerated."""
+    path = OUT_DIR / "insights.json"
+    if not path.exists():
+        return None
+    d = json.loads(path.read_text())
+    theme_of = {sid: m["theme"] for sid, m in d["sessions"].items() if m.get("theme") is not None}
+    area_of = {th["id"]: th["area"] for th in d["themes"]}
+    return theme_of, area_of
+
+
+def keep_assignment(X, recs, theme_of: dict, area_of: dict):
+    """Reuse prior membership. Talks new to the data join the nearest theme
+    centroid; talks that left the data drop out; emptied themes disappear and
+    the rest are renumbered in order, keeping ids stable when nothing empties."""
+    old_ids = sorted({theme_of[r["id"]] for r in recs if r["id"] in theme_of})
+    remap = {old: new for new, old in enumerate(old_ids)}
+    lab = np.full(len(recs), -1)
+    for i, r in enumerate(recs):
+        if r["id"] in theme_of:
+            lab[i] = remap[theme_of[r["id"]]]
+    C = np.stack([X[lab == j].mean(0) for j in range(len(old_ids))])
+    C /= np.linalg.norm(C, axis=1, keepdims=True)
+    new = np.where(lab < 0)[0]
+    if len(new):
+        lab[new] = np.argmax(X[new] @ C.T, axis=1)
+        C = np.stack([X[lab == j].mean(0) for j in range(len(old_ids))])
+        C /= np.linalg.norm(C, axis=1, keepdims=True)
+    return lab, C, [area_of[o] for o in old_ids], len(new)
+
+
 def silhouette(X: np.ndarray, lab: np.ndarray) -> float:
     D = 1 - X @ X.T
     s = []
@@ -290,9 +326,12 @@ def _session_block(i: int, r: dict) -> str:
 
 
 def label_theme(members: list[dict], model: str) -> dict:
-    """One model call per theme, cached by the exact member set and model."""
-    key = hashlib.sha256(("|".join(sorted(r["id"] for r in members)) + model
-                          + THEME_PROMPT).encode()).hexdigest()[:24]
+    """One model call per theme, cached by what the model is shown: the members'
+    text (not just their ids, so an edited abstract is re-described), the model
+    and the prompt."""
+    shown = "\n".join(_session_block(i + 1, r) for i, r in
+                       enumerate(sorted(members, key=lambda r: r["id"])))
+    key = hashlib.sha256((shown + model + THEME_PROMPT).encode()).hexdigest()[:24]
     path = CACHE / f"label-{key}.json"
     if path.exists():
         return json.loads(path.read_text())
@@ -396,6 +435,8 @@ def main() -> None:
     ap.add_argument("--areas", type=int, default=AREAS, help="number of top-level areas")
     ap.add_argument("--sweep", action="store_true", help="score k=10..24 and stop")
     ap.add_argument("--model", default=INSIGHT_MODEL)
+    ap.add_argument("--recluster", action="store_true",
+                    help="discard the current themes and cluster from scratch")
     args = ap.parse_args()
 
     load_dotenv(ROOT / ".env")
@@ -412,7 +453,14 @@ def main() -> None:
             print(f"  k={k:2d}  silhouette={silhouette(X, lab):.3f}  sizes={sizes}")
         return
 
-    lab, C, area_of = two_level(X, args.areas)
+    prior = None if args.recluster else previous_assignment()
+    if prior:
+        lab, C, area_of, n_new = keep_assignment(X, recs, *prior)
+        print(f"kept {len(C)} existing themes; {n_new} talks new to the data joined "
+              "their nearest theme (--recluster to start over)")
+    else:
+        lab, C, area_of = two_level(X, args.areas)
+        print(f"clustered from scratch into {len(C)} themes")
     k = len(C)
     ov = load_overrides()
     ids = [r["id"] for r in recs]
