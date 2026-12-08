@@ -113,17 +113,18 @@ def embed(texts: list[str]) -> np.ndarray:
     if todo:
         from google import genai
         from google.genai import types
+        from index_sessions import with_rate_limit
         client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
         for i in range(0, len(todo), 32):
             batch = todo[i:i + 32]
-            resp = client.models.embed_content(
+            resp = with_rate_limit(lambda: client.models.embed_content(
                 model=EMBED_MODEL, contents=[t for _, t in batch],
                 config=types.EmbedContentConfig(task_type="CLUSTERING",
-                                                output_dimensionality=DIMS))
+                                                output_dimensionality=DIMS)))
             for (k, _), e in zip(batch, resp.embeddings):
                 cache[k] = e.values
+            path.write_text(json.dumps(cache))         # per batch: a 429 loses nothing
             print(f"  embedded {min(i + 32, len(todo))}/{len(todo)}")
-        path.write_text(json.dumps(cache))
     v = np.asarray([cache[k] for k in keys], dtype=np.float32)
     return v / np.linalg.norm(v, axis=1, keepdims=True)     # truncated MRL: not unit-norm
 
@@ -196,6 +197,19 @@ def two_level(X: np.ndarray, n_areas: int):
         idx = np.where(alab == a)[0]
         sub = (kmeans(X[idx], math.ceil(len(idx) / 12))[0]
                if len(idx) > MAX_THEME else np.zeros(len(idx), dtype=int))
+        # one k-means pass can still leave a lopsided split (28/10/5/3 once
+        # London joined); split any theme that is still too big, until none is
+        while True:
+            sizes = np.bincount(sub)
+            big = [j for j in range(len(sizes)) if sizes[j] > MAX_THEME]
+            if not big:
+                break
+            part = np.where(sub == big[0])[0]
+            s2 = kmeans(X[idx[part]], math.ceil(len(part) / 12))[0]
+            if s2.max() == 0:
+                break
+            for s in range(1, s2.max() + 1):
+                sub[part[s2 == s]] = sub.max() + 1
         for j in range(sub.max() + 1):
             members = idx[sub == j]
             lab[members] = len(cents)
@@ -543,7 +557,7 @@ def main() -> None:
 def review_md(out: dict, by_id: dict) -> str:
     """The themes laid out for a human pass: is each name right, does each
     session belong, are approaches and tensions supported by the talks cited?"""
-    short = {"boston-2026": "BOS", "sf-2026": "SF", "nyc-2026": "NYC"}
+    short = {"london-2026": "LDN", "boston-2026": "BOS", "sf-2026": "SF", "nyc-2026": "NYC"}
     t2 = lambda sid: f"{by_id[sid]['title']} ({short.get(by_id[sid]['conference_id'], '?')})"
     L = [f"# Theme review — {len(out['themes'])} themes, generated {out['generated']}",
          "", f"Model {out['model']}. Sessions listed most typical first; "
