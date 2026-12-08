@@ -2,7 +2,7 @@ PY := .venv/bin/python
 PORT ?= 8100
 CONFS ?= london-2026 boston-2026 sf-2026 nyc-2026   # override: make crawl CONFS=sf-2026
 
-.PHONY: help setup crawl parse evalset index insights serve search eval eval-fast eval-atlas clean-index
+.PHONY: help setup crawl parse evalset index insights serve search eval eval-fast eval-atlas clean-index serve-public deploy-setup deploy feedback
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -43,3 +43,15 @@ eval-atlas:   ## Atlas answers: structure + retrieval checks (TAG=name; compare 
 
 clean-index:  ## drop derived index artifacts (keeps crawled HTML and parsed JSONL)
 	rm -rf chroma chunks.jsonl
+
+serve-public: ## run the UI as deployed (limits, feedback to feedback/, no explorer)
+	ATLAS_PUBLIC=1 $(PY) -m uvicorn server:app --port $(PORT)
+
+deploy-setup: ## one-time GCP setup: APIs, registry, Firestore, service account, secrets from .env
+	deploy/setup.sh
+
+deploy:       ## build on Cloud Build and deploy the Atlas to Cloud Run (public, rate-limited)
+	deploy/deploy.sh
+
+feedback:     ## testers' feedback (FROM=firestore for the deployed app)
+	$(PY) feedback.py $(if $(filter firestore,$(FROM)),--firestore)

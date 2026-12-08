@@ -27,6 +27,7 @@ ui = [
     # Tracing for the interactive path only; server.py enables it at startup.
     # Optional at runtime — tracing.py no-ops if this is missing or unkeyed.
     "langsmith>=0.10",
+    "google-cloud-firestore>=2.19",
 ]
 
 # Evaluation is optional: it drags in the whole langchain stack, which is

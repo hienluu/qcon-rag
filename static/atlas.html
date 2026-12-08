@@ -182,6 +182,30 @@
     box-shadow:0 20px 60px rgba(0,0,0,.35)}
   dialog::backdrop{background:rgba(20,18,14,.55)}
   .dlg{padding:22px 24px 24px;max-height:85vh;overflow:auto}
+  /* testers' feedback: a rating under each answer, and a general dialog */
+  .fb{margin-top:28px;padding:14px 16px;background:var(--surface2);border:1px solid var(--line);border-radius:var(--radius)}
+  .fb-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+  .fb-row>b{font-size:15px;font-weight:600;margin-right:4px}
+  .fb button.rate{border:1px solid var(--line2);background:var(--surface);color:var(--fg);border-radius:999px;padding:6px 14px;font-size:14px}
+  .fb button.rate:hover{border-color:var(--accent)}
+  .fb button.rate[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+  .fb form,.fbdlg form{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+  .fb label,.fbdlg label{font-size:14px;font-weight:600;display:flex;flex-direction:column;gap:6px}
+  .fb label small,.fbdlg label small{font-weight:400;color:var(--dim)}
+  .fb textarea,.fbdlg textarea,.fbdlg input{font:inherit;font-size:15px;font-weight:400;color:var(--fg);background:var(--surface);
+    border:1px solid var(--line2);border-radius:8px;padding:8px 10px;resize:vertical}
+  .fb textarea:focus,.fbdlg textarea:focus,.fbdlg input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+  .fb .send,.fbdlg .send{align-self:flex-start;border:1px solid var(--accent);background:var(--surface);color:var(--accent);
+    font-weight:600;border-radius:8px;padding:6px 16px;font-size:14px}
+  .fb .send:hover,.fbdlg .send:hover{background:var(--accent-soft)}
+  .fb-status{font-size:14px;color:var(--dim);margin:10px 0 0}
+  .fb-status.err{color:var(--warn)}
+  .fbdlg{padding:22px 24px 24px}
+  .fbdlg h2{margin:0 0 4px;font-family:var(--serif);font-weight:500;font-size:24px}
+  .fbdlg p{margin:0 0 6px;color:var(--dim);font-size:14px}
+  .fbdlg .acts{display:flex;gap:8px;align-items:center}
+  .fbdlg .cancel{border:0;background:none;color:var(--dim);font-size:14px;text-decoration:underline}
+  .notcovered.limit{background:var(--surface2);border-color:var(--line2);color:var(--fg)}
   .dlg h2{font-family:var(--serif);font-size:24px;line-height:1.2;margin:8px 0 10px}
   .dlg .when{font-size:13px;color:var(--dim);margin-bottom:14px}
   .dlg .abs p{margin:0 0 10px}
@@ -384,6 +408,7 @@
       <div class="seg" role="group" aria-labelledby="lens-label" id="lens"></div>
     </div>
     <button class="pill" id="theme-toggle" aria-label="Color mode">Auto</button>
+    <button class="pill" id="fb-open">Feedback</button>
     <button class="pill" id="review-toggle" hidden>Review</button>
   </div>
 </header>
@@ -402,10 +427,19 @@
   Unofficial. Not affiliated with QCon or InfoQ. Built from the public session pages of
   <a href="https://qconlondon.com">QCon London</a>, <a href="https://boston.qcon.ai">QCon AI Boston</a>, <a href="https://qconsf.com">QCon San Francisco</a> and
   <a href="https://newyork.qcon.ai">QCon AI New York</a>. Themes and approaches are summarised by a model
-  from talk abstracts, which describe what a talk promises rather than what it showed. <a href="/explorer">Retrieval explorer</a>
+  from talk abstracts, which describe what a talk promises rather than what it showed. <a href="/explorer" id="explorer-link">Retrieval explorer</a>
 </div></footer>
 
 <dialog id="dlg"><div class="dlg" id="dlg-body"></div></dialog>
+<dialog id="fbdlg" aria-labelledby="fbdlg-h"><div class="fbdlg">
+  <h2 id="fbdlg-h">Send feedback</h2>
+  <p>What worked, what didn't, what you expected to find. Your note goes only to the people building the Atlas.</p>
+  <form id="fb-general">
+    <label>Your feedback<textarea name="comment" rows="5" maxlength="2000" required></textarea></label>
+    <label>How to reach you <small>optional, if you're happy to be asked a follow-up question</small><input name="contact" maxlength="200" autocomplete="email"></label>
+    <div class="acts"><button class="send" type="submit">Send</button><button class="cancel" type="button" id="fb-cancel">Cancel</button></div>
+    <p class="fb-status" role="status" aria-live="polite"></p>
+  </form></div></dialog>
 <div class="reviewbar" id="reviewbar" hidden><div class="wrap" id="reviewbar-body"></div></div>
 
 <script>
@@ -775,7 +809,8 @@ function renderAsk(params){
       es.close(); es = null; answers.set(key, ev); showAnswer(ev);
     } else if(ev.type === 'error'){
       es.close(); es = null; $('#reading')?.remove();
-      $('#stages').outerHTML = `<p class="notcovered">Something went wrong: ${esc(ev.detail)}</p>`;
+      $('#stages').outerHTML = ev.limit ? `<p class="notcovered limit">${esc(ev.detail)} You can still browse the themes, and questions someone has already asked answer instantly.</p>`
+                                        : `<p class="notcovered">Something went wrong: ${esc(ev.detail)}</p>`;
     }
   };
   // EventSource retries forever on a dropped connection; one failure is enough here.
@@ -810,7 +845,7 @@ function showAnswer(a){
     art.innerHTML = crumbs + head + `
       <div class="prose">${mdLite(a.text)}</div>
       ${a.sessions.length ? `<section class="blk" style="margin-top:24px"><h3>Talks this came from <small>exact lookup, ${a.sessions.length} talk${a.sessions.length===1?'':'s'}</small></h3>${talkList(a.sessions.slice(0,20))}</section>` : ''}
-      <p class="meta">Answered with exact schedule queries (${a.tool_calls.map(t => esc(t.name)).join(', ') || 'no tools'}) in ${a.latency_s}s.</p>`;
+      <p class="meta">Answered with exact schedule queries (${a.tool_calls.map(t => esc(t.name)).join(', ') || 'no tools'}) in ${a.latency_s}s.</p>` + fbAnswer(a);
     const th = {};
     a.sessions.forEach(id => { const t = sess(id)?.theme; if(t != null) th[t] = (th[t]||0)+1; });
     const list = Object.entries(th).map(([id,count]) => ({id:+id, count})).sort((x,y) => y.count-x.count).slice(0,5);
@@ -873,7 +908,7 @@ function showAnswer(a){
         <select name="c" aria-label="Which conference">${scopeOptions(a.conference || '')}</select>
         <button type="submit">Ask</button>
       </form></section>
-    <p class="meta">Summarised by a model from talk abstracts in ${a.latency_s}s. Abstracts describe what a talk promises, not what it showed; open a talk to read it in full.</p>`;
+    <p class="meta">Summarised by a model from talk abstracts in ${a.latency_s}s. Abstracts describe what a talk promises, not what it showed; open a talk to read it in full.</p>` + fbAnswer(a);
 
   const bs = a.blind_spot;
   const others = a.follow_ups.map(f => ({...f, l: LENSES.find(l => l.id === f.lens)})).filter(f => f.l);
@@ -888,6 +923,61 @@ function showAnswer(a){
   ].join('');
   rail.innerHTML = `<details class="explore" ${matchMedia('(max-width:960px)').matches ? '' : 'open'}><summary>Explore further</summary><div>${parts}</div></details>`;
 }
+
+// ---------------------------------------------------------------- feedback
+// One record per rating: the id is reused when a comment follows, so the
+// server keeps the latest version instead of counting the rating twice.
+const visitor = store.get('visitor', null) || (() => { const v = Math.random().toString(36).slice(2, 12); store.set('visitor', v); return v; })();
+const fbId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+async function sendFeedback(rec){
+  const res = await fetch('/api/feedback', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({...rec, visitor, page: location.hash.slice(0, 300)})});
+  if(!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.statusText);
+}
+function fbAnswer(a){
+  return `<section class="fb" data-fb-q="${esc(a.question || '')}" data-fb-c="${esc(a.conference || '')}" data-fb-l="${esc(a.lens || S.lens)}" aria-label="Rate this answer">
+    <div class="fb-row"><b>Was this answer useful?</b>
+      <button class="rate" data-rate="up" aria-pressed="false">Yes, useful</button>
+      <button class="rate" data-rate="down" aria-pressed="false">Not really</button></div>
+    <form hidden><label><span class="fb-ask">Anything to add?</span> <small>optional: what was missing, wrong or surprising</small>
+      <textarea name="comment" rows="3" maxlength="2000"></textarea></label>
+      <button class="send" type="submit">Send comment</button></form>
+    <p class="fb-status" role="status" aria-live="polite"></p></section>`;
+}
+function fbRecord(box, extra){
+  return {id: box.dataset.fbId, kind: 'answer', rating: box.dataset.rating || null, q: box.dataset.fbQ,
+          conference: box.dataset.fbC || null, lens: box.dataset.fbL, ...extra};
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('.fb .rate'); if(!b) return;
+  const box = b.closest('.fb'), st = box.querySelector('.fb-status');
+  box.dataset.fbId ||= fbId(); box.dataset.rating = b.dataset.rate;
+  box.querySelectorAll('.rate').forEach(x => x.setAttribute('aria-pressed', x === b));
+  const form = box.querySelector('form'); form.hidden = false;
+  box.querySelector('.fb-ask').textContent = b.dataset.rate === 'up' ? 'What made it useful?' : 'What was missing or wrong?';
+  try{ await sendFeedback(fbRecord(box, {comment: form.comment.value})); st.className = 'fb-status'; st.textContent = 'Thanks, your rating was saved.'; }
+  catch(err){ st.className = 'fb-status err'; st.textContent = `Couldn't save your rating: ${err.message}`; }
+});
+document.addEventListener('submit', async e => {
+  const form = e.target.closest('.fb form'); if(!form) return;
+  e.preventDefault();
+  const box = form.closest('.fb'), st = box.querySelector('.fb-status'), comment = form.comment.value.trim();
+  if(!comment){ form.comment.focus(); return; }
+  try{ await sendFeedback(fbRecord(box, {comment})); form.hidden = true; st.className = 'fb-status'; st.textContent = 'Thanks, your comment was sent.'; }
+  catch(err){ st.className = 'fb-status err'; st.textContent = `Couldn't send: ${err.message}`; }
+});
+$('#fb-open').addEventListener('click', () => { const f = $('#fb-general'); f.querySelector('.fb-status').textContent = ''; $('#fbdlg').showModal(); f.comment.focus(); });
+$('#fb-cancel').addEventListener('click', () => $('#fbdlg').close());
+$('#fb-general').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, st = f.querySelector('.fb-status'), comment = f.comment.value.trim();
+  if(!comment){ f.comment.focus(); return; }
+  try{
+    await sendFeedback({id: fbId(), kind: 'general', comment, contact: f.contact.value.trim()});
+    f.reset(); st.className = 'fb-status'; st.textContent = 'Thanks, your feedback was sent.';
+    setTimeout(() => $('#fbdlg').open && $('#fbdlg').close(), 1600);
+  }catch(err){ st.className = 'fb-status err'; st.textContent = `Couldn't send: ${err.message}`; }
+});
 
 // ---------------------------------------------------------------- citations
 let CUR = null, QUOTE = new Map(), pop = null;
@@ -1111,6 +1201,7 @@ window.addEventListener('hashchange', route);
     return;
   }
   initEdits();
+  if(D.public) $('#explorer-link')?.remove();
   if(canReview){ $('#review-toggle').hidden = false; }
   if(canReview && new URLSearchParams(location.search).has('review')) S.review = true;
   renderReviewBar();

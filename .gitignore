@@ -34,3 +34,6 @@ sitemaps/london-2026/
 
 # insight build caches (embeddings, per-theme labels) — rebuild with build_insights.py
 insights/.cache/
+
+# testers' feedback when running locally (deployed: Firestore)
+feedback/

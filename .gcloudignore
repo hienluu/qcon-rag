@@ -1,0 +1,20 @@
+# What `gcloud builds submit` / `gcloud run deploy --source` upload. Written out
+# in full because gcloud otherwise falls back to .gitignore, which excludes the
+# search index (chroma/, chunks.jsonl) that deploy/Dockerfile bakes in.
+.gcloudignore
+.env
+.venv/
+.git/
+**/__pycache__/
+*.pyc
+.DS_Store
+.claude/
+.google-agents-cli/
+embed_cache/
+insights/.cache/
+sitemaps/*-2026/
+eval_atlas/
+eval_results.jsonl
+feedback/
+mocks/
+bench_embeddings.*

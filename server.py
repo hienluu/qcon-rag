@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 
 from dotenv import load_dotenv
@@ -26,6 +27,8 @@ load_dotenv(ROOT / ".env")
 tracing.sync_env()          # neutralize any LANGSMITH_TRACING from .env until enable() runs
 
 from engine import RagEngine  # noqa: E402  — must follow sync_env()
+from public import (PUBLIC, client_ip, ask_limiter, feedback_limiter,  # noqa: E402
+                    answer_cache, save_feedback)
 
 app = FastAPI(title="QCon RAG Explorer",
               description="A glass-box RAG pipeline over the QCon AI Boston 2026 program")
@@ -77,8 +80,16 @@ def _ls_extra(body) -> dict:
     return {"langsmith_extra": {"metadata": meta}} if tracing.enabled() else {}
 
 
+def _not_public() -> None:
+    # The glass-box explorer (raw scores, tracing state, direct LLM calls) is a
+    # local tool; a public deployment serves only the Atlas.
+    if PUBLIC:
+        raise HTTPException(status_code=404, detail="not found")
+
+
 @app.get("/api/stats")
 def stats() -> dict:
+    _not_public()
     return {**get_engine().stats(),
             "tracing": {"enabled": tracing.enabled(), "project": tracing.project(),
                         "reason": tracing.reason()}}
@@ -86,6 +97,7 @@ def stats() -> dict:
 
 @app.post("/api/retrieve")
 def retrieve(body: RetrieveIn) -> dict:
+    _not_public()
     try:
         return get_engine().retrieve(
             body.query, k=body.k, pool=body.pool, rrf_k=body.rrf_k,
@@ -97,6 +109,7 @@ def retrieve(body: RetrieveIn) -> dict:
 
 @app.post("/api/answer")
 def answer(body: AnswerIn) -> dict:
+    _not_public()
     if not body.session_ids and not body.full_context:
         raise HTTPException(status_code=400, detail="no sessions to answer from")
     try:
@@ -149,6 +162,7 @@ def insights() -> dict:
                                for cid, c in conferences.CONFERENCES.items()}
     ov = INSIGHTS / "overrides.json"
     data["overrides"] = json.loads(ov.read_text()) if ov.exists() else {}
+    data["public"] = PUBLIC          # the page hides local-only links when deployed
     return data
 
 
@@ -161,9 +175,11 @@ def get_asker():
 
 
 @app.get("/api/ask")
-def ask(q: str, conference: str | None = None, lens: str = "architect") -> StreamingResponse:
+def ask(request: Request, q: str, conference: str | None = None,
+        lens: str = "architect") -> StreamingResponse:
     """Server-sent events: progress stages, then one answer (or an error).
-    GET so the browser's EventSource can consume it directly."""
+    GET so the browser's EventSource can consume it directly. Errors and limits
+    are sent as events, not HTTP codes: EventSource can't read an error body."""
     q = q.strip()[:500]
     if not q:
         raise HTTPException(status_code=400, detail="empty question")
@@ -174,12 +190,28 @@ def ask(q: str, conference: str | None = None, lens: str = "architect") -> Strea
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
 
+    sse = lambda ev: f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+    key = answer_cache.key(q, conference, lens)
+
     def stream():
+        hit = answer_cache.get(key)
+        if hit:                                   # same question already answered: free
+            yield sse(hit)
+            return
+        refused = ask_limiter.check(client_ip(request))
+        if refused:
+            yield sse({"type": "error", "limit": True, "detail": refused})
+            return
         try:
             for ev in get_asker().ask(q, conference or None, lens):
-                yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
-        except Exception as e:                    # surface the real cause to the page
-            yield f"data: {json.dumps({'type': 'error', 'detail': f'{type(e).__name__}: {e}'})}\n\n"
+                if ev.get("type") == "answer":
+                    answer_cache.put(key, ev)
+                yield sse(ev)
+        except Exception as e:
+            print(f"[ask] {type(e).__name__}: {e}", flush=True)
+            detail = ("The model call failed. Please try again in a minute." if PUBLIC
+                      else f"{type(e).__name__}: {e}")      # locally, show the real cause
+            yield sse({"type": "error", "detail": detail})
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
@@ -206,6 +238,42 @@ def save_overrides(body: dict, request: Request) -> dict:
     return {"status": "saved", **{k: len(v) for k, v in clean.items()}}
 
 
+class FeedbackIn(BaseModel):
+    kind: str = Field(pattern="^(answer|general)$")
+    rating: str | None = Field(None, pattern="^(up|down)$")
+    comment: str = Field("", max_length=2000)
+    contact: str = Field("", max_length=200)
+    q: str = Field("", max_length=500)
+    conference: str | None = Field(None, max_length=40)
+    lens: str | None = Field(None, max_length=20)
+    page: str = Field("", max_length=300)
+    id: str = Field(pattern=r"^[a-z0-9]{6,40}$")
+    visitor: str = Field("", max_length=40)
+
+
+@app.post("/api/feedback")
+def feedback(body: FeedbackIn, request: Request) -> dict:
+    """A tester's rating or comment. For an answer, the server attaches what it
+    actually returned (from the answer cache), not what the page claims."""
+    if body.kind == "general" and not body.comment.strip():
+        raise HTTPException(status_code=400, detail="empty feedback")
+    if body.kind == "answer" and not (body.rating or body.comment.strip()):
+        raise HTTPException(status_code=400, detail="empty feedback")
+    refused = feedback_limiter.check(client_ip(request))
+    if refused:
+        raise HTTPException(status_code=429, detail=refused)
+    rec = body.model_dump()
+    if body.kind == "answer":
+        a = answer_cache.get(answer_cache.key(body.q.strip(), body.conference, body.lens or ""))
+        if a:
+            rec["answer"] = {"takeaway": a.get("takeaway") or a.get("headline"),
+                             "approaches": [x.get("name") for x in a.get("approaches", [])],
+                             "covered": a.get("covered"), "latency_s": a.get("latency_s"),
+                             "route": a.get("kind")}
+    save_feedback(rec)
+    return {"status": "saved"}
+
+
 @app.get("/")
 def atlas() -> FileResponse:
     return FileResponse(STATIC / "atlas.html")
@@ -213,6 +281,7 @@ def atlas() -> FileResponse:
 
 @app.get("/explorer")
 def explorer() -> FileResponse:
+    _not_public()
     return FileResponse(STATIC / "index.html")
 
 
@@ -221,4 +290,4 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("server:app", host="127.0.0.1", port=8000, reload=False)
+    uvicorn.run("server:app", host="127.0.0.1", port=int(os.environ.get("PORT", 8000)), reload=False)

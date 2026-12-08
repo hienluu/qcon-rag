@@ -267,3 +267,17 @@ the server path produced **7**.
 Python ≥ 3.13, [uv](https://docs.astral.sh/uv/), and a Gemini API key.
 Optional extras: `ui` (FastAPI + LangSmith), `eval` (RAGAS — note the pinned
 langchain 0.3 stack, explained in `pyproject.toml`).
+
+## Deploying for testers
+
+The Atlas runs on Cloud Run as a public, rate-limited service with an in-app
+feedback form (stored in Firestore):
+
+```
+make deploy-setup            # once: APIs, Artifact Registry, Firestore, service account, secrets from .env
+make deploy                  # build on Cloud Build, deploy, print the URL
+make feedback FROM=firestore # read what testers sent
+```
+
+Settings (project, region, limits) are in `deploy/config.sh` and can be
+overridden from the environment, e.g. `ASK_PER_HOUR=30 make deploy`.

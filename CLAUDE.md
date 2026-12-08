@@ -92,3 +92,18 @@ synthesis call; the router is a regex, deliberately.
 They deliberately duplicate a little retrieval logic — `engine.py` additionally
 returns full introspection (per-retriever ranks, BM25 term contributions, RRF
 arithmetic, near-misses) that the CLI does not need.
+
+## Deploying (Cloud Run, for testers)
+
+`make deploy-setup` once, then `make deploy`; `make feedback FROM=firestore`
+reads what testers sent. `deploy/Dockerfile` is the Atlas image; the root
+`Dockerfile` is the agents-cli scaffold for `app/` — don't conflate them.
+The image bakes in `chroma/` and `chunks.jsonl` (gitignored), which is why
+`.gcloudignore` exists: without it gcloud falls back to `.gitignore` and
+uploads no index. Secrets go to Secret Manager from `.env`; never `COPY .env`.
+
+`ATLAS_PUBLIC=1` (set in the image) turns on `public.py`: per-visitor and
+daily limits on uncached questions (in-memory, per instance), a shared answer
+cache, generic error text, and 404s for `/explorer` and its APIs. Feedback goes
+to Firestore (`FEEDBACK_STORE=firestore`), else `feedback/feedback.jsonl`.
+`make serve-public` runs the same mode locally.
