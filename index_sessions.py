@@ -6,6 +6,11 @@ Two artifacts come out of this:
   chunks.jsonl       the rendered chunk text + metadata, so BM25 can be rebuilt
                      at query time without re-embedding
 
+Document vectors are cached in embed_cache/ (gitignored), one file per model,
+dimension and task type, keyed by a hash of the chunk text. A re-index only
+pays for chunks that are new or changed, and vectors from different embedding
+models never mix: switching models starts a new cache file.
+
 Chunking follows the corpus shape: a talk is ~690 tokens at the median, so one
 chunk per talk is the default. Speaker bios become their own chunks (different
 retrieval target), and abstracts past MAX_CHARS split on paragraph boundaries.
@@ -13,9 +18,12 @@ Every chunk repeats a context header so it stays anchored to its talk.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import pathlib
+import re
+import time
 
 import numpy as np
 from dotenv import load_dotenv
@@ -29,6 +37,7 @@ ROOT = pathlib.Path(__file__).parent
 CHUNKS_OUT = ROOT / "chunks.jsonl"
 CHROMA_DIR = ROOT / "chroma"
 COLLECTION = "qcon_sessions"
+CACHE_DIR = ROOT / "embed_cache"
 
 MODEL = "gemini-embedding-001"
 DIMS = 1536
@@ -126,13 +135,56 @@ def embed(client: genai.Client, texts: list[str], task: str) -> np.ndarray:
     out = []
     for i in range(0, len(texts), BATCH):
         batch = texts[i:i + BATCH]
-        resp = client.models.embed_content(
+        resp = with_rate_limit(lambda: client.models.embed_content(
             model=MODEL, contents=batch,
-            config=types.EmbedContentConfig(task_type=task, output_dimensionality=DIMS))
+            config=types.EmbedContentConfig(task_type=task, output_dimensionality=DIMS)))
         out.extend(e.values for e in resp.embeddings)
         print(f"  embedded {min(i + BATCH, len(texts))}/{len(texts)}")
     v = np.asarray(out, dtype=np.float32)
     return v / np.linalg.norm(v, axis=1, keepdims=True)
+
+
+def with_rate_limit(call, attempts: int = 8):
+    """Retry a 429 after the delay the API asks for. The free tier allows 100
+    embed requests a minute (each text counts), which a full index exceeds."""
+    from google.genai import errors
+    for attempt in range(attempts):
+        try:
+            return call()
+        except errors.ClientError as e:
+            if e.code != 429 or attempt == attempts - 1:
+                raise
+            m = re.search(r"retry in ([\d.]+)s", str(e))
+            wait = float(m.group(1)) + 1 if m else 30.0
+            print(f"  rate limited; waiting {wait:.0f}s")
+            time.sleep(wait)
+
+
+def _key(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def embed_cached(client: genai.Client, texts: list[str], task: str) -> np.ndarray:
+    """embed(), reusing vectors already computed for the same text, model,
+    dimensions and task. Entries for texts no longer in the corpus are kept:
+    the cache is cheap and an edit may be reverted."""
+    path = CACHE_DIR / f"{MODEL}-{DIMS}-{task}.npz"
+    cache: dict[str, np.ndarray] = {}
+    if path.exists():
+        z = np.load(path)
+        cache = dict(zip(z["keys"].tolist(), z["vecs"]))
+    keys = [_key(t) for t in texts]
+    todo = sorted({k: t for k, t in zip(keys, texts) if k not in cache}.items())
+    print(f"  embedding cache: {len(texts) - sum(k not in cache for k in keys)}/{len(texts)} "
+          f"chunks cached, {len(todo)} to embed ({path.name})")
+    for i in range(0, len(todo), BATCH):      # save per batch: an interrupted run resumes
+        part = todo[i:i + BATCH]
+        cache.update(zip((k for k, _ in part), embed(client, [t for _, t in part], task)))
+        CACHE_DIR.mkdir(exist_ok=True)
+        np.savez_compressed(path, keys=np.array(list(cache)),
+                            vecs=np.stack(list(cache.values())).astype(np.float32))
+        print(f"  cached {min(i + BATCH, len(todo))}/{len(todo)}")
+    return np.stack([cache[k] for k in keys])
 
 
 def main() -> None:
@@ -159,7 +211,7 @@ def main() -> None:
     print(f"wrote {CHUNKS_OUT.name}")
 
     client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-    vecs = embed(client, [c["text"] for c in chunks], "RETRIEVAL_DOCUMENT")
+    vecs = embed_cached(client, [c["text"] for c in chunks], "RETRIEVAL_DOCUMENT")
 
     import chromadb
     chroma = chromadb.PersistentClient(path=str(CHROMA_DIR))

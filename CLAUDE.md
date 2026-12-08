@@ -1,6 +1,6 @@
 # Working in this repo
 
-RAG pipeline over QCon 2026 session data — QCon AI Boston, QCon SF and QCon AI NYC, one index. See README.md for the full
+RAG pipeline over QCon 2026 session data — QCon London, QCon AI Boston, QCon SF and QCon AI NYC, one index. See README.md for the full
 picture; this file covers things that are easy to get wrong.
 
 ## Environment
@@ -32,7 +32,9 @@ to the 0.3 line. Relaxing any one bound breaks `import ragas` at import time.
 - **Metadata filters must be applied to both retrievers**, not just the vector
   query — filter the BM25 corpus before scoring.
 - **Every parsed field is nullable.** Boston: 18/52 no topics, 2 no speaker.
-  SF: 69/100 no topics, 8 no speaker, no bios at all. NYC: no topics, durations, tracks or bios. `parse_sessions.py` prints
+  SF: 69/100 no topics, 8 no speaker, no bios at all.
+  London: same layout as SF; 39/102 no topics, 11 no speaker (unconference,
+  sponsored and registration-only slots), no bios. NYC: no topics, durations, tracks or bios. `parse_sessions.py` prints
   a coverage table; keep it that way rather than raising.
 - **Conferences share one index.** New metadata filters go in
   `engine.FILTER_FIELDS` (and `search.py`'s filter dict) so both retrievers get
@@ -44,7 +46,9 @@ to the 0.3 line. Relaxing any one bound breaks `import ragas` at import time.
 
 ## Changing retrieval or chunking
 
-Re-run `make index` (re-embeds; costs API calls), then `make eval-fast` to check
+Re-run `make index` (embeds only chunks not already in `embed_cache/`; a
+changed chunk text or a new model means new API calls; free tier is 100
+requests/min and the indexer waits out 429s), then `make eval-fast` to check
 recall/MRR before and after. Exact metrics need no judge and are deterministic —
 use them as the regression signal. RAGAS numbers vary with the judge model.
 

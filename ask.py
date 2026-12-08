@@ -92,8 +92,8 @@ SCHEMA = {
 }
 
 PROMPT = """\
-You help {lens_desc} learn from the 2026 QCon conference programs (QCon AI
-Boston, QCon San Francisco, QCon AI New York). They asked:
+You help {lens_desc} learn from the 2026 QCon conference programs (QCon
+London, QCon AI Boston, QCon San Francisco, QCon AI New York). They asked:
 
   "{question}"
 
@@ -197,7 +197,7 @@ class Asker:
     def _landscape(self, question: str, conference: str | None,
                    lens: str) -> Iterator[dict]:
         t0 = time.perf_counter()
-        scope = "all three programs" if not conference else conference
+        scope = "all four programs" if not conference else conference
         yield {"type": "stage", "stage": "search", "detail": f"Searching {scope}"}
         r = self.engine.retrieve(question, k=CANDIDATES, pool=60, conference=conference)
         ranked = [s["session_id"] for s in r["selected"]]

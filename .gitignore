@@ -15,6 +15,7 @@ __pycache__/
 # (git has no trailing comments on pattern lines; keep them above the pattern)
 chroma/
 chunks.jsonl
+embed_cache/
 
 # per-run eval output
 eval_results.jsonl
@@ -23,6 +24,7 @@ eval_results.jsonl
 sitemaps/boston-2026/
 sitemaps/sf-2026/
 sitemaps/nyc-2026/
+sitemaps/london-2026/
 
 # agents-cli local run logs
 .google-agents-cli/

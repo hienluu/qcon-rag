@@ -10,7 +10,7 @@
     --bg:#f6f5f1; --surface:#ffffff; --surface2:#efede7; --line:#dcd9d0; --line2:#c9c5ba;
     --fg:#1c1b18; --dim:#5f5c54; --dimmer:#8c887d;
     --accent:#1f5f8b; --accent-soft:#e3edf4; --warn:#a4461d; --warn-soft:#f8e7dc;
-    --bos:#2b7a9e; --sf:#c9731c; --nyc:#7d4fa8;
+    --ldn:#3f8a4f; --bos:#2b7a9e; --sf:#c9731c; --nyc:#7d4fa8;
     --radius:10px;
     --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
     --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
@@ -21,7 +21,7 @@
       --bg:#141412; --surface:#1c1c19; --surface2:#24241f; --line:#33332d; --line2:#45453d;
       --fg:#ecebe6; --dim:#a8a59b; --dimmer:#77746b;
       --accent:#7db4dc; --accent-soft:#1d2a33; --warn:#e48a5c; --warn-soft:#33231a;
-      --bos:#5fb3d6; --sf:#e6a05a; --nyc:#b38ad9;
+      --ldn:#74c387; --bos:#5fb3d6; --sf:#e6a05a; --nyc:#b38ad9;
     }
   }
   *{box-sizing:border-box}
@@ -245,7 +245,7 @@
 
 <footer><div class="wrap">
   Unofficial. Not affiliated with QCon or InfoQ. Built from the public session pages of
-  <a href="https://boston.qcon.ai">QCon AI Boston</a>, <a href="https://qconsf.com">QCon San Francisco</a> and
+  <a href="https://qconlondon.com">QCon London</a>, <a href="https://boston.qcon.ai">QCon AI Boston</a>, <a href="https://qconsf.com">QCon San Francisco</a> and
   <a href="https://newyork.qcon.ai">QCon AI New York</a>. Themes and approaches are summarised by a model
   from talk abstracts, which describe what a talk promises rather than what it showed. <a href="/explorer">Retrieval explorer</a>
 </div></footer>
@@ -267,6 +267,7 @@ const LENSES = [
   {id:'director', label:'Director', short:'directors'},
 ];
 const CONF = {
+  'london-2026': {short:'LDN', label:'QCon London', when:'Mar 16–18', color:'var(--ldn)'},
   'boston-2026': {short:'BOS', label:'QCon AI Boston', when:'Jun 1–2', color:'var(--bos)'},
   'sf-2026':     {short:'SF',  label:'QCon San Francisco', when:'Nov 16–18', color:'var(--sf)'},
   'nyc-2026':    {short:'NYC', label:'QCon AI New York', when:'Dec 15–16', color:'var(--nyc)'},
@@ -364,7 +365,7 @@ function renderMap(){
   $('#view').innerHTML = `
     <div class="intro">
       <div>
-        <h1>What ${total} practitioner talks across three QCon programs say engineering teams are working on.</h1>
+        <h1>What ${total} practitioner talks across four QCon programs say engineering teams are working on.</h1>
         <p>Talks are grouped by what they're about, not by track or day. Open a theme to see the distinct approaches teams take and who is presenting them. Or ask.</p>
         <form class="askbox hero-ask" id="hero-ask" role="search">
           <input name="q" type="search" placeholder="How are other teams handling…" aria-label="Ask a question" autocomplete="off">
@@ -491,7 +492,7 @@ const answers = new Map();                        // in-page cache: back/forward
 
 function scopeOptions(sel){
   const cur = sel ?? (S.confs.size === 1 ? [...S.confs][0] : '');
-  return `<option value="">All three programs</option>` + Object.entries(CONF).map(([cid,c]) =>
+  return `<option value="">All four programs</option>` + Object.entries(CONF).map(([cid,c]) =>
     `<option value="${cid}" ${cur===cid?'selected':''}>${c.label}</option>`).join('');
 }
 
@@ -526,7 +527,7 @@ function renderAsk(params){
   const q = params.get('q') || '', c = params.get('c') || '';
   const key = `${q}|${c}|${S.lens}`;
   if(es){ es.close(); es = null; }
-  const scope = c ? CONF[c]?.label : 'all three programs';
+  const scope = c ? CONF[c]?.label : 'all four programs';
   $('#view').innerHTML = `
     <div class="theme">
       <article id="ans">

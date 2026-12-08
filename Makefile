@@ -1,6 +1,6 @@
 PY := .venv/bin/python
 PORT ?= 8100
-CONFS ?= boston-2026 sf-2026 nyc-2026   # override: make crawl CONFS=sf-2026
+CONFS ?= london-2026 boston-2026 sf-2026 nyc-2026   # override: make crawl CONFS=sf-2026
 
 .PHONY: help setup crawl parse evalset index insights serve search eval eval-fast clean-index
 

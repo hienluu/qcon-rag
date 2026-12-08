@@ -37,6 +37,14 @@ CONFERENCES: dict[str, dict] = {
         "html_dir": "nyc-2026",
         "out": "nyc-2026-sessions.jsonl",
     },
+    "london-2026": {
+        "name": "QCon London",
+        "year": 2026,
+        "id_prefix": "london2026",
+        "url_file": "london-2026-sessions.txt",
+        "html_dir": "london-2026",
+        "out": "london-2026-sessions.jsonl",
+    },
 }
 
 DEFAULT = "boston-2026"
@@ -50,7 +58,8 @@ def get(conf_id: str) -> dict:
 
 _ALIASES = {"sf": "sf-2026", "san francisco": "sf-2026", "qcon sf": "sf-2026",
             "boston": "boston-2026",
-            "nyc": "nyc-2026", "ny": "nyc-2026", "new york": "nyc-2026"}
+            "nyc": "nyc-2026", "ny": "nyc-2026", "new york": "nyc-2026",
+            "london": "london-2026", "qcon london": "london-2026"}
 # "QCon AI" alone is deliberately not an alias: Boston and New York both match.
 
 

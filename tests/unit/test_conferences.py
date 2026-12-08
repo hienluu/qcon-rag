@@ -33,12 +33,14 @@ def test_ids_unique_and_prefixed():
     ("SF", "sf-2026"), ("QCon San Francisco", "sf-2026"), ("sf-2026", "sf-2026"),
     ("Boston", "boston-2026"), ("boston2026", "boston-2026"), ("", None),
     ("NYC", "nyc-2026"), ("QCon AI New York", "nyc-2026"), ("QCon AI New York 2026", "nyc-2026"),
+    ("London", "london-2026"), ("QCon London", "london-2026"), ("QCon London 2026", "london-2026"),
+    ("london2026", "london-2026"),
 ])
 def test_resolve(raw, want):
     assert conferences.resolve(raw) == want
 
 
-@pytest.mark.parametrize("raw", ["QCon London", "QCon AI", "any", "Boston and NYC"])
+@pytest.mark.parametrize("raw", ["QCon Tokyo", "QCon AI", "any", "Boston and NYC"])
 def test_resolve_unknown_or_ambiguous_raises(raw):
     # Silently dropping the filter would answer about the wrong event.
     with pytest.raises(ValueError):
@@ -49,8 +51,9 @@ def test_resolve_unknown_or_ambiguous_raises(raw):
 def test_counts_scoped_per_conference():
     assert S.aggregate_sessions(conference="boston-2026")["total"] == 52
     assert S.aggregate_sessions(conference="sf-2026")["total"] == 100
-    assert S.aggregate_sessions()["total"] == 189
+    assert S.aggregate_sessions()["total"] == 291
     assert S.aggregate_sessions(conference="nyc-2026")["total"] == 37
+    assert S.aggregate_sessions(conference="london-2026")["total"] == 102
 
 
 def test_weekday_ambiguous_without_conference():
@@ -83,7 +86,7 @@ def test_bm25_prefilter_scoped(engine):
     assert {engine.chunks[i]["metadata"]["conference_id"] for i in keep} == {"boston-2026"}
 
 
-@pytest.mark.parametrize("other", ["sf-2026", "nyc-2026"])
+@pytest.mark.parametrize("other", ["sf-2026", "nyc-2026", "london-2026"])
 def test_dense_filter_scoped(engine, other):
     sf = engine.col.get(where={"conference_id": other}, limit=1, include=["embeddings"])
     vec = list(sf["embeddings"][0])

@@ -51,7 +51,7 @@ def search_sessions(query: str, k: int = 8, date: str = "", kind: str = "",
         k: How many sessions to return. Default 8.
         date: Optional ISO date filter, e.g. "2026-06-01". Empty means any day.
         kind: Optional "presentation" or "keynote". Empty means any.
-        conference: "boston-2026", "sf-2026" or "nyc-2026". Empty searches all.
+        conference: "london-2026", "boston-2026", "sf-2026" or "nyc-2026". Empty searches all.
 
     Returns:
         Ranked sessions with the matched text, plus which retriever found each
@@ -113,7 +113,7 @@ def filter_sessions(date: str = "", kind: str = "", location: str = "",
             min_speakers=2 for "which sessions have more than one speaker".
             This is NOT the same as aggregate_sessions(group_by="speaker",
             min_count=2), which finds speakers giving more than one talk.
-        conference: "boston-2026", "sf-2026" or "nyc-2026". Empty means all.
+        conference: "london-2026", "boston-2026", "sf-2026" or "nyc-2026". Empty means all.
         track: SF track name or part of one, e.g. "Staff+". Only SF has tracks.
 
     Returns:
@@ -153,7 +153,7 @@ def aggregate_sessions(group_by: str = "", date: str = "", kind: str = "",
             than one talk. (For sessions that HAVE several speakers, use
             filter_sessions(min_speakers=2) instead — a different question.)
         min_speakers: Only count sessions having at least this many speakers.
-        conference: "boston-2026", "sf-2026" or "nyc-2026". Empty counts ALL — use
+        conference: "london-2026", "boston-2026", "sf-2026" or "nyc-2026". Empty counts ALL — use
             group_by="conference" for a per-event breakdown.
         track: Optional SF track filter.
 

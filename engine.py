@@ -41,8 +41,8 @@ DIMS = 1536
 # `where` and the BM25 pre-filter, so a filter can't reach only one retriever.
 FILTER_FIELDS = ("conference_id", "date", "kind")
 
-SYSTEM = """You answer questions about QCon 2026 conference programs (QCon AI Boston,
-June 2026; QCon San Francisco, November 2026; and QCon AI New York, December 2026).
+SYSTEM = """You answer questions about QCon 2026 conference programs (QCon London,
+March 2026; QCon AI Boston, June 2026; QCon San Francisco, November 2026; and QCon AI New York, December 2026).
 
 Rules:
 - Use ONLY the sessions provided in the context. Never invent a talk, speaker, time, or room.

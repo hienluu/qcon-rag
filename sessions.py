@@ -240,7 +240,11 @@ if __name__ == "__main__":
         ("nyc total", aggregate_sessions(conference="NYC")["total"], 37),
         ("nyc keynotes", aggregate_sessions(kind="keynote", conference="nyc-2026")["total"], 2),
         ("nyc 'Dec 15' normalizes", filter_sessions(date="Dec 15")["total"], 20),
-        ("all conferences", aggregate_sessions()["total"], 189),
+        ("london total", aggregate_sessions(conference="London")["total"], 102),
+        ("london keynotes", aggregate_sessions(kind="keynote", conference="london-2026")["total"], 4),
+        ("london 'Mar 17' normalizes", filter_sessions(date="Mar 17")["total"], 38),
+        ("london monday", filter_sessions(date="monday", conference="london-2026")["total"], 35),
+        ("all conferences", aggregate_sessions()["total"], 291),
     ]
     try:
         filter_sessions(date="monday")
