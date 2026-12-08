@@ -168,3 +168,13 @@ def test_agent_uses_litellm_for_openai_provider():
     agent_mod = importlib.reload(agent_mod)
     m = agent_mod.root_agent.model
     assert type(m).__name__ == "LiteLlm" and m.model == "openai/some-model"
+
+
+def test_reasoning_effort_override_per_call(monkeypatch):
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "none")
+    client, seen = fake(lambda b: (200, "ok"))
+    llm.generate("hi", _http_client=client, reasoning_effort="")      # omit: model default
+    llm.generate("hi", _http_client=client, reasoning_effort="high")
+    llm.generate("hi", _http_client=client)                            # env applies
+    assert "reasoning_effort" not in seen[0]
+    assert seen[1]["reasoning_effort"] == "high" and seen[2]["reasoning_effort"] == "none"

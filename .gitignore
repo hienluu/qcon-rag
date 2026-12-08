@@ -19,6 +19,9 @@ embed_cache/
 
 # per-run eval output
 eval_results.jsonl
+eval_atlas/runs/
+eval_atlas/compare/
+eval_atlas/label-*.html
 
 # crawl cache — third-party HTML, refetch with `make crawl`
 sitemaps/boston-2026/

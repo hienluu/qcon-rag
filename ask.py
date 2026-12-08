@@ -231,8 +231,10 @@ class Asker:
         raw = llm.generate(prompt, tier="quality", schema=SCHEMA,
                            temperature=0.3, thinking=THINKING).json()
         ids = evidence + bridges
+        diag = {"invalid_refs": 0, "bridges_rejected": 0}
 
         def refs(xs):              # numbers -> session ids; invented numbers dropped
+            diag["invalid_refs"] += sum(1 for i in xs if not 1 <= i <= len(ids))
             return [ids[i - 1] for i in xs if 1 <= i <= len(ids)]
 
         out = {
@@ -244,12 +246,15 @@ class Asker:
             # a bridge must point at a bridge candidate, not back into the evidence
             "bridges": [{"session": ids[b["ref"] - 1], "why": b["why"]}
                         for b in raw["bridges"] if n < b["ref"] <= n + nb],
+            "bridge_candidates": bridges,
             "blind_spot": {**raw["blind_spot"], "sessions": refs(raw["blind_spot"].get("refs", []))},
             "follow_ups": [f for f in raw["follow_ups"] if f["lens"] in others],
             "evidence": evidence,
             "themes": [{"id": t, "count": c} for t, c in themes.most_common()],
             "latency_s": round(time.perf_counter() - t0, 2),
         }
+        diag["bridges_rejected"] = len(raw["bridges"]) - len(out["bridges"])
+        out["diagnostics"] = diag          # what was silently dropped; eval_atlas.py reads it
         out["blind_spot"].pop("refs", None)
         yield out
 

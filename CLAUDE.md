@@ -52,6 +52,17 @@ requests/min and the indexer waits out 429s), then `make eval-fast` to check
 recall/MRR before and after. Exact metrics need no judge and are deterministic —
 use them as the regression signal. RAGAS numbers vary with the judge model.
 
+## Evaluating Atlas answers
+
+`eval_atlas.py` scores ask.py's landscape answers on `atlas_evalset.jsonl`
+(34 open questions across the four conferences, expected talks per question;
+3 are deliberately outside the program and must come back `covered: false`).
+Layers: structure checks and retrieval recall/MRR (deterministic), then a
+pairwise judge on a *different model family* from the generator, run in both
+orders. The judge is only trustworthy for a comparison after `label` +
+`calibrate` shows it agrees with a human. Expected talks were drafted from
+titles and are `"reviewed": false` until a human checks them.
+
 ## Data flow
 
 `sitemaps/conferences.py` registers each event. Per conference (`--conf X`, or

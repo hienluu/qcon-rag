@@ -91,6 +91,8 @@ static/index.html          the UI, self-contained, no build step
 tracing.py                 LangSmith gate — see "Tracing" below
 build_evalset.py           -> evalset.jsonl (33 questions, 8 categories)
 eval_ragas.py              -> eval_results.jsonl + per-category metrics
+atlas_evalset.jsonl        34 open Atlas questions with expected talks (3 outside the program)
+eval_atlas.py              Atlas answer eval: structure, retrieval, pairwise judge, human calibration
 ```
 
 Derived artifacts (`chroma/`, `chunks.jsonl`, `embed_cache/`, `eval_results.jsonl`,
