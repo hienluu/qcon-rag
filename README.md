@@ -36,17 +36,39 @@ merged them, what fell just outside top-k, and the exact prompt sent to the mode
 
 ## Quickstart
 
+From a fresh clone:
+
 ```bash
 make setup                      # venv + deps + .env from template
-$EDITOR .env                    # add GEMINI_API_KEY
-make crawl parse index          # ~1 min of crawling, then one embedding pass
+$EDITOR .env                    # add GEMINI_API_KEY (and LLM_* if you generate elsewhere)
+make index                      # builds chunks.jsonl + chroma/: a few Gemini requests, under a minute
 make serve                      # http://127.0.0.1:8100
 ```
 
 `make help` lists every target.
 
-A clone contains the parsed session data (`sitemaps/<conf>-sessions.jsonl`),
-so `make crawl parse` is optional — `make index` alone is enough to get running.
+**The search index is not in git.** `chunks.jsonl`, `chroma/` and
+`embed_cache/` are build outputs (gitignored), so every new machine runs
+`make index` once before `make serve`. Without it, `make serve` stops with
+"No search index yet … Run: make index".
+
+What a clone does contain: the parsed session data
+(`sitemaps/<conf>-sessions.jsonl`) and the themes (`insights/insights.json`,
+`themes.md`). So `make crawl parse` (re-download and re-parse the conference
+pages) and `make insights` (re-cluster the themes) are optional.
+
+### Moving to another machine
+
+Rebuilt by the commands above: `.venv/`, `chunks.jsonl`, `chroma/`,
+`embed_cache/`. Not in git and not rebuildable, so copy these yourself:
+
+| What | Why | How |
+|---|---|---|
+| `.env` | API keys | privately (AirDrop, password manager), never through git |
+| Human calibration labels (`labels-*.json` from the label page) | your own judgments for `eval_atlas.py calibrate` | copy the file; it lives wherever your browser saved it |
+| `insights/.cache/` (optional) | cached theme embeddings and labels; without it `make insights` re-embeds and re-labels, and wording may change | copy the folder |
+| `eval_atlas/runs/`, `eval_atlas/compare/` (optional) | past eval runs, the baselines to compare new runs against | copy the folders |
+| `sitemaps/<conf>-2026/` (optional) | downloaded conference pages; `make crawl` refetches them | copy, or re-crawl |
 
 ## What the UI shows
 
@@ -281,3 +303,8 @@ make feedback FROM=firestore # read what testers sent
 
 Settings (project, region, limits) are in `deploy/config.sh` and can be
 overridden from the environment, e.g. `ASK_PER_HOUR=30 make deploy`.
+
+`make deploy` bakes the local search index into the image, so run
+`make index` first on a fresh clone (the script checks). Reading feedback
+from Firestore uses your Google login from Python, which needs a one-time
+`gcloud auth application-default login`.

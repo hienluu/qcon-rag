@@ -64,6 +64,16 @@ class RagEngine:
         from rank_bm25 import BM25Okapi
         import chromadb
 
+        # chunks.jsonl and chroma/ are build outputs (gitignored), so a fresh
+        # clone has neither. Say how to make them instead of a bare traceback.
+        missing = [p.name for p in (CHUNKS, CHROMA_DIR) if not p.exists()]
+        if missing:
+            raise FileNotFoundError(
+                f"No search index ({', '.join(missing)} missing). These are built locally, "
+                "not stored in git: run `make index` (needs GEMINI_API_KEY in .env).")
+        if not os.environ.get("GEMINI_API_KEY"):
+            raise RuntimeError("GEMINI_API_KEY is not set: copy .env.example to .env and add it.")
+
         self.chunks = [json.loads(l) for l in CHUNKS.read_text().splitlines() if l.strip()]
         self.by_id = {c["id"]: c for c in self.chunks}
         self.sessions = {r["id"]: r for r in conferences.load_all()}

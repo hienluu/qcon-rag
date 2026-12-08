@@ -9,16 +9,23 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import sys
 import textwrap
 from collections import Counter
 
 from public import FEEDBACK_COLLECTION, FEEDBACK_FILE
 
 
-def load(firestore: bool, project: str | None) -> list[dict]:
+def load(firestore: bool, project: str | None, database: str) -> list[dict]:
     if firestore:
+        from google.auth.exceptions import DefaultCredentialsError
         from google.cloud import firestore as fs
-        return [d.to_dict() for d in fs.Client(project=project).collection(FEEDBACK_COLLECTION).stream()]
+        try:
+            client = fs.Client(project=project, database=database)
+        except DefaultCredentialsError:
+            sys.exit("No Google credentials for Python. Run once: gcloud auth application-default login")
+        return [d.to_dict() for d in client.collection(FEEDBACK_COLLECTION).stream()]
     if not FEEDBACK_FILE.exists():
         return []
     return [json.loads(line) for line in FEEDBACK_FILE.read_text().splitlines() if line.strip()]
@@ -28,10 +35,12 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--firestore", action="store_true", help="read the deployed app's Firestore")
     ap.add_argument("--project", help="GCP project (default: gcloud's)")
+    ap.add_argument("--database", default=os.environ.get("FIRESTORE_DATABASE", "atlas-feedback"),
+                    help="Firestore database (default: atlas-feedback, as deploy/config.sh creates)")
     ap.add_argument("--json", action="store_true", help="print raw records, one per line")
     a = ap.parse_args()
     latest = {}                                   # local file is append-only: last write per id wins
-    for r in load(a.firestore, a.project):
+    for r in load(a.firestore, a.project, a.database):
         latest[r.get("id") or id(r)] = r
     rows = sorted(latest.values(), key=lambda r: r.get("at", ""))
     if a.json:

@@ -27,6 +27,7 @@ insights:     ## cluster talks into themes + label them (insights/; cached, ~20 
 	$(PY) build_insights.py
 
 serve:        ## run the web UI: atlas at /, retrieval explorer at /explorer (PORT=8000 to override)
+	@test -f chunks.jsonl -a -d chroma || { echo "No search index yet (chunks.jsonl, chroma/ are built locally, not in git). Run: make index"; exit 1; }
 	$(PY) -m uvicorn server:app --port $(PORT) --reload
 
 search:       ## one-off CLI query: make search Q="durable agent state"
@@ -45,6 +46,7 @@ clean-index:  ## drop derived index artifacts (keeps crawled HTML and parsed JSO
 	rm -rf chroma chunks.jsonl
 
 serve-public: ## run the UI as deployed (limits, feedback to feedback/, no explorer)
+	@test -f chunks.jsonl -a -d chroma || { echo "No search index yet. Run: make index"; exit 1; }
 	ATLAS_PUBLIC=1 $(PY) -m uvicorn server:app --port $(PORT)
 
 deploy-setup: ## one-time GCP setup: APIs, registry, Firestore, service account, secrets from .env
