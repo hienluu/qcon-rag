@@ -63,6 +63,11 @@ orders. The judge is only trustworthy for a comparison after `label` +
 `calibrate` shows it agrees with a human. Expected talks were drafted from
 titles and are `"reviewed": false` until a human checks them.
 
+Answers have word limits (takeaway 30, approach name 6, summary 20) and
+per-approach quotes that `ask._verbatim` keeps only if they appear in the
+cited abstract; the report's "scannability" block counts both. The quote
+check proves the words exist in the abstract, not that they support the claim.
+
 ## Data flow
 
 `sitemaps/conferences.py` registers each event. Per conference (`--conf X`, or

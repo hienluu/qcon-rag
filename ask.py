@@ -15,9 +15,11 @@ Two kinds of question come in, and they need different machinery:
                   follow_ups   the question through the other two role lenses
                   blind_spot   one question the reader probably hasn't asked
 
-Disagreements and failure stories were dropped from answers until they can be
-checked (each side backed by a verbatim quote from the cited abstract). As
-generated, they were the model's inference from short abstracts, unverified.
+Each approach carries short verbatim quotes from the abstracts it cites. A
+quote is kept only if it appears in that talk's abstract (whitespace and
+typographic quotes normalized), so the UI can show a reader the exact words
+behind a claim. Disagreements and failure stories are still dropped until they
+get the same check; as generated they were the model's unverified inference.
 
 The router is a keyword heuristic, not a model call: it is free, instant and
 inspectable, and a miss is cheap (a lookup sent to synthesis still cites real
@@ -44,6 +46,12 @@ INSIGHTS = ROOT / "insights" / "insights.json"
 THINKING = "low"
 EVIDENCE = 12            # talks the answer is built from
 CANDIDATES = 36          # retrieval depth; the tail feeds the cross-field bridges
+# Open "how do teams..." questions are full of words every abstract shares
+# ("teams", "agents", "scale"), so full-weight BM25 buried talks dense ranked
+# first (Figma's sandbox talk: dense 1, BM25 181). On atlas_evalset.jsonl,
+# recall@12 0.622 -> 0.763 and MRR 0.863 -> 0.917 at 0.15; BM25 stays as a
+# tie-breaker for named products and companies. Lookups keep plain hybrid.
+BM25_WEIGHT = 0.15
 ABSTRACT_CHARS = 1100
 
 LENSES = {
@@ -68,14 +76,21 @@ def route(question: str) -> str:
 
 # --------------------------------------------------------------------- schema
 _REFS = {"type": "array", "items": {"type": "integer"}}
+RELATIONS = ["complementary", "alternatives", "mixed"]
 SCHEMA = {
     "type": "object",
     "properties": {
         "covered": {"type": "boolean"},
-        "headline": {"type": "string"},
+        "takeaway": {"type": "string"},
+        "relation": {"type": "string", "enum": RELATIONS},
+        "relation_note": {"type": "string"},
         "approaches": {"type": "array", "items": {"type": "object", "properties": {
-            "name": {"type": "string"}, "detail": {"type": "string"}, "refs": _REFS},
-            "required": ["name", "detail", "refs"]}},
+            "name": {"type": "string"}, "summary": {"type": "string"},
+            "detail": {"type": "string"}, "refs": _REFS,
+            "quotes": {"type": "array", "items": {"type": "object", "properties": {
+                "ref": {"type": "integer"}, "quote": {"type": "string"}},
+                "required": ["ref", "quote"]}}},
+            "required": ["name", "summary", "detail", "refs", "quotes"]}},
         "bridges": {"type": "array", "items": {"type": "object", "properties": {
             "ref": {"type": "integer"}, "why": {"type": "string"}},
             "required": ["ref", "why"]}},
@@ -87,7 +102,7 @@ SCHEMA = {
             "question": {"type": "string"}},
             "required": ["lens", "question"]}},
     },
-    "required": ["covered", "headline", "approaches",
+    "required": ["covered", "takeaway", "relation", "relation_note", "approaches",
                  "bridges", "blind_spot", "follow_ups"],
 }
 
@@ -104,20 +119,34 @@ Rules:
 - Use ONLY these abstracts. An abstract describes what a talk promises, not a
   proven result: write "X describes ..." / "X argues ...", never "X achieved".
 - Every claim cites talks by number. Never cite a number that isn't listed.
+- Readers scan first and read second. Respect the word limits below; a
+  short, specific sentence beats a long complete one.
 - covered: false if the evidence does not actually address the question. Then
-  say so in the headline and leave approaches empty; still fill blind_spot and
+  say so in the takeaway and leave approaches empty; still fill blind_spot and
   follow_ups with the closest things the program DOES cover.
-- headline: 1-2 sentences that directly answer, written for this reader.
+- takeaway: the central conclusion for this reader, at most 30 words, cited.
+  Don't list every approach and don't claim industry consensus from a few
+  abstracts ("several talks describe", not "the industry has").
 - approaches: the DISTINCT ways teams tackle it (2-5), each grouping several
   talks where possible. Skip evidence talks that are off-topic.
+    name: at most 6 words, a noun phrase ("Externalized authorization").
+    summary: one complete sentence, at most 20 words, no citations.
+    detail: how it works and who describes it, cited; mention tradeoffs or
+      limits only where an abstract states them.
+    quotes: 1-3 short phrases (5-25 words) copied EXACTLY, character for
+      character, from the abstract of a talk this approach cites, with that
+      talk's number. Never paraphrase inside a quote.
+- relation: how the approaches relate. "complementary" if teams combine them,
+  "alternatives" if they are competing choices, "mixed" otherwise.
+  relation_note: one sentence, at most 25 words, saying how they fit together.
 - bridges: 0-2 BRIDGE candidates that solve the SAME underlying problem in a
-  different setting (e.g. durable workflows for agent state). Explain the
-  transferable idea in one sentence. Include none rather than a weak link.
+  different setting (e.g. durable workflows for agent state). why: the
+  transferable idea, at most 25 words. Include none rather than a weak link.
 - blind_spot: one question this reader probably has NOT thought to ask but
   should, given the evidence — something adjacent that changes the decision.
-  Cite the talks that raise it. Phrase it as a question they could ask next.
+  question: at most 20 words, no citations. why: at most 30 words, cited.
 - follow_ups: exactly one question for each of the two OTHER lenses
-  ({other_lenses}), each a natural next question from that role's angle.
+  ({other_lenses}), each at most 20 words, no citations.
 
 EVIDENCE
 {evidence}
@@ -130,6 +159,22 @@ BRIDGE CANDIDATES
 def _company(tagline: str | None) -> str:
     m = re.search(r"@\s*([^,(]+)", tagline or "")
     return m.group(1).strip() if m else ""
+
+
+_TYPO = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"',
+                       "\u2013": "-", "\u2014": "-", "\u00a0": " "})
+
+
+def _norm(s: str) -> str:
+    return re.sub(r"\s+", " ", (s or "").translate(_TYPO)).strip().lower()
+
+
+def _verbatim(quote: str, abstract: str | None) -> bool:
+    """True if the quote is a real span of the abstract: at least 4 words, and
+    present after normalizing whitespace, case, dashes and typographic quotes.
+    Trailing punctuation and wrapping quote marks are ignored."""
+    q = _norm(quote).strip(" .,;:'\"")
+    return len(q.split()) >= 4 and q in _norm(abstract)
 
 
 def _block(n: int, r: dict, theme_name: str | None) -> str:
@@ -199,7 +244,8 @@ class Asker:
         t0 = time.perf_counter()
         scope = "all four programs" if not conference else conference
         yield {"type": "stage", "stage": "search", "detail": f"Searching {scope}"}
-        r = self.engine.retrieve(question, k=CANDIDATES, pool=60, conference=conference)
+        r = self.engine.retrieve(question, k=CANDIDATES, pool=60, conference=conference,
+                                 bm25_weight=BM25_WEIGHT)
         ranked = [s["session_id"] for s in r["selected"]]
         recs = self.engine.sessions
         evidence = ranked[:EVIDENCE]
@@ -213,7 +259,8 @@ class Asker:
         themes = Counter(t for s in evidence if (t := self._theme_of(s)) is not None)
         yield {"type": "stage", "stage": "found",
                "detail": f"{len(evidence)} talks across {len(themes)} themes",
-               "themes": [{"id": t, "count": n} for t, n in themes.most_common()]}
+               "themes": [{"id": t, "count": n} for t, n in themes.most_common()],
+               "evidence": evidence}
 
         yield {"type": "stage", "stage": "synthesize",
                "detail": "Grouping the talks by approach"}
@@ -231,18 +278,37 @@ class Asker:
         raw = llm.generate(prompt, tier="quality", schema=SCHEMA,
                            temperature=0.3, thinking=THINKING).json()
         ids = evidence + bridges
-        diag = {"invalid_refs": 0, "bridges_rejected": 0}
+        diag = {"invalid_refs": 0, "bridges_rejected": 0,
+                "quotes": 0, "quotes_rejected": 0}
 
         def refs(xs):              # numbers -> session ids; invented numbers dropped
             diag["invalid_refs"] += sum(1 for i in xs if not 1 <= i <= len(ids))
             return [ids[i - 1] for i in xs if 1 <= i <= len(ids)]
 
+        def quotes(qs, allowed):    # verbatim or dropped
+            kept = []
+            for q in qs:
+                diag["quotes"] += 1
+                i = q.get("ref", 0)
+                sid = ids[i - 1] if 1 <= i <= len(ids) else None
+                if sid in allowed and _verbatim(q.get("quote", ""), recs[sid].get("abstract")):
+                    kept.append({"session": sid, "quote": q["quote"].strip()})
+                else:
+                    diag["quotes_rejected"] += 1
+            return kept
+
+        approaches = []
+        for a in raw["approaches"]:
+            sess = refs(a["refs"])
+            approaches.append({"name": a["name"], "summary": a["summary"], "detail": a["detail"],
+                               "sessions": sess, "quotes": quotes(a.get("quotes", []), set(sess))})
         out = {
             "type": "answer", "kind": "landscape", "question": question,
             "conference": conference, "lens": lens,
-            "covered": raw["covered"], "headline": raw["headline"],
-            "approaches": [{"name": a["name"], "detail": a["detail"], "sessions": refs(a["refs"])}
-                           for a in raw["approaches"]],
+            "covered": raw["covered"], "takeaway": raw["takeaway"],
+            "headline": raw["takeaway"],   # alias until atlas.html reads "takeaway"
+            "relation": raw["relation"], "relation_note": raw["relation_note"],
+            "approaches": approaches,
             # a bridge must point at a bridge candidate, not back into the evidence
             "bridges": [{"session": ids[b["ref"] - 1], "why": b["why"]}
                         for b in raw["bridges"] if n < b["ref"] <= n + nb],

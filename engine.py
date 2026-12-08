@@ -163,16 +163,18 @@ class RagEngine:
 
     @tracing.traced(run_type="chain", name="rrf_fuse",
                     process_inputs=lambda i: {"rrf_k": i.get("rrf_k"),
+                                              "bm25_weight": i.get("bm25_weight", 1.0),
                                               "n_dense": len(i.get("dense") or []),
                                               "n_bm25": len(i.get("lex") or [])},
                     process_outputs=tracing.summarize_hits)
-    def _fuse(self, dense: list[dict], lex: list[dict], rrf_k: int) -> list[dict]:
+    def _fuse(self, dense: list[dict], lex: list[dict], rrf_k: int,
+              bm25_weight: float = 1.0) -> list[dict]:
         dr = {d["chunk_id"]: d["rank"] for d in dense}
         br = {b["chunk_id"]: b["rank"] for b in lex}
         fused_scores: dict[str, dict] = {}
         for cid in set(dr) | set(br):
             cd = 1.0 / (rrf_k + dr[cid]) if cid in dr else 0.0
-            cb = 1.0 / (rrf_k + br[cid]) if cid in br else 0.0
+            cb = bm25_weight / (rrf_k + br[cid]) if cid in br else 0.0
             fused_scores[cid] = {"dense_rank": dr.get(cid), "bm25_rank": br.get(cid),
                                  "dense_contrib": cd, "bm25_contrib": cb,
                                  "score": cd + cb}
@@ -194,7 +196,7 @@ class RagEngine:
                     process_inputs=tracing.strip_self,
                     process_outputs=tracing.summarize_retrieve)
     def retrieve(self, query: str, k: int = 8, pool: int = 30, rrf_k: int = 60,
-                 mode: str = "hybrid", date: str | None = None,
+                 mode: str = "hybrid", bm25_weight: float = 1.0, date: str | None = None,
                  kind: str | None = None, conference: str | None = None) -> dict:
         t_all = time.perf_counter()
         filters = dict(zip(FILTER_FIELDS, (conference, date, kind)))
@@ -223,13 +225,14 @@ class RagEngine:
             timings["bm25_ms"] = (time.perf_counter() - t) * 1000
 
         t = time.perf_counter()
-        fused = self._fuse(dense, lex, rrf_k)
+        fused = self._fuse(dense, lex, rrf_k, bm25_weight)
         timings["fuse_ms"] = (time.perf_counter() - t) * 1000
 
         selected, near_misses = fused[:k], fused[k:k + 5]
         timings["total_ms"] = (time.perf_counter() - t_all) * 1000
 
         return {"query": query, "mode": mode, "k": k, "pool": pool, "rrf_k": rrf_k,
+                "bm25_weight": bm25_weight,
                 "filters": {"conference": conference, "date": date, "kind": kind},
                 "embedding": embedding_info,
                 "timings": {kk: round(v, 1) for kk, v in timings.items()},

@@ -38,6 +38,7 @@ import pathlib
 import random
 import re
 import statistics
+from collections import Counter
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -101,6 +102,20 @@ def cmd_run(a) -> None:
 
 
 # ================================================================== layers 1+2
+def _tk(ans: dict) -> str:
+    """The answer's conclusion: "takeaway" now, "headline" in runs made before it."""
+    return ans.get("takeaway") or ans["headline"]
+
+
+def _words(s: str) -> int:
+    return len(re.sub(r"\[[\d,\s\-–]+\]", "", s or "").split())
+
+
+# word limits ask.py's prompt sets; answers over them are counted, not failed
+LIMITS = {"takeaway": 30, "name": 6, "summary": 20, "relation_note": 25,
+          "bridge_why": 25, "blind_q": 20, "blind_why": 30, "follow_up": 20}
+
+
 def score(row: dict, ans: dict, by_id: dict) -> dict:
     """Structure (layer 1) and retrieval (layer 2) metrics for one answer."""
     ev = ans["evidence"]
@@ -110,8 +125,9 @@ def score(row: dict, ans: dict, by_id: dict) -> dict:
     refs_per = [len(set(ap["sessions"])) for ap in ans["approaches"]]
     others = {"staff", "architect", "director"} - {row["lens"]}
     sec_chars = {
-        "headline": len(ans["headline"]),
-        "approaches": sum(len(ap["name"]) + len(ap["detail"]) for ap in ans["approaches"]),
+        "takeaway": len(_tk(ans)),
+        "approaches": sum(len(ap["name"]) + len(ap.get("summary", "")) + len(ap["detail"])
+                          for ap in ans["approaches"]),
         "bridges": sum(len(b["why"]) for b in ans["bridges"]),
         "blind_spot": len(ans["blind_spot"].get("question", "")) + len(ans["blind_spot"].get("why", "")),
         "follow_ups": sum(len(f["question"]) for f in ans["follow_ups"]),
@@ -132,6 +148,26 @@ def score(row: dict, ans: dict, by_id: dict) -> dict:
         "chars_by_section": sec_chars,
         "latency_s": ans["latency_s"],
     }
+    if "takeaway" in ans:                      # runs made after the scannable schema
+        bs = ans["blind_spot"]
+        texts = ([("takeaway", _tk(ans)), ("relation_note", ans.get("relation_note", "")),
+                  ("blind_q", bs.get("question", "")), ("blind_why", bs.get("why", ""))]
+                 + [("name", ap["name"]) for ap in ans["approaches"]]
+                 + [("summary", ap.get("summary", "")) for ap in ans["approaches"]]
+                 + [("bridge_why", b["why"]) for b in ans["bridges"]]
+                 + [("follow_up", f["question"]) for f in ans["follow_ups"]])
+        over = [k for k, s in texts if _words(s) > LIMITS[k]]
+        d = ans.get("diagnostics", {})
+        m.update({
+            "words": {"takeaway": _words(_tk(ans)),
+                      "name": _mean([_words(ap["name"]) for ap in ans["approaches"]]),
+                      "summary": _mean([_words(ap.get("summary", "")) for ap in ans["approaches"]])},
+            "over_limit": over,
+            "relation": ans.get("relation"),
+            "quotes_kept": sum(len(ap.get("quotes", [])) for ap in ans["approaches"]),
+            "quotes_rejected": d.get("quotes_rejected", 0),
+            "approaches_unquoted": sum(1 for ap in ans["approaches"] if not ap.get("quotes")),
+        })
     if exp:
         hit = [i for i, s in enumerate(ev, 1) if s in exp]
         m["recall@12"] = len(hit) / len(exp)
@@ -181,6 +217,19 @@ def report(tag: str) -> list[dict]:
     secs = {k: _mean([s["chars_by_section"][k] for s in cov]) for k in cov[0]["chars_by_section"]}
     print(f"  chars / answer          {_mean([s['chars'] for s in cov]):.0f}   "
           + "  ".join(f"{k} {v:.0f}" for k, v in secs.items()))
+    new = [s for s in cov if "words" in s]
+    if new:
+        print("\nscannability (word limits in ask.py's prompt)")
+        print(f"  words           takeaway {_mean([s['words']['takeaway'] for s in new]):.0f} (<=30)"
+              f"   name {_mean([s['words']['name'] for s in new]):.1f} (<=6)"
+              f"   summary {_mean([s['words']['summary'] for s in new]):.1f} (<=20)")
+        over = Counter(k for s in new for k in s["over_limit"])
+        print(f"  over limit      {sum(over.values())} fields"
+              + (f"   {dict(over.most_common())}" if over else ""))
+        kept, rej = tot("quotes_kept"), tot("quotes_rejected")
+        print(f"  quotes          kept {kept}   rejected {rej} ({rej / max(kept + rej, 1):.0%})"
+              f"   approaches with no verified quote: {tot('approaches_unquoted')}")
+        print(f"  relation        {dict(Counter(s['relation'] for s in new).most_common())}")
     print(f"  latency                 median {statistics.median(s['latency_s'] for s in scored):.1f}s"
           f"   max {max(s['latency_s'] for s in scored):.1f}s")
     weak = sorted(cov, key=lambda s: s["recall@12"])[:5]
@@ -284,8 +333,12 @@ def render(ans: dict, key: dict) -> str:
     """An answer as text, citations as [T#] keys shared by both answers."""
     c = lambda ss: " ".join(f"[T{key[s]}]" for s in ss) or "(no citations)"
     t = lambda text: map_inline(text, ans, lambda s: f"[T{key[s]}]")
-    L = [f"covered: {ans['covered']}", f"HEADLINE: {t(ans['headline'])}", "APPROACHES:"]
-    L += [f"  - {ap['name']}: {t(ap['detail'])} {c(ap['sessions'])}" for ap in ans["approaches"]]
+    L = [f"covered: {ans['covered']}", f"HEADLINE: {t(_tk(ans))}"]
+    if ans.get("relation_note"):
+        L += [f"HOW THE APPROACHES FIT ({ans.get('relation')}): {t(ans['relation_note'])}"]
+    L += ["APPROACHES:"]
+    L += [f"  - {ap['name']}: " + (f"{ap['summary']} " if ap.get("summary") else "")
+          + f"{t(ap['detail'])} {c(ap['sessions'])}" for ap in ans["approaches"]]
     L += ["BRIDGES (same problem, elsewhere in the program):"]
     L += [f"  - {c([b['session']])} {t(b['why'])}" for b in ans["bridges"]] or ["  (none)"]
     bs = ans["blind_spot"]
@@ -299,7 +352,7 @@ def cited_ids(ans: dict) -> list[str]:
     ids = [s for ap in ans["approaches"] for s in ap["sessions"]]
     ids += [b["session"] for b in ans["bridges"]] + ans["blind_spot"].get("sessions", [])
     found: list[str] = []
-    text = " ".join([ans["headline"], ans["blind_spot"].get("question", ""),
+    text = " ".join([_tk(ans), ans.get("relation_note", ""), ans["blind_spot"].get("question", ""),
                      ans["blind_spot"].get("why", "")]
                     + [ap["detail"] for ap in ans["approaches"]] + [b["why"] for b in ans["bridges"]]
                     + [f["question"] for f in ans["follow_ups"]])
@@ -438,8 +491,9 @@ def ans_html(ans: dict, by_id: dict) -> str:
             return (head if len(head) >= 12 else t)[:38]
         return re.sub(r"\x00(.*?)\x01", lambda m: f"<span class=cite>[{e(m.group(1))}]</span>",
                       e(map_inline(text, ans, lambda s: f"\x00{short(s)}\x01")))
-    h = [f"<p class=k>{x(ans['headline'])}</p><div class=k>Approaches</div><ul>"]
-    h += [f"<li><b>{e(ap['name'])}</b>: {x(ap['detail'])}{t(ap['sessions'])}</li>"
+    h = [f"<p class=k>{x(_tk(ans))}</p><div class=k>Approaches</div><ul>"]
+    h += [f"<li><b>{e(ap['name'])}</b>: " + (f"<i>{e(ap['summary'])}</i> " if ap.get("summary") else "")
+          + f"{x(ap['detail'])}{t(ap['sessions'])}</li>"
           for ap in ans["approaches"]]
     h += ["</ul><div class=k>Same problem, elsewhere</div><ul>"]
     h += [f"<li>{x(b['why'])}{t([b['session']])}</li>" for b in ans["bridges"]] or ["<li>(none)</li>"]
