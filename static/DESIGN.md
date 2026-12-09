@@ -214,13 +214,22 @@ suggestions and blind spot are the Atlas's own synthesis and say so.
 "teams combine them". Dependencies between approaches go in the takeaway.)
 
 ### While it thinks
-Retrieval returns in under half a second and synthesis takes 6–10. The page
+Retrieval returns in under half a second and synthesis takes 6–7. The page
 must never sit on a spinner alone: show the evidence talks as soon as they
 are known, labelled "Reading these 12 talks", with placeholder rows where the
 approaches will land. The placeholders are card-shaped like the approach
 cards, with a faint accent shimmer staggered top to bottom and a pulsing
 left edge; with reduced motion they stay still. Stage text stays one line
 and quiet.
+
+The synthesis streams (`llm.stream`, `ask._Partial`), so the page fills top
+to bottom in reading order: the takeaway replaces the progress list about
+1.5–2.5s after asking, then each approach card arrives about a second apart
+(fading in, one shimmer kept at the end, "N so far, more arriving…"); the
+blind spot and follow-ups come with the finished answer. Streamed cards use
+the same `approachRow()` as the final render, and quotes are already
+verbatim-checked. The finished answer then re-renders the page once, keeping
+the scroll position and any card the reader opened.
 
 ## The theme page
 

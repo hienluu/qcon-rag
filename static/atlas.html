@@ -359,6 +359,10 @@
   .suggest .xrow{margin:0}
   .suggest .xq{font-size:15px}
   .ph.bs{border-left-width:1px;padding:14px 12px}
+  .arow.arrived{animation:arrive .35s ease-out}
+  .lens.tk.arrived{animation:arrive .35s ease-out}
+  @keyframes arrive{from{opacity:0;transform:translateY(6px)}}
+  @media(prefers-reduced-motion:reduce){.arow.arrived,.lens.tk.arrived{animation:none}}
   .ph.bs i:nth-child(1){width:90%;height:14px}.ph.bs i:nth-child(2){width:70%;height:14px}.ph.bs i:nth-child(3){width:55%}
   details.explore>summary{list-style:none;cursor:pointer;font-size:17px;font-weight:600;padding:14px 0;border-top:1px solid var(--line)}
   details.explore>summary::-webkit-details-marker{display:none}
@@ -801,12 +805,15 @@ function renderAsk(params){
   if(answers.has(key)){ showAnswer(answers.get(key)); return; }
 
   const stages = [];
+  let live = null;                                 // set once the talks are found: {ids}
+  const page = $('#ans');                          // this question's page; gone if the reader navigates away
   const p = new URLSearchParams({q, lens: S.lens}); if(c) p.set('conference', c);
   es = new EventSource('/api/ask?' + p.toString());
   es.onmessage = m => {
     const ev = JSON.parse(m.data);
-    // the reader left this answer page mid-stream: keep a finished answer, drop the rest
-    if(!$('#stages') && !(ev.type === 'answer' && $('#ans'))){
+    // the reader left this answer page mid-stream: keep a finished answer, drop the rest.
+    // (Not "is #stages still there": the streamed takeaway replaces it on purpose.)
+    if(!document.body.contains(page)){
       if(ev.type === 'answer') answers.set(key, ev);
       if(ev.type !== 'stage'){ es.close(); es = null; }
       return;
@@ -818,23 +825,50 @@ function renderAsk(params){
       // retrieval is done in under a second; show what is being read while synthesis runs
       if(ev.stage === 'found' && ev.evidence?.length && !$('#reading')){
         $('#stages').insertAdjacentHTML('afterend', `<div id="reading">
-          <section class="blk"><h3>What the talks describe <small>grouping usually takes 6–10 seconds</small></h3>
+          <section class="blk"><h3>What the talks describe <small id="ph-note">grouping the talks by approach…</small></h3>
             <div class="arows" aria-hidden="true">${'<div class="ph"><i></i><i></i><i></i></div>'.repeat(3)}</div></section>
           <section class="blk"><h3>Reading these ${ev.evidence.length} talks <small>most relevant first</small></h3>
             ${talkList(ev.evidence)}</section></div>`);
         $('#ans-rail').innerHTML = railHtml(null, ev.themes || []);
+        live = {ids: ev.evidence};
+        CUR = {evidence: ev.evidence}; QUOTE = new Map();     // citation popovers work mid-stream
+      }
+    } else if(ev.type === 'partial' && live && $('#reading')){
+      if(ev.part === 'takeaway'){
+        // the conclusion first: it replaces the progress list, above the cards still coming
+        const n = confsOf(live.ids).length;
+        $('#stages').outerHTML = `<p class="qmeta">${live.ids.length} supporting talks · ${n} program${n===1?'':'s'}</p>`
+          + takeawayHtml(ev.takeaway, ev.covered, live.ids, S.lens).replace('class="lens tk"', 'class="lens tk arrived"');
+      } else if(ev.part === 'approach'){
+        (ev.approach.quotes || []).forEach(q => { if(!QUOTE.has(q.session)) QUOTE.set(q.session, q.quote); });
+        const box = $('#reading .arows'), ph = box.querySelector('.ph');
+        const row = document.createElement('div'); row.innerHTML = approachRow(ev.approach, ev.index, live.ids).trim();
+        const el = row.firstElementChild; el.classList.add('arrived');
+        box.insertBefore(el, ph);
+        // one shimmer stays at the end while more may come
+        box.querySelectorAll('.ph').forEach((p, j) => { if(j > 0) p.remove(); });
+        box.removeAttribute('aria-hidden');
+        const note = $('#ph-note'); if(note) note.textContent = `${ev.index + 1} so far, more arriving…`;
       }
     } else if(ev.type === 'answer'){
-      es.close(); es = null; answers.set(key, ev); showAnswer(ev);
+      es.close(); es = null; answers.set(key, ev);
+      // the final render rebuilds the page: keep the reader's place and any card they opened
+      const open = [...document.querySelectorAll('.arow-h[aria-expanded="true"]')].map(b => b.closest('.arow').id);
+      const y = scrollY;
+      showAnswer(ev);
+      open.forEach(id => { const h = $('#' + id + ' .arow-h'); if(h){ h.setAttribute('aria-expanded', 'true'); h.closest('.arow').classList.add('open'); $('#' + h.getAttribute('aria-controls')).hidden = false; } });
+      if(live) scrollTo(0, y);
     } else if(ev.type === 'error'){
       es.close(); es = null; $('#reading')?.remove(); $('#ans-rail').innerHTML = '';
-      $('#stages').outerHTML = ev.limit ? `<p class="notcovered limit">${esc(ev.detail)} You can still browse the themes, and questions someone has already asked answer instantly.</p>`
-                                        : `<p class="notcovered">Something went wrong: ${esc(ev.detail)}</p>`;
+      notice(ev.limit ? `<p class="notcovered limit">${esc(ev.detail)} You can still browse the themes, and questions someone has already asked answer instantly.</p>`
+                      : `<p class="notcovered">Something went wrong: ${esc(ev.detail)}</p>`);
     }
   };
   // EventSource retries forever on a dropped connection; one failure is enough here.
   es.onerror = () => { if(es){ es.close(); es = null; $('#reading')?.remove(); const rl = $('#ans-rail'); if(rl) rl.innerHTML = '';
-    const st = $('#stages'); if(st) st.outerHTML = `<p class="notcovered">Lost the connection to the server. Is it still running?</p>`; } };
+    if(document.body.contains(page)) notice(`<p class="notcovered">Lost the connection to the server. Is it still running?</p>`); } };
+  // in place of the progress list, or after the streamed takeaway if that already replaced it
+  function notice(html){ const st = $('#stages'); if(st) st.outerHTML = html; else page.insertAdjacentHTML('beforeend', html); }
 }
 
 // Themes an answer's talks belong to. "3 of 15 talks": 3 of this answer's talks
@@ -870,6 +904,39 @@ function talkList(ids){
       <div class="who">${speakersLine(s)}${s.kind==='keynote' ? ' · keynote' : ''}</div></div></li>`; }).join('')}</ul>`;
 }
 
+// Shared by the streamed cards and the final render, so a card looks the same
+// whether it arrived mid-stream or with the finished answer.
+const confsOf = ss => [...new Set(ss.map(id => sess(id)?.conference_id).filter(Boolean))];
+const confList = ss => confsOf(ss).map(c => `<span class="c">${confDot(c)}${CONF[c].short}</span>`).join('');
+const cosOf = ss => { const c = [...new Set(ss.flatMap(id => sess(id)?.companies || []))];
+  return c.length ? esc(c.slice(0,3).join(', ')) + (c.length > 3 ? ` +${c.length-3}` : '') : ''; };
+function approachRow(x, i, ids){
+  const cites = text => cited(text, ids);
+  const n = new Set(x.sessions).size;
+  const kind = n > 1 ? `A pattern across ${n} talks` : 'One speaker’s account';
+  const qs = (x.quotes || []).filter((q, j, all) => all.findIndex(o => o.session === q.session) === j);
+  const meta = `<span class="am"><span>${n} talk${n===1?'':'s'}</span>${confList(x.sessions)}${cosOf(x.sessions) ? `<span>${cosOf(x.sessions)}</span>` : ''}</span>`;
+  return x.summary ? `
+    <div class="arow" id="ap-${i}">
+      <button class="arow-h" aria-expanded="false" aria-controls="apb-${i}">
+        <span class="an">${esc(x.name)}</span><span class="chev" aria-hidden="true">▼</span>
+        <span class="as">${esc(x.summary)}</span>${meta}
+      </button>
+      <div class="arow-b" id="apb-${i}" hidden>
+        <p class="kind">${kind}</p><p>${cites(x.detail)}</p>
+        ${qs.length ? `<ul class="quotes">${qs.map(q => `<li><q>${esc(q.quote)}</q>
+          <span class="src">From the abstract of <button data-s="${esc(q.session)}">${esc(sess(q.session)?.title || '')}</button></span></li>`).join('')}</ul>` : ''}
+      </div>
+    </div>` : `
+    <div class="arow open"><div class="arow-b" style="padding-top:14px"><p class="an" style="font-weight:600;margin-bottom:4px">${esc(x.name)}</p>
+      <p>${cites(x.detail)}</p>${meta}</div></div>`;   // answers cached from before summaries existed
+}
+function takeawayHtml(text, covered, ids, lensId){
+  const lens = LENSES.find(l => l.id === lensId) || LENSES.find(l => l.id === S.lens);
+  return `<div class="lens tk"><div class="k">${esc(lens.label)} lens</div><p class="takeaway">${cited(text, ids, 1)}</p></div>
+    ${covered ? '' : `<p class="notcovered">The programs don't cover this directly. The suggestions under “Explore further” are the closest things they do cover.</p>`}`;
+}
+
 function showAnswer(a){
   const art = $('#ans'), rail = $('#ans-rail');
   const head = art.querySelector('h1').outerHTML, crumbs = art.querySelector('.crumbs').outerHTML;
@@ -891,10 +958,6 @@ function showAnswer(a){
   CUR = a;
   const takeaway = a.takeaway ?? a.headline;
   const ids = a.evidence.concat(a.bridge_candidates || []);
-  const confsOf = ss => [...new Set(ss.map(id => sess(id)?.conference_id).filter(Boolean))];
-  const confList = ss => confsOf(ss).map(c => `<span class="c">${confDot(c)}${CONF[c].short}</span>`).join('');
-  const cos = ss => { const c = [...new Set(ss.flatMap(id => sess(id)?.companies || []))];
-    return c.length ? esc(c.slice(0,3).join(', ')) + (c.length > 3 ? ` +${c.length-3}` : '') : ''; };
   const cites = (text, keep) => cited(text, ids, keep);
   const usedFor = {};                               // talk -> approach names that cite it
   const others = (a.follow_ups || []).map(f => ({...f, l: LENSES.find(l => l.id === f.lens)})).filter(f => f.l);
@@ -902,26 +965,7 @@ function showAnswer(a){
   QUOTE = new Map();
   a.approaches.forEach(x => (x.quotes || []).forEach(q => { if(!QUOTE.has(q.session)) QUOTE.set(q.session, q.quote); }));
 
-  const rows = a.approaches.map((x, i) => {
-    const n = new Set(x.sessions).size;
-    const kind = n > 1 ? `A pattern across ${n} talks` : 'One speaker’s account';
-    const qs = (x.quotes || []).filter((q, j, all) => all.findIndex(o => o.session === q.session) === j);
-    const meta = `<span class="am"><span>${n} talk${n===1?'':'s'}</span>${confList(x.sessions)}${cos(x.sessions) ? `<span>${cos(x.sessions)}</span>` : ''}</span>`;
-    return x.summary ? `
-      <div class="arow" id="ap-${i}">
-        <button class="arow-h" aria-expanded="false" aria-controls="apb-${i}">
-          <span class="an">${esc(x.name)}</span><span class="chev" aria-hidden="true">▼</span>
-          <span class="as">${esc(x.summary)}</span>${meta}
-        </button>
-        <div class="arow-b" id="apb-${i}" hidden>
-          <p class="kind">${kind}</p><p>${cites(x.detail)}</p>
-          ${qs.length ? `<ul class="quotes">${qs.map(q => `<li><q>${esc(q.quote)}</q>
-            <span class="src">From the abstract of <button data-s="${esc(q.session)}">${esc(sess(q.session)?.title || '')}</button></span></li>`).join('')}</ul>` : ''}
-        </div>
-      </div>` : `
-      <div class="arow open"><div class="arow-b" style="padding-top:14px"><p class="an" style="font-weight:600;margin-bottom:4px">${esc(x.name)}</p>
-        <p>${cites(x.detail)}</p>${meta}</div></div>`;   // answers cached from before summaries existed
-  }).join('');
+  const rows = a.approaches.map((x, i) => approachRow(x, i, ids)).join('');
 
   const nConf = confsOf(a.evidence).length;
   // Most-relied-on first (cited by the most approaches; search rank breaks ties), and
@@ -938,8 +982,7 @@ function showAnswer(a){
 
   art.innerHTML = crumbs + head + `
     <p class="qmeta">${a.evidence.length} supporting talks · ${nConf} program${nConf===1?'':'s'}</p>
-    <div class="lens tk"><div class="k">${esc(lens.label)} lens</div><p class="takeaway">${cites(takeaway, 1)}</p></div>
-    ${a.covered ? '' : `<p class="notcovered">The programs don't cover this directly. The suggestions under “Explore further” are the closest things they do cover.</p>`}
+    ${takeawayHtml(takeaway, a.covered, ids, a.lens || S.lens)}
     ${a.approaches.length ? `<section class="blk"><h3>What the talks describe <small>${a.approaches.length} approaches · ${new Set(a.approaches.flatMap(x => x.sessions)).size} talks${a.approaches.some(x => x.summary) ? ' · open one for detail and quotes' : ''}</small></h3>
       <div class="arows">${rows}</div></section>` : ''}
     <section class="blk"><h3>Ask a follow-up</h3>

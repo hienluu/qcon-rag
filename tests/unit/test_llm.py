@@ -178,3 +178,69 @@ def test_reasoning_effort_override_per_call(monkeypatch):
     llm.generate("hi", _http_client=client)                            # env applies
     assert "reasoning_effort" not in seen[0]
     assert seen[1]["reasoning_effort"] == "high" and seen[2]["reasoning_effort"] == "none"
+
+
+# ------------------------------------------------------------------ stream()
+def fake_stream(responder):
+    """Like fake(), but answers stream=True requests with server-sent chunks.
+    `responder(body)` returns (status, list-of-text-pieces | error message)."""
+    seen: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        seen.append(body)
+        status, pieces = responder(body)
+        if status != 200:
+            return httpx.Response(status, json={"error": {"message": pieces}})
+        events = "".join(
+            "data: " + json.dumps({"id": "x", "object": "chat.completion.chunk", "created": 0,
+                                   "model": body["model"],
+                                   "choices": [{"index": 0, "delta": {"content": p},
+                                                "finish_reason": None}]}) + "\n\n"
+            for p in pieces) + "data: [DONE]\n\n"
+        return httpx.Response(200, content=events.encode(),
+                              headers={"content-type": "text/event-stream"})
+
+    return httpx.Client(transport=httpx.MockTransport(handler)), seen
+
+
+def test_stream_yields_pieces_then_result():
+    doc = json.dumps({"name": "x", "items": [{"n": 1}]})
+    client, seen = fake_stream(lambda b: (200, [doc[:5], doc[5:12], doc[12:]]))
+    st = llm.stream("hi", schema=SCHEMA, _http_client=client)
+    pieces = list(st)
+    assert "".join(pieces) == doc and len(pieces) == 3
+    assert seen[0]["stream"] is True
+    assert seen[0]["response_format"]["type"] == "json_schema"
+    assert st.result.json() == {"name": "x", "items": [{"n": 1}]}
+    assert st.result.json_mode == "schema"
+
+
+def test_stream_falls_back_like_generate():
+    doc = json.dumps({"name": "y", "items": []})
+
+    def responder(body):
+        if body.get("response_format", {}).get("type") == "json_schema":
+            return 400, "response_format json_schema is not supported"
+        return 200, ["```json\n", doc, "\n```"]          # object mode, fenced reply
+
+    client, seen = fake_stream(responder)
+    st = llm.stream("hi", schema=SCHEMA, _http_client=client)
+    list(st)
+    assert [b.get("response_format", {}).get("type") for b in seen] == ["json_schema", "json_object"]
+    assert st.result.json() == {"name": "y", "items": []}       # fence cut, like generate()
+    assert st.result.json_mode == "object"
+
+
+def test_stream_invalid_json_raises_after_text():
+    client, _ = fake_stream(lambda b: (200, ["not ", "json"]))
+    st = llm.stream("hi", schema=SCHEMA, _http_client=client)
+    with pytest.raises(ValueError):
+        list(st)
+
+
+def test_stream_plain_text():
+    client, seen = fake_stream(lambda b: (200, ["Hello", ", world"]))
+    st = llm.stream("hi", _http_client=client)
+    assert "".join(st) == "Hello, world" and st.result.text == "Hello, world"
+    assert "response_format" not in seen[0]

@@ -26,6 +26,9 @@ Structured output on generic endpoints. Support varies, so `auto` degrades:
   prompt   no response_format; the schema in the prompt, JSON cut from the text
 The first mode an endpoint rejects with a 4xx is not tried again for that model
 in this process.
+
+stream() is generate() with the text delivered as it is written (the Atlas
+shows the takeaway and each approach as soon as they are complete).
 """
 from __future__ import annotations
 
@@ -217,6 +220,105 @@ def _gen_openai(prompt, model, system, schema, temperature, http_client,
         return r
     raise RuntimeError(f"{model} at {base_url()} produced no valid JSON "
                        f"(tried {', '.join(modes)}): {last_err}")
+
+
+# ------------------------------------------------------------------- stream
+class Stream:
+    """Iterate for text deltas as the model writes them; once iteration ends,
+    `.result` is the same Result generate() would have returned (JSON already
+    cut from the text in object/prompt modes)."""
+
+    def __init__(self, gen):
+        self._gen, self.result = gen, None
+
+    def __iter__(self):
+        self.result = yield from self._gen
+
+
+def stream(prompt: str, *, tier: str = "fast", system: str | None = None,
+           schema: dict | None = None, temperature: float = 0.0,
+           thinking: str | None = None, model: str | None = None,
+           reasoning_effort: str | None = None, _http_client=None) -> Stream:
+    """generate(), but the text arrives as it is written. Same arguments, same
+    JSON-mode fallbacks: a mode the endpoint rejects up front is skipped before
+    any text is yielded. If the finished text is not valid JSON, iteration
+    raises; callers that showed partial output should fall back to generate()."""
+    model = model or model_name(tier)
+    if provider() == "gemini":
+        return Stream(_stream_gemini(prompt, model, system, schema, temperature, thinking))
+    return Stream(_stream_openai(prompt, model, system, schema, temperature, _http_client,
+                                 reasoning_effort))
+
+
+def _stream_gemini(prompt, model, system, schema, temperature, thinking):
+    from google.genai import types
+    cfg = dict(system_instruction=system, temperature=temperature)
+    if schema:
+        cfg.update(response_mime_type="application/json", response_schema=schema)
+    if thinking:
+        cfg["thinking_config"] = types.ThinkingConfig(thinking_level=thinking)
+    parts, u = [], None
+    for chunk in _gemini().models.generate_content_stream(
+            model=model, contents=prompt, config=types.GenerateContentConfig(**cfg)):
+        u = chunk.usage_metadata or u
+        if chunk.text:
+            parts.append(chunk.text)
+            yield chunk.text
+    return Result(text="".join(parts).strip(), model=model,
+                  prompt_tokens=getattr(u, "prompt_token_count", None),
+                  output_tokens=getattr(u, "candidates_token_count", None),
+                  json_mode="schema" if schema else None)
+
+
+def _stream_openai(prompt, model, system, schema, temperature, http_client,
+                   effort_override=None):
+    import openai
+    client = _openai(http_client)
+    extra = {}
+    effort = os.environ.get("LLM_REASONING_EFFORT") if effort_override is None else effort_override
+    if effort:
+        extra["reasoning_effort"] = effort
+    if schema:
+        wanted = os.environ.get("LLM_JSON_MODE", "auto").strip().lower()
+        if wanted != "auto" and wanted not in JSON_MODES:
+            raise ValueError(f"LLM_JSON_MODE={wanted!r}; use auto, {', '.join(JSON_MODES)}")
+        modes = [wanted] if wanted != "auto" else \
+            list(JSON_MODES[JSON_MODES.index(_json_mode_for.get(model, "schema")):])
+    else:
+        wanted, modes = None, [None]
+
+    last_err = None
+    for mode in modes:
+        sys_msg, kw = system, dict(extra)
+        if mode == "schema":
+            kw["response_format"] = {"type": "json_schema", "json_schema": {
+                "name": "response", "strict": True, "schema": strict_schema(schema)}}
+        elif mode:
+            sys_msg = (system + "\n\n" if system else "") + _schema_instruction(schema)
+            if mode == "object":
+                kw["response_format"] = {"type": "json_object"}
+        try:
+            resp = client.chat.completions.create(
+                model=model, messages=_messages(sys_msg, prompt),
+                temperature=temperature, stream=True, **kw)
+        except (openai.BadRequestError, openai.UnprocessableEntityError,
+                openai.NotFoundError) as e:
+            last_err = e                     # rejected before any text: try the next mode
+            continue
+        parts = []
+        for chunk in resp:
+            d = chunk.choices[0].delta.content if chunk.choices else None
+            if d:
+                parts.append(d)
+                yield d
+        text = "".join(parts).strip()
+        if mode:
+            text = extract_json(text)        # raises ValueError: nothing to retract, caller falls back
+            if wanted == "auto":
+                _json_mode_for[model] = mode
+        return Result(text=text, model=model, json_mode=mode)
+    raise RuntimeError(f"{model} at {base_url()} rejected every JSON mode "
+                       f"(tried {', '.join(m for m in modes if m)}): {last_err}")
 
 
 def _messages(system, prompt):

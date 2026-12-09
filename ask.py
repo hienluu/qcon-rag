@@ -7,7 +7,8 @@ Two kinds of question come in, and they need different machinery:
              -> the ADK router agent (app/agent.py), whose filter/aggregate
                 tools are exact. Top-k retrieval cannot count.
   landscape  "how are teams handling agent memory?"
-             -> hybrid retrieval, then ONE structured model call that groups
+             -> hybrid retrieval, then ONE structured model call (streamed:
+                the takeaway and each approach go out as they complete) that groups
                 the evidence by approach and produces the nudges:
                   blind_spot   one question the reader probably hasn't asked
                   follow_ups   the question through the other two role lenses
@@ -177,6 +178,60 @@ def _block(n: int, r: dict, theme_name: str | None) -> str:
     return f"[{n}] {r['title']} ({r['conference']}{th})\n    {who}\n    {ab}"
 
 
+_DEC = json.JSONDecoder()
+
+
+class _Partial:
+    """Finds the parts of the synthesis JSON that are already complete while it
+    streams in: `covered` + `takeaway`, then each approach object as its closing
+    brace arrives. The schema fixes the key order (covered, takeaway,
+    approaches, ...) and endpoints emit it that way; anything unexpected just
+    means fewer early parts, never wrong ones, because the final answer is
+    always rebuilt from the complete JSON."""
+
+    _KEY = re.compile(r'(?<!\\)"(covered|takeaway)"\s*:\s*')
+    _ARR = re.compile(r'(?<!\\)"approaches"\s*:\s*\[')
+
+    def __init__(self) -> None:
+        self.text = ""
+        self.covered = self.takeaway = None
+        self.n_approaches = 0             # approaches already emitted
+        self._arr = None                  # index just past the last approach read
+
+    def feed(self, delta: str) -> list[tuple]:
+        self.text += delta
+        out = []
+        if self.takeaway is None:
+            for m in self._KEY.finditer(self.text):
+                k, pos = m.group(1), m.end()
+                if k == "covered" and self.covered is None and len(self.text) >= pos + 4:
+                    self.covered = self.text[pos:pos + 4] == "true"
+                elif k == "takeaway":
+                    try:
+                        self.takeaway, _ = _DEC.raw_decode(self.text, pos)
+                        out.append(("takeaway", self.covered is not False, self.takeaway))
+                    except ValueError:
+                        pass                  # string still being written
+        if self.takeaway is not None and self._arr is None:
+            m = self._ARR.search(self.text)
+            if m:
+                self._arr = m.end()
+        while self._arr is not None:
+            i = self._arr
+            while i < len(self.text) and self.text[i] in " \t\r\n,":
+                i += 1
+            if i >= len(self.text) or self.text[i] != "{":
+                break                         # "]" (done) or not written yet
+            try:
+                obj, end = _DEC.raw_decode(self.text, i)
+            except ValueError:
+                break                         # this approach is still being written
+            out.append(("approach", self.n_approaches, obj))
+            self.n_approaches += 1
+            self._arr = end
+        return out
+
+
 class Asker:
     def __init__(self, engine) -> None:
         self.engine = engine                     # shared RagEngine: one index, one client
@@ -255,32 +310,55 @@ class Asker:
             evidence="\n\n".join(_block(i + 1, recs[s], self._theme_name(self._theme_of(s)))
                                  for i, s in enumerate(evidence)))
         import llm
-        raw = llm.generate(prompt, tier="quality", schema=SCHEMA,
-                           temperature=0.3, thinking=THINKING).json()
         ids = evidence
         diag = {"invalid_refs": 0, "quotes": 0, "quotes_rejected": 0}
 
-        def refs(xs):              # numbers -> session ids; invented numbers dropped
-            diag["invalid_refs"] += sum(1 for i in xs if not 1 <= i <= len(ids))
+        def refs(xs, d=diag):      # numbers -> session ids; invented numbers dropped
+            d["invalid_refs"] += sum(1 for i in xs if not 1 <= i <= len(ids))
             return [ids[i - 1] for i in xs if 1 <= i <= len(ids)]
 
-        def quotes(qs, allowed):    # verbatim or dropped
+        def quotes(qs, allowed, d=diag):    # verbatim or dropped
             kept = []
             for q in qs:
-                diag["quotes"] += 1
+                d["quotes"] += 1
                 i = q.get("ref", 0)
                 sid = ids[i - 1] if 1 <= i <= len(ids) else None
                 if sid in allowed and _verbatim(q.get("quote", ""), recs[sid].get("abstract")):
                     kept.append({"session": sid, "quote": q["quote"].strip()})
                 else:
-                    diag["quotes_rejected"] += 1
+                    d["quotes_rejected"] += 1
             return kept
 
-        approaches = []
-        for a in raw["approaches"]:
-            sess = refs(a["refs"])
-            approaches.append({"name": a["name"], "summary": a["summary"], "detail": a["detail"],
-                               "sessions": sess, "quotes": quotes(a.get("quotes", []), set(sess))})
+        def approach(a, d=diag):
+            sess = refs(a.get("refs", []), d)
+            return {"name": a.get("name", ""), "summary": a.get("summary", ""),
+                    "detail": a.get("detail", ""), "sessions": sess,
+                    "quotes": quotes(a.get("quotes", []), set(sess), d)}
+
+        # Stream, so the page can show the takeaway (~1s) and each approach
+        # (~1s apart) instead of waiting ~6s for the whole object. Partial
+        # parts are processed exactly like the final ones (refs resolved,
+        # quotes checked) but don't count toward diagnostics. The final answer
+        # is always rebuilt from the complete JSON; if streaming fails, fall
+        # back to one plain call and the page re-renders from that.
+        kw = dict(tier="quality", schema=SCHEMA, temperature=0.3, thinking=THINKING)
+        raw, watch = None, _Partial()
+        try:
+            st = llm.stream(prompt, **kw)
+            for delta in st:
+                for part in watch.feed(delta):
+                    if part[0] == "takeaway":
+                        yield {"type": "partial", "part": "takeaway",
+                               "covered": part[1], "takeaway": part[2]}
+                    else:
+                        scratch = {"invalid_refs": 0, "quotes": 0, "quotes_rejected": 0}
+                        yield {"type": "partial", "part": "approach", "index": part[1],
+                               "approach": approach(part[2], scratch)}
+            raw = json.loads(st.result.text)
+        except Exception as e:                   # noqa: BLE001 — any failure: one plain call
+            print(f"[ask] streaming failed ({type(e).__name__}: {e}); retrying without", flush=True)
+            raw = llm.generate(prompt, **kw).json()
+        approaches = [approach(a) for a in raw["approaches"]]
         out = {
             "type": "answer", "kind": "landscape", "question": question,
             "conference": conference, "lens": lens,
