@@ -258,6 +258,8 @@
   .themechips button{border:1px solid var(--line2);background:var(--surface);border-radius:8px;padding:6px 10px;font-size:13px;text-align:left}
   .themechips button:hover{border-color:var(--accent)}
   .themechips small{color:var(--dimmer);margin-left:4px}
+  .themechips button[hidden]{display:none}
+  .themechips .chipmore{border-style:dashed;color:var(--dim);font-weight:600}
   .themechips .new{color:var(--accent);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-left:6px}
   .blind{background:var(--surface);border:1px solid var(--accent);border-radius:var(--radius);padding:12px}
   .blind .q{all:unset;cursor:pointer;display:block;font-family:var(--serif);font-size:17px;font-weight:600;line-height:1.3;margin:0 0 6px;color:var(--fg)}
@@ -304,7 +306,6 @@
   .quotes .src button{all:unset;cursor:pointer;color:var(--dim);text-decoration:underline;text-underline-offset:2px}
   .quotes .src button:focus-visible{outline:2px solid var(--accent);border-radius:3px}
   .kind{font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:700;color:var(--accent);margin:0 0 8px}
-  .fit p{margin:0;max-width:72ch;background:var(--surface2);border-radius:var(--radius);padding:12px 16px}
   .synth{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);font-weight:700;margin-left:6px}
   .cite{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font:12px/1 var(--sans);padding:3px 7px;
     border:1px solid var(--line2);border-radius:999px;color:var(--dim);vertical-align:2px;white-space:nowrap;max-width:14em;margin:0 1px}
@@ -323,6 +324,10 @@
   .pop .acts button{all:unset;cursor:pointer;color:var(--accent);font-size:13px}
   .pop .acts button:focus-visible{outline:2px solid var(--accent);border-radius:3px}
   .talks li.flash{background:var(--accent-soft);transition:background 1.2s}
+  .talks li[hidden]{display:none}
+  .showall{margin-top:10px;border:1px solid var(--line2);background:var(--surface);color:var(--fg);border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600}
+  .showall:hover{border-color:var(--accent)}
+  .showall::after{content:" ▾";color:var(--accent)}
   .talks .why2{font-size:12px;color:var(--dimmer);margin-top:2px}
   .followup{margin:8px 0 0;max-width:720px}
   /* while grouping: placeholder cards shaped like the approach cards, with a staggered shimmer */
@@ -349,6 +354,12 @@
   .xq:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
   .xrow .seat{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);font-weight:700}
   .xrow .bt{display:flex;gap:8px;align-items:flex-start}
+  /* the other lenses' questions, offered under "Ask a follow-up" */
+  .suggest{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin:0 0 14px}
+  .suggest .xrow{margin:0}
+  .suggest .xq{font-size:15px}
+  .ph.bs{border-left-width:1px;padding:14px 12px}
+  .ph.bs i:nth-child(1){width:90%;height:14px}.ph.bs i:nth-child(2){width:70%;height:14px}.ph.bs i:nth-child(3){width:55%}
   details.explore>summary{list-style:none;cursor:pointer;font-size:17px;font-weight:600;padding:14px 0;border-top:1px solid var(--line)}
   details.explore>summary::-webkit-details-marker{display:none}
   details.explore>summary::after{content:" +";color:var(--dim)}
@@ -666,10 +677,13 @@ function renderTheme(tid){
        <p class="lede"><input id="ed-tag" value="${esc(themeTag(th))}" aria-label="Theme tagline"></p>`
     : `<h1>${esc(themeName(th))}</h1><p class="lede">${esc(themeTag(th))}</p>`;
 
+  // "[n]" in theme text -> chips. Numbering is the server's cite_order (see server.py).
+  CUR = null; QUOTE = new Map();          // no answer on this page: the popover offers the abstract only
+  const cites = text => cited(text, th.cite_order || th.sessions);
   const approaches = th.approaches.length ? `
-    <section class="blk"><h3>How teams approach it <small>${th.approaches.length} distinct approaches</small></h3>
+    <section class="blk"><h3>What the talks describe <small>${th.approaches.length} approaches</small></h3>
       <div class="cards">${th.approaches.map(a => `
-        <div class="card"><h4>${esc(a.name)}</h4><p>${esc(a.detail)}</p>${refList(a.sessions)}</div>`).join('')}
+        <div class="card"><h4>${esc(a.name)}</h4><p>${cites(a.detail)}</p>${refList(a.sessions)}</div>`).join('')}
       </div></section>` : '';
 
   const tensions = SHOW_TENSIONS_AND_LESSONS && th.tensions.length ? `
@@ -688,7 +702,7 @@ function renderTheme(tid){
   const moveOpts = cur => D.themes.map(t =>
     `<option value="${t.id}" ${t.id===cur?'selected':''}>${t.id===cur?'stay: ':'→ '}${esc(themeName(t))}</option>`).join('');
   const talks = `
-    <section class="blk"><h3>All talks <small>most typical of the theme first</small></h3>
+    <section class="blk"><h3>Talks in this theme <small>most representative first</small></h3>
       <ul class="talks">${th.sessions.map(id => {
         const s = sess(id), moved = S.edits.moves[id];
         return `<li>${confBadge(s.conference_id)}<div class="main">
@@ -701,9 +715,12 @@ function renderTheme(tid){
 
   const near = th.neighbors.map(n => theme(n)).sort((a,b) => S.seen.has(a.id) - S.seen.has(b.id));
   const sameArea = area.themes.filter(t => t !== tid && !th.neighbors.includes(t)).map(theme);
-  const nudge = (t, why) => `<button class="nudge" data-theme="${t.id}">
-      ${S.seen.has(t.id)?'':'<span class="new">Not explored yet</span>'}<b>${esc(themeName(t))}</b>
-      <span>${why || esc(themeTag(t))}</span></button>`;
+  // "New to you" only once the reader has opened some other theme; on a first
+  // visit every card would carry it. Same rule and wording as the answer page.
+  const marks = [...S.seen].some(id => id !== tid);
+  const nudge = t => `<button class="nudge" data-theme="${t.id}">
+      ${marks && !S.seen.has(t.id) ? '<span class="new">New to you</span>' : ''}<b>${esc(themeName(t))}</b>
+      <span>${esc(themeTag(t))}</span></button>`;
 
   $('#view').innerHTML = `
     <div class="theme">
@@ -712,17 +729,18 @@ function renderTheme(tid){
         ${title}
         <div class="stats"><span><b>${th.sessions.length}</b> talks</span>${mixBar(th.conference_mix)}
           <span>${Object.entries(th.conference_mix).map(([c,n]) => `${CONF[c].short} ${n}`).join(' · ')}</span></div>
-        <div class="lens"><div class="k">For ${lens.short}</div><p>${esc(th.lenses[S.lens])}</p>
+        <div class="lens"><div class="k">${esc(lens.label)} lens</div><p>${cites(th.lenses[S.lens])}</p>
           <div class="others">The same theme looks different to
             ${others.map(o => `<button data-lens-peek="${o.id}">${o.short}</button>`).join(' and ')}.</div></div>
-        <p class="summary">${esc(th.summary)}</p>
+        <p class="summary">${cites(th.summary)}</p>
         ${approaches}${tensions}${lessons}${talks}
       </article>
       <aside class="rail">
-        <div><h3>Nearby</h3><p class="why">Themes whose talks are closest to this one.</p>
+        <div><h3>Related themes</h3><p class="why">Closest in what their talks cover.</p>
           ${near.map(t => nudge(t)).join('')}</div>
-        ${sameArea.length ? `<div><h3>Also in ${esc(areaName(area))}</h3>${sameArea.map(t => nudge(t)).join('')}</div>` : ''}
-        ${topCos.length ? `<div><h3>Who's presenting</h3><p class="why">Companies from speaker titles.</p>
+        ${sameArea.length ? `<div><h3>Also in ${esc(areaName(area))}</h3><p class="why">Other themes in this area, less closely related.</p>
+          <div class="themechips">${sameArea.map(t => `<button data-theme="${t.id}">${esc(themeName(t))}<small>${t.sessions.length} talks</small>${marks && !S.seen.has(t.id) ? '<span class="new">new to you</span>' : ''}</button>`).join('')}</div></div>` : ''}
+        ${topCos.length ? `<div><h3>Who's presenting</h3><p class="why">Speakers' companies.</p>
           <div class="companies">${topCos.map(([c,n]) => `<span>${esc(c)}${n>1?` ×${n}`:''}</span>`).join('')}</div></div>` : ''}
       </aside>
     </div>`;
@@ -800,28 +818,44 @@ function renderAsk(params){
       // retrieval is done in under a second; show what is being read while synthesis runs
       if(ev.stage === 'found' && ev.evidence?.length && !$('#reading')){
         $('#stages').insertAdjacentHTML('afterend', `<div id="reading">
-          <section class="blk"><h3>How teams approach it <small>grouping usually takes 6–10 seconds</small></h3>
+          <section class="blk"><h3>What the talks describe <small>grouping usually takes 6–10 seconds</small></h3>
             <div class="arows" aria-hidden="true">${'<div class="ph"><i></i><i></i><i></i></div>'.repeat(3)}</div></section>
           <section class="blk"><h3>Reading these ${ev.evidence.length} talks <small>most relevant first</small></h3>
             ${talkList(ev.evidence)}</section></div>`);
+        $('#ans-rail').innerHTML = railHtml(null, ev.themes || []);
       }
     } else if(ev.type === 'answer'){
       es.close(); es = null; answers.set(key, ev); showAnswer(ev);
     } else if(ev.type === 'error'){
-      es.close(); es = null; $('#reading')?.remove();
+      es.close(); es = null; $('#reading')?.remove(); $('#ans-rail').innerHTML = '';
       $('#stages').outerHTML = ev.limit ? `<p class="notcovered limit">${esc(ev.detail)} You can still browse the themes, and questions someone has already asked answer instantly.</p>`
                                         : `<p class="notcovered">Something went wrong: ${esc(ev.detail)}</p>`;
     }
   };
   // EventSource retries forever on a dropped connection; one failure is enough here.
-  es.onerror = () => { if(es){ es.close(); es = null; $('#reading')?.remove();
+  es.onerror = () => { if(es){ es.close(); es = null; $('#reading')?.remove(); const rl = $('#ans-rail'); if(rl) rl.innerHTML = '';
     const st = $('#stages'); if(st) st.outerHTML = `<p class="notcovered">Lost the connection to the server. Is it still running?</p>`; } };
 }
 
+// Themes an answer's talks belong to. "3 of 15 talks": 3 of this answer's talks
+// are in a theme of 15. Up to four themes that hold 2+ of them are shown (the
+// top three if none do); the rest fold under "+n more". "New to you" only once
+// the reader has opened a theme, since on a first visit every chip would say it.
 function themeChips(list){
-  return `<div class="themechips">${list.map(({id, count}) => { const t = theme(id); return t ? `
-    <button data-theme="${id}">${esc(themeName(t))}<small>${count} talk${count===1?'':'s'}</small>${S.seen.has(id)?'':'<span class="new">new to you</span>'}</button>` : ''; }).join('')}</div>`;
+  const items = list.filter(({id}) => theme(id));
+  const strong = items.filter(x => x.count >= 2).length;
+  const shown = Math.min(items.length, strong ? Math.min(strong, 4) : 3);
+  const marks = S.seen.size > 0;
+  const chips = items.map(({id, count}, i) => { const t = theme(id), total = t.sessions.length; return `
+    <button data-theme="${id}"${i >= shown ? ' hidden' : ''}>${esc(themeName(t))}<small>${count} of ${total} talk${total===1?'':'s'}</small>${marks && !S.seen.has(id) ? '<span class="new">new to you</span>' : ''}</button>`; }).join('');
+  const more = items.length - shown;
+  return `<div class="themechips">${chips}${more ? `<button class="chipmore" data-chips-more>+${more} more</button>` : ''}</div>`;
 }
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-chips-more]'); if(!b) return;
+  const box = b.parentElement; box.querySelectorAll('[data-theme][hidden]').forEach(x => x.hidden = false);
+  b.remove(); box.querySelector('[data-theme]:not(:first-child)')?.focus({preventScroll: true});
+});
 
 function mdLite(text){
   // the agent writes light markdown: bold, numbered and bulleted lists
@@ -863,6 +897,7 @@ function showAnswer(a){
     return c.length ? esc(c.slice(0,3).join(', ')) + (c.length > 3 ? ` +${c.length-3}` : '') : ''; };
   const cites = (text, keep) => cited(text, ids, keep);
   const usedFor = {};                               // talk -> approach names that cite it
+  const others = (a.follow_ups || []).map(f => ({...f, l: LENSES.find(l => l.id === f.lens)})).filter(f => f.l);
   a.approaches.forEach(x => x.sessions.forEach(s => (usedFor[s] ||= []).push(x.name)));
   QUOTE = new Map();
   a.approaches.forEach(x => (x.quotes || []).forEach(q => { if(!QUOTE.has(q.session)) QUOTE.set(q.session, q.quote); }));
@@ -889,39 +924,49 @@ function showAnswer(a){
   }).join('');
 
   const nConf = confsOf(a.evidence).length;
-  const talks = `<ul class="talks">${a.evidence.map((id, i) => { const s = sess(id); if(!s) return ''; return `
-    <li id="ev-${i}">${confBadge(s.conference_id)}<div class="main"><button class="ttl" data-s="${esc(id)}">${esc(s.title)}</button>
+  // Most-relied-on first (cited by the most approaches; search rank breaks ties), and
+  // only the first few shown: the list is reference, reached mostly through citations.
+  // ids stay ev-<search rank> because citation chips and the popover link by rank.
+  const order = a.evidence.map((id, i) => [id, i]).filter(([id]) => sess(id))
+    .sort(([x, i], [y, j]) => (usedFor[y]?.length || 0) - (usedFor[x]?.length || 0) || i - j);
+  const shown = order.length - SHOWN_TALKS <= 2 ? order.length : SHOWN_TALKS;   // don't hide one or two
+  const talks = `<ul class="talks">${order.map(([id, i], pos) => { const s = sess(id); return `
+    <li id="ev-${i}"${pos >= shown ? ' hidden' : ''}>${confBadge(s.conference_id)}<div class="main"><button class="ttl" data-s="${esc(id)}">${esc(s.title)}</button>
       <div class="who">${speakersLine(s)}${s.kind==='keynote' ? ' · keynote' : ''}</div>
-      <div class="why2">${usedFor[id] ? 'Supports: ' + esc(usedFor[id].join('; ')) : 'Retrieved for the question, not cited in the answer'}</div></div></li>`; }).join('')}</ul>`;
+      <div class="why2">${usedFor[id] ? 'Supports: ' + esc(usedFor[id].join('; ')) : 'Retrieved for the question, not cited in the answer'}</div></div></li>`; }).join('')}</ul>`
+    + (shown < order.length ? `<button class="showall" id="ev-all" aria-controls="evidence">Show all ${order.length} talks (${order.length - shown} more)</button>` : '');
 
   art.innerHTML = crumbs + head + `
     <p class="qmeta">${a.evidence.length} supporting talks · ${nConf} program${nConf===1?'':'s'}</p>
     <div class="lens tk"><div class="k">${esc(lens.label)} lens</div><p class="takeaway">${cites(takeaway, 1)}</p></div>
     ${a.covered ? '' : `<p class="notcovered">The programs don't cover this directly. The suggestions under “Explore further” are the closest things they do cover.</p>`}
-    ${a.approaches.length ? `<section class="blk"><h3>How teams approach it <small>${a.approaches.length} approaches · ${new Set(a.approaches.flatMap(x => x.sessions)).size} talks${a.approaches.some(x => x.summary) ? ' · open one for detail and quotes' : ''}</small></h3>
+    ${a.approaches.length ? `<section class="blk"><h3>What the talks describe <small>${a.approaches.length} approaches · ${new Set(a.approaches.flatMap(x => x.sessions)).size} talks${a.approaches.some(x => x.summary) ? ' · open one for detail and quotes' : ''}</small></h3>
       <div class="arows">${rows}</div></section>` : ''}
-    ${a.relation_note ? `<section class="blk fit"><h3>How they fit together <span class="synth">Atlas synthesis</span></h3><p>${cites(a.relation_note)}</p></section>` : ''}
-    <section class="blk" id="evidence"><h3>Supporting talks &amp; evidence <small>the ${a.evidence.length} most relevant abstracts</small></h3>${talks}</section>
     <section class="blk"><h3>Ask a follow-up</h3>
+      ${others.length ? `<p class="why" style="margin:0 0 10px">How the other lenses would follow up:</p><div class="suggest">${others.map(f => `<div class="xrow"><div class="seat">${esc(f.l.label)} lens</div><button class="xq" data-ask="${esc(noRefs(f.question))}" data-ask-lens="${f.lens}">${esc(noRefs(f.question))}</button></div>`).join('')}</div>` : ''}
       <form class="askbox followup" id="follow-ask" role="search">
         <input name="q" type="search" placeholder="Ask a follow-up question…" aria-label="Ask a follow-up question" autocomplete="off">
         <select name="c" aria-label="Which conference">${scopeOptions(a.conference || '')}</select>
         <button type="submit">Ask</button>
       </form></section>
+    <section class="blk" id="evidence"><h3>Supporting talks &amp; evidence <small>the ${a.evidence.length} most relevant abstracts, most cited first</small></h3>${talks}</section>
     <p class="meta">Summarised by a model from talk abstracts in ${a.latency_s}s. Abstracts describe what a talk promises, not what it showed; open a talk to read it in full.</p>` + fbAnswer(a);
 
-  const bs = a.blind_spot;
-  const others = a.follow_ups.map(f => ({...f, l: LENSES.find(l => l.id === f.lens)})).filter(f => f.l);
+  rail.innerHTML = railHtml(a.blind_spot?.question ? a.blind_spot : false, a.themes, cites);
+}
+
+// The rail: the blind spot (model-written) and where the talks sit on the map
+// (counted at retrieval, so it can show before the model finishes).
+// bs: null while generating (placeholder), false when there is none.
+function railHtml(bs, themes, cites){
   const parts = [
-    bs?.question ? `<div><h3>Blind spots worth exploring</h3><p class="why">Atlas synthesis: a question the talks raise that bears on yours.</p>
+    bs === null ? `<div><h3>Blind spot worth exploring</h3><p class="why">Atlas synthesis: finding a question the talks raise that bears on yours…</p>
+      <div class="ph bs" aria-hidden="true"><i></i><i></i><i></i></div></div>`
+    : bs ? `<div><h3>Blind spot worth exploring</h3><p class="why">Atlas synthesis: a question the talks raise that bears on yours.</p>
       <div class="xrow blindspot"><button class="xq" data-ask="${esc(noRefs(bs.question))}">${esc(noRefs(bs.question))}</button><p>${cites(bs.why)}</p></div></div>` : '',
-    a.bridges.length ? `<div><h3>Related patterns</h3><p class="why">The same problem in another part of the programs.</p>
-      ${a.bridges.map(b => { const s = sess(b.session); return s ? `<div class="xrow"><div class="bt">${confBadge(s.conference_id)}<button class="ttl" data-s="${esc(b.session)}" style="all:unset;cursor:pointer;font-weight:600;font-size:14px;line-height:1.35">${esc(s.title)}</button></div><p>${cites(b.why)}</p></div>` : ''; }).join('')}</div>` : '',
-    others.length ? `<div><h3>A different perspective</h3><p class="why">What the other lenses would ask next.</p>
-      ${others.map(f => `<div class="xrow"><div class="seat">${esc(f.l.label)} lens</div><button class="xq" data-ask="${esc(noRefs(f.question))}" data-ask-lens="${f.lens}">${esc(noRefs(f.question))}</button></div>`).join('')}</div>` : '',
-    a.themes.length ? `<div><h3>Where this sits on the map</h3><p class="why">Themes of the supporting talks.</p>${themeChips(a.themes)}</div>` : '',
+    themes.length ? `<div><h3>Explore related themes</h3><p class="why">Where this answer's talks sit among the ${D.themes.length} themes.</p>${themeChips(themes)}</div>` : '',
   ].join('');
-  rail.innerHTML = `<details class="explore" ${matchMedia('(max-width:960px)').matches ? '' : 'open'}><summary>Explore further</summary><div>${parts}</div></details>`;
+  return parts ? `<details class="explore" ${matchMedia('(max-width:960px)').matches ? '' : 'open'}><summary>Explore further</summary><div>${parts}</div></details>` : '';
 }
 
 // ---------------------------------------------------------------- feedback
@@ -1029,8 +1074,20 @@ function openPop(chip){
   pop = {el, chip};
   el.querySelector('button').focus({preventScroll: true});
 }
+const SHOWN_TALKS = 4;
+function showAllTalks(){
+  document.querySelectorAll('#evidence .talks li[hidden]').forEach(li => li.hidden = false);
+  $('#ev-all')?.remove();
+}
+document.addEventListener('click', e => {
+  if(!e.target.closest('#ev-all')) return;
+  const first = $('#evidence .talks li[hidden]');
+  showAllTalks();
+  first?.querySelector('.ttl')?.focus({preventScroll: true});      // keyboard users land on the first new row
+});
 function jumpTo(i){
   const li = $('#ev-' + i); if(!li) return;
+  if(li.hidden) showAllTalks();
   li.scrollIntoView({block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
   li.classList.add('flash'); setTimeout(() => li.classList.remove('flash'), 1600);
   li.querySelector('.ttl')?.focus({preventScroll: true});

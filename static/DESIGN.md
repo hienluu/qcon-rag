@@ -72,8 +72,8 @@ Three moves define it:
 2. **Cards for things you open, tints for things that matter.** Approaches,
    rail items and map tiles are `surface` cards with a 1px `line` border that
    turns `accent` on hover or when open. The takeaway sits in the tinted lens
-   panel (`accent-soft`, 3px `accent` left border); quotes and the relation
-   note get lighter tints. Never a card inside a card.
+   panel (`accent-soft`, 3px `accent` left border), and so does the blind-spot
+   card; quotes sit on a neutral `surface-2` panel. Never a card inside a card.
 3. **Color has jobs.** The page is not monochrome, but every color means
    something: `accent` (blue) marks interaction and the Atlas's own
    synthesis (lens labels, "Atlas synthesis", evidence-kind labels); the four
@@ -89,7 +89,7 @@ Three moves define it:
 | page-title | serif | 30 / 1.2 | 500 | map intro sentence |
 | question | serif | 30 / 1.2, 24 on mobile | 500 | the asked question, theme name |
 | takeaway | serif | 20 / 1.45 | 400 | the answer's takeaway (30 words max), theme tagline |
-| section | sans | 19 / 1.3 | 600 | section headings, sentence case ("How teams approach it") |
+| section | sans | 19 / 1.3 | 600 | section headings, sentence case ("What the talks describe") |
 | row-title | sans | 16 / 1.35 | 600 | approach names, talk titles in lists |
 | body | sans | 15 / 1.6 | 400 | approach summary and detail, rail text |
 | eyebrow | sans | 12 / 1.3, `.06em` tracking, uppercase | 700 | sparingly: the lens label above the takeaway, conference names |
@@ -139,7 +139,7 @@ Sentence-case `section` heading, optionally followed by a `meta` note
 small labels, not section titles.
 
 ### Card and row
-Approaches, bridges, follow-ups and the blind spot are cards: `surface`
+Approaches, follow-up suggestions and the blind spot are cards: `surface`
 fill, 1px `line` border, radius `md`, 10px apart; hover or open turns the
 border `accent` (approach cards also carry a 3px left border that turns
 `accent` when open). The blind-spot card always has the `accent` border.
@@ -181,30 +181,37 @@ top to bottom:
 2. **Takeaway**: in the tinted lens panel, an `accent` eyebrow with the lens
    ("Architect lens"), then the takeaway in serif, citations resolved.
 3. **Not covered** notice, if any, in `warn-soft`, before everything else.
-4. **How teams approach it**, as rows. At rest each row shows the approach
+4. **What the talks describe**: the approaches, as rows. (Was "How teams approach it", renamed 2026-12-09: the source is abstracts, not what teams in general do.) At rest each row shows the approach
    name, its one-sentence summary in full (never clipped), and
    "5 talks · NYC, BOS · Anthropic, Google Cloud +2". A visible chevron and
    the whole row toggle it; several rows can be open. Open, it shows the
    detail with citations and the verified quotes, each labelled with its
    talk. Counts are unique talks.
-5. **How they fit together**: the relation note, one line, labelled as the
-   Atlas's synthesis. When the relation is "alternatives", the approaches may
-   render as a comparison table instead of rows.
+5. **Ask a follow-up**: the other two lenses' next questions as clickable
+   suggestions (each labelled with its lens; clicking switches lens), then an
+   ask box that keeps the lens and scope. It comes before the sources so a
+   reader finds it without scrolling past them.
 6. **Supporting talks & evidence**: talk rows with stable anchors that
-   citations link to.
-7. **Ask a follow-up**: an ask box at the end of the answer that keeps the
-   lens and scope.
-8. **Explore further** in the rail: "Blind spots worth exploring" (the
-   question as a working link, one short line of why), "Related patterns"
-   (bridges: title, conference, the transferable idea), "A different
-   perspective" (the other lenses' questions). On mobile this is one
-   collapsed section after the talks.
-9. **Meta line**: latency, and the reminder that summaries come from
+   citations link to, most-cited first. Four are shown, then "Show all 12
+   talks"; following a citation to a hidden row expands the list.
+7. **Explore further** in the rail, two sections only: "Blind spot worth
+   exploring" (the question as a working link, one short line of why) and
+   "Explore related themes" (theme chips: "3 of 15 talks"; at most four with
+   2+ of the answer's talks, the rest under "+n more"; "new to you" only
+   after the reader has opened a theme). The map chips are counted at
+   retrieval, so the rail fills as soon as the talks are found; the blind
+   spot shimmers until the answer lands. On mobile this is one collapsed
+   section after the talks. (Revised 2026-12-09: "Related patterns" was
+   dropped as the weakest section, and "A different perspective" moved next
+   to the follow-up box, where a reader looks for a next question.)
+8. **Meta line**: latency, and the reminder that summaries come from
    abstracts, which describe what a talk promises.
 
 Evidence kinds are shown, not hidden: a claim citing one talk is a speaker's
-claim; an approach citing several is a pattern across talks; the relation
-note, bridges and blind spot are the Atlas's own synthesis and say so.
+claim; an approach citing several is a pattern across talks; the follow-up
+suggestions and blind spot are the Atlas's own synthesis and say so.
+(A "How they fit together" note was removed 2026-12-09: it nearly always said
+"teams combine them". Dependencies between approaches go in the takeaway.)
 
 ### While it thinks
 Retrieval returns in under half a second and synthesis takes 6–10. The page
@@ -214,6 +221,21 @@ approaches will land. The placeholders are card-shaped like the approach
 cards, with a faint accent shimmer staggered top to bottom and a pulsing
 left edge; with reduced motion they stay still. Stage text stays one line
 and quiet.
+
+## The theme page
+
+Order: crumb (area), theme name and tagline, size and conference mix, the
+lens panel ("Architect lens", same label as the answer page), the overview,
+"What the talks describe" (approach cards), "Talks in this theme" (most
+representative first). Rail: "Related themes" (the three nearest, as cards
+with taglines), "Also in <area>" (the rest of the area as compact name chips,
+since they are less related), "Who's presenting" (speakers' companies).
+
+Citations in theme text are chips, like the answer page. Their numbers follow
+the order the talks were shown to the model when the theme was labelled, which
+is not the "most representative first" order; the server sends it as
+`cite_order`. "New to you" appears only after the reader has opened some other
+theme.
 
 ## Do
 
@@ -231,8 +253,8 @@ and quiet.
 ## Don't
 
 - Don't nest cards: no bordered card inside a bordered section or tile.
-- Don't tint more than the key moments: the takeaway panel, quotes, the
-  relation note. Section backgrounds stay plain.
+- Don't tint more than the key moments: the takeaway panel and the blind
+  spot. Section backgrounds stay plain.
 - Don't use a conference color for anything but conference identity.
 - Don't show bare `[3]` references, model ids or internal scores to readers.
 - Don't clip a summary with an ellipsis; shorten it at the source instead.

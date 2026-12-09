@@ -156,8 +156,16 @@ def insights() -> dict:
                             detail="no insights yet; run build_insights.py")
     data = json.loads(path.read_text())
     from sitemaps import conferences
+    recs = conferences.load_all()
     data["session_index"] = {r["id"]: _session_card(r, data["sessions"].get(r["id"], {}))
-                             for r in conferences.load_all()}
+                             for r in recs}
+    # A theme's "[n]" citations number its talks in the order build_insights.py
+    # showed them to the model: load order, filtered to the theme (not the
+    # "most typical first" order of theme["sessions"]). Verified 2026-12-09
+    # against the cached labels of all 19 themes with approaches.
+    for th in data["themes"]:
+        members = set(th["sessions"])
+        th["cite_order"] = [r["id"] for r in recs if r["id"] in members]
     data["conference_meta"] = {cid: {"name": c["name"], "year": c["year"]}
                                for cid, c in conferences.CONFERENCES.items()}
     ov = INSIGHTS / "overrides.json"

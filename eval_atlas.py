@@ -128,7 +128,7 @@ def score(row: dict, ans: dict, by_id: dict) -> dict:
         "takeaway": len(_tk(ans)),
         "approaches": sum(len(ap["name"]) + len(ap.get("summary", "")) + len(ap["detail"])
                           for ap in ans["approaches"]),
-        "bridges": sum(len(b["why"]) for b in ans["bridges"]),
+        "bridges": sum(len(b["why"]) for b in ans.get("bridges", [])),
         "blind_spot": len(ans["blind_spot"].get("question", "")) + len(ans["blind_spot"].get("why", "")),
         "follow_ups": sum(len(f["question"]) for f in ans["follow_ups"]),
     }
@@ -140,7 +140,7 @@ def score(row: dict, ans: dict, by_id: dict) -> dict:
         "approaches_single": sum(1 for n in refs_per if n == 1),
         "evidence_used": len(cited & set(ev)) / len(ev) if ev else None,
         "invalid_refs": ans.get("diagnostics", {}).get("invalid_refs"),
-        "bridges": len(ans["bridges"]),
+        "bridges": len(ans.get("bridges", [])),
         "bridges_rejected": ans.get("diagnostics", {}).get("bridges_rejected"),
         "blind_spot_cited": bool(ans["blind_spot"].get("sessions")),
         "follow_ups_ok": {f["lens"] for f in ans["follow_ups"]} == others,
@@ -154,7 +154,7 @@ def score(row: dict, ans: dict, by_id: dict) -> dict:
                   ("blind_q", bs.get("question", "")), ("blind_why", bs.get("why", ""))]
                  + [("name", ap["name"]) for ap in ans["approaches"]]
                  + [("summary", ap.get("summary", "")) for ap in ans["approaches"]]
-                 + [("bridge_why", b["why"]) for b in ans["bridges"]]
+                 + [("bridge_why", b["why"]) for b in ans.get("bridges", [])]
                  + [("follow_up", f["question"]) for f in ans["follow_ups"]])
         over = [k for k, s in texts if _words(s) > LIMITS[k]]
         d = ans.get("diagnostics", {})
@@ -229,7 +229,9 @@ def report(tag: str) -> list[dict]:
         kept, rej = tot("quotes_kept"), tot("quotes_rejected")
         print(f"  quotes          kept {kept}   rejected {rej} ({rej / max(kept + rej, 1):.0%})"
               f"   approaches with no verified quote: {tot('approaches_unquoted')}")
-        print(f"  relation        {dict(Counter(s['relation'] for s in new).most_common())}")
+        rel = Counter(s["relation"] for s in new if s.get("relation"))
+        if rel:                                   # runs from before the relation note was dropped
+            print(f"  relation        {dict(rel.most_common())}")
     print(f"  latency                 median {statistics.median(s['latency_s'] for s in scored):.1f}s"
           f"   max {max(s['latency_s'] for s in scored):.1f}s")
     weak = sorted(cov, key=lambda s: s["recall@12"])[:5]
@@ -340,7 +342,7 @@ def render(ans: dict, key: dict) -> str:
     L += [f"  - {ap['name']}: " + (f"{ap['summary']} " if ap.get("summary") else "")
           + f"{t(ap['detail'])} {c(ap['sessions'])}" for ap in ans["approaches"]]
     L += ["BRIDGES (same problem, elsewhere in the program):"]
-    L += [f"  - {c([b['session']])} {t(b['why'])}" for b in ans["bridges"]] or ["  (none)"]
+    L += [f"  - {c([b['session']])} {t(b['why'])}" for b in ans.get("bridges", [])] or ["  (none)"]
     bs = ans["blind_spot"]
     L += [f"BLIND SPOT: {t(bs.get('question', ''))} — {t(bs.get('why', ''))} {c(bs.get('sessions', []))}"]
     L += ["FOLLOW-UPS:"] + [f"  - ({f['lens']}) {t(f['question'])}" for f in ans["follow_ups"]]
@@ -350,11 +352,11 @@ def render(ans: dict, key: dict) -> str:
 def cited_ids(ans: dict) -> list[str]:
     """Every talk the answer cites, in structured refs or inline in its text."""
     ids = [s for ap in ans["approaches"] for s in ap["sessions"]]
-    ids += [b["session"] for b in ans["bridges"]] + ans["blind_spot"].get("sessions", [])
+    ids += [b["session"] for b in ans.get("bridges", [])] + ans["blind_spot"].get("sessions", [])
     found: list[str] = []
     text = " ".join([_tk(ans), ans.get("relation_note", ""), ans["blind_spot"].get("question", ""),
                      ans["blind_spot"].get("why", "")]
-                    + [ap["detail"] for ap in ans["approaches"]] + [b["why"] for b in ans["bridges"]]
+                    + [ap["detail"] for ap in ans["approaches"]] + [b["why"] for b in ans.get("bridges", [])]
                     + [f["question"] for f in ans["follow_ups"]])
     map_inline(text, ans, lambda s: found.append(s) or "")
     return list(dict.fromkeys(ids + found))
@@ -496,7 +498,7 @@ def ans_html(ans: dict, by_id: dict) -> str:
           + f"{x(ap['detail'])}{t(ap['sessions'])}</li>"
           for ap in ans["approaches"]]
     h += ["</ul><div class=k>Same problem, elsewhere</div><ul>"]
-    h += [f"<li>{x(b['why'])}{t([b['session']])}</li>" for b in ans["bridges"]] or ["<li>(none)</li>"]
+    h += [f"<li>{x(b['why'])}{t([b['session']])}</li>" for b in ans.get("bridges", [])] or ["<li>(none)</li>"]
     bs = ans["blind_spot"]
     h += [f"</ul><div class=k>You might not have asked</div><p>{x(bs.get('question', ''))} "
           f"<span class=cite>{x(bs.get('why', ''))}</span>{t(bs.get('sessions', []))}</p>"]

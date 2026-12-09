@@ -9,11 +9,16 @@ Two kinds of question come in, and they need different machinery:
   landscape  "how are teams handling agent memory?"
              -> hybrid retrieval, then ONE structured model call that groups
                 the evidence by approach and produces the nudges:
-                  bridges      the same problem in a different area of the
-                               program (the cross-field transfer a reader is
-                               least likely to find alone)
-                  follow_ups   the question through the other two role lenses
                   blind_spot   one question the reader probably hasn't asked
+                  follow_ups   the question through the other two role lenses
+                               (shown as suggestions under "Ask a follow-up")
+                The relation label and "how they fit together" note were
+                dropped 2026-12-09: nearly always "teams combine them", and
+                filler ("Not applicable") on uncovered questions; dependencies
+                between approaches now go in the takeaway.
+                Cross-field "bridges" were dropped 2026-12-09: the weakest
+                section (often pointed at the wrong talk), and their candidate
+                abstracts made the prompt longer.
 
 Each approach carries short verbatim quotes from the abstracts it cites. A
 quote is kept only if it appears in that talk's abstract (whitespace and
@@ -45,7 +50,7 @@ INSIGHTS = ROOT / "insights" / "insights.json"
 # comparable output; flash-lite took 2.5s but gave a vaguer headline.
 THINKING = "low"
 EVIDENCE = 12            # talks the answer is built from
-CANDIDATES = 36          # retrieval depth; the tail feeds the cross-field bridges
+CANDIDATES = 36          # retrieval depth; only the top EVIDENCE are used (kept so recall is comparable)
 # Open "how do teams..." questions are full of words every abstract shares
 # ("teams", "agents", "scale"), so full-weight BM25 buried talks dense ranked
 # first (Figma's sandbox talk: dense 1, BM25 181). On atlas_evalset.jsonl,
@@ -76,14 +81,11 @@ def route(question: str) -> str:
 
 # --------------------------------------------------------------------- schema
 _REFS = {"type": "array", "items": {"type": "integer"}}
-RELATIONS = ["complementary", "alternatives", "mixed"]
 SCHEMA = {
     "type": "object",
     "properties": {
         "covered": {"type": "boolean"},
         "takeaway": {"type": "string"},
-        "relation": {"type": "string", "enum": RELATIONS},
-        "relation_note": {"type": "string"},
         "approaches": {"type": "array", "items": {"type": "object", "properties": {
             "name": {"type": "string"}, "summary": {"type": "string"},
             "detail": {"type": "string"}, "refs": _REFS,
@@ -91,9 +93,6 @@ SCHEMA = {
                 "ref": {"type": "integer"}, "quote": {"type": "string"}},
                 "required": ["ref", "quote"]}}},
             "required": ["name", "summary", "detail", "refs", "quotes"]}},
-        "bridges": {"type": "array", "items": {"type": "object", "properties": {
-            "ref": {"type": "integer"}, "why": {"type": "string"}},
-            "required": ["ref", "why"]}},
         "blind_spot": {"type": "object", "properties": {
             "question": {"type": "string"}, "why": {"type": "string"}, "refs": _REFS},
             "required": ["question", "why", "refs"]},
@@ -102,8 +101,8 @@ SCHEMA = {
             "question": {"type": "string"}},
             "required": ["lens", "question"]}},
     },
-    "required": ["covered", "takeaway", "relation", "relation_note", "approaches",
-                 "bridges", "blind_spot", "follow_ups"],
+    "required": ["covered", "takeaway", "approaches",
+                 "blind_spot", "follow_ups"],
 }
 
 PROMPT = """\
@@ -112,8 +111,7 @@ London, QCon AI Boston, QCon San Francisco, QCon AI New York). They asked:
 
   "{question}"
 
-EVIDENCE talks [1-{n}] were retrieved for the question. BRIDGE candidates
-[{b0}-{b1}] come from other areas of the program.
+EVIDENCE talks [1-{n}] were retrieved for the question.
 
 Rules:
 - Use ONLY these abstracts. An abstract describes what a talk promises, not a
@@ -126,7 +124,8 @@ Rules:
   follow_ups with the closest things the program DOES cover.
 - takeaway: the central conclusion for this reader, at most 30 words, cited.
   Don't list every approach and don't claim industry consensus from a few
-  abstracts ("several talks describe", not "the industry has").
+  abstracts ("several talks describe", not "the industry has"). If one
+  approach depends on or constrains another, say so here.
 - approaches: the DISTINCT ways teams tackle it (2-5), each grouping several
   talks where possible. Skip evidence talks that are off-topic.
     name: at most 6 words, a noun phrase ("Externalized authorization").
@@ -136,12 +135,6 @@ Rules:
     quotes: 1-3 short phrases (5-25 words) copied EXACTLY, character for
       character, from the abstract of a talk this approach cites, with that
       talk's number. Never paraphrase inside a quote.
-- relation: how the approaches relate. "complementary" if teams combine them,
-  "alternatives" if they are competing choices, "mixed" otherwise.
-  relation_note: one sentence, at most 25 words, saying how they fit together.
-- bridges: 0-2 BRIDGE candidates that solve the SAME underlying problem in a
-  different setting (e.g. durable workflows for agent state). why: the
-  transferable idea, at most 25 words. Include none rather than a weak link.
 - blind_spot: one question this reader probably has NOT thought to ask but
   should, given the evidence — something adjacent that changes the decision.
   question: at most 20 words, no citations. why: at most 30 words, cited.
@@ -150,9 +143,6 @@ Rules:
 
 EVIDENCE
 {evidence}
-
-BRIDGE CANDIDATES
-{bridges}
 """
 
 
@@ -250,12 +240,6 @@ class Asker:
         recs = self.engine.sessions
         evidence = ranked[:EVIDENCE]
 
-        # bridge candidates: still relevant, but from areas the evidence barely touches
-        ev_areas = Counter(self._area(self._theme_of(s)) for s in evidence)
-        main_areas = {a for a, n in ev_areas.items() if n >= 2}
-        bridges = [s for s in ranked[EVIDENCE:]
-                   if self._area(self._theme_of(s)) not in main_areas][:5]
-
         themes = Counter(t for s in evidence if (t := self._theme_of(s)) is not None)
         yield {"type": "stage", "stage": "found",
                "detail": f"{len(evidence)} talks across {len(themes)} themes",
@@ -265,21 +249,16 @@ class Asker:
         yield {"type": "stage", "stage": "synthesize",
                "detail": "Grouping the talks by approach"}
         others = [l for l in LENSES if l != lens]
-        n, nb = len(evidence), len(bridges)
         prompt = PROMPT.format(
-            lens_desc=LENSES[lens], question=question, n=n,
-            b0=n + 1, b1=n + nb,
+            lens_desc=LENSES[lens], question=question, n=len(evidence),
             other_lenses=" and ".join(others),
             evidence="\n\n".join(_block(i + 1, recs[s], self._theme_name(self._theme_of(s)))
-                                 for i, s in enumerate(evidence)),
-            bridges="\n\n".join(_block(n + i + 1, recs[s], self._theme_name(self._theme_of(s)))
-                                for i, s in enumerate(bridges)) or "(none)")
+                                 for i, s in enumerate(evidence)))
         import llm
         raw = llm.generate(prompt, tier="quality", schema=SCHEMA,
                            temperature=0.3, thinking=THINKING).json()
-        ids = evidence + bridges
-        diag = {"invalid_refs": 0, "bridges_rejected": 0,
-                "quotes": 0, "quotes_rejected": 0}
+        ids = evidence
+        diag = {"invalid_refs": 0, "quotes": 0, "quotes_rejected": 0}
 
         def refs(xs):              # numbers -> session ids; invented numbers dropped
             diag["invalid_refs"] += sum(1 for i in xs if not 1 <= i <= len(ids))
@@ -307,19 +286,13 @@ class Asker:
             "conference": conference, "lens": lens,
             "covered": raw["covered"], "takeaway": raw["takeaway"],
             "headline": raw["takeaway"],   # alias until atlas.html reads "takeaway"
-            "relation": raw["relation"], "relation_note": raw["relation_note"],
             "approaches": approaches,
-            # a bridge must point at a bridge candidate, not back into the evidence
-            "bridges": [{"session": ids[b["ref"] - 1], "why": b["why"]}
-                        for b in raw["bridges"] if n < b["ref"] <= n + nb],
-            "bridge_candidates": bridges,
             "blind_spot": {**raw["blind_spot"], "sessions": refs(raw["blind_spot"].get("refs", []))},
             "follow_ups": [f for f in raw["follow_ups"] if f["lens"] in others],
             "evidence": evidence,
             "themes": [{"id": t, "count": c} for t, c in themes.most_common()],
             "latency_s": round(time.perf_counter() - t0, 2),
         }
-        diag["bridges_rejected"] = len(raw["bridges"]) - len(out["bridges"])
         out["diagnostics"] = diag          # what was silently dropped; eval_atlas.py reads it
         out["blind_spot"].pop("refs", None)
         yield out
