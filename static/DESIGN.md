@@ -35,10 +35,13 @@ palettes: |
   Every text pair passes WCAG AA, which needed darker light accents:
   teal #087F8C->#087581, slate #2563EB->#2461e6, amber #A65D16->#9f5915.
   line2 is the control border (>=3:1); line is decorative.
-  Mode: Auto follows the OS; the header toggle forces Light or Dark via
-  :root[data-theme], and every dark rule has a [data-theme="dark"] twin.
-  Palette (the "Colors" tab on the right window edge, which slides out a
-  drawer) and mode are kept per browser.
+  Mode: Auto follows the OS; Light or Dark force it via :root[data-theme],
+  and every dark rule has a [data-theme="dark"] twin. The header shows all
+  three as an icon switch (half circle, sun, moon; the current one pressed
+  and accent-colored) because a single cycling "Auto" button didn't say what
+  it controlled. The same switch, with text labels, heads the "Appearance"
+  drawer (the tab on the right window edge) above the palettes. Both are
+  kept per browser.
   New components use tokens only (including --on-accent for text on accent
   fills and --error), never literal colors.
 
@@ -212,6 +215,15 @@ claim; an approach citing several is a pattern across talks; the follow-up
 suggestions and blind spot are the Atlas's own synthesis and say so.
 (A "How they fit together" note was removed 2026-12-09: it nearly always said
 "teams combine them". Dependencies between approaches go in the takeaway.)
+
+### Asking from the header
+On answer and theme pages the header has a small ask box. It starts empty
+("Ask another question…"): the current question is already the page heading,
+and a squeezed copy of it was mostly cut off. It is a textarea: on focus it
+takes the whole header row on wide screens (the lens, mode and buttons return
+on blur) and grows to four lines as the question does; Enter asks, Shift+Enter
+adds a line. At rest the lens label is hidden beside it so the header stays
+one row; at 1200px and below the box has its own full-width row.
 
 ### While it thinks
 Retrieval returns in under half a second and synthesis takes 6–7. The page
