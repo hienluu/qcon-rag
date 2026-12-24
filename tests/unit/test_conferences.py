@@ -51,8 +51,8 @@ def test_resolve_unknown_or_ambiguous_raises(raw):
 def test_counts_scoped_per_conference():
     assert S.aggregate_sessions(conference="boston-2026")["total"] == 52
     assert S.aggregate_sessions(conference="sf-2026")["total"] == 100
-    assert S.aggregate_sessions()["total"] == 291
-    assert S.aggregate_sessions(conference="nyc-2026")["total"] == 37
+    assert S.aggregate_sessions()["total"] == 295
+    assert S.aggregate_sessions(conference="nyc-2026")["total"] == 41
     assert S.aggregate_sessions(conference="london-2026")["total"] == 102
 
 

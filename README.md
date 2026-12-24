@@ -3,7 +3,7 @@
 A glass-box RAG pipeline over four QCon 2026 programs — [QCon London](https://qconlondon.com)
 (102 sessions, March), [QCon AI Boston](https://boston.qcon.ai) (52 sessions, June),
 [QCon San Francisco](https://qconsf.com) (100 sessions, November) and
-[QCon AI New York](https://newyork.qcon.ai) (37 sessions, December) in one index — hybrid dense + BM25 retrieval, and a web UI that exposes
+[QCon AI New York](https://newyork.qcon.ai) (41 sessions, December) in one index — hybrid dense + BM25 retrieval, and a web UI that exposes
 every stage instead of hiding it behind an answer box.
 
 Built for an audience of engineers who want to *see how RAG works*: the query
