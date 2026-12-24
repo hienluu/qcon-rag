@@ -1,14 +1,20 @@
-# QCon RAG Explorer
+# QCon Atlas and RAG Explorer
 
-A glass-box RAG pipeline over four QCon 2026 programs — [QCon London](https://qconlondon.com)
-(102 sessions, March), [QCon AI Boston](https://boston.qcon.ai) (52 sessions, June),
+A RAG pipeline over four QCon 2026 programs in one index:
+[QCon London](https://qconlondon.com) (102 sessions, March),
+[QCon AI Boston](https://boston.qcon.ai) (52 sessions, June),
 [QCon San Francisco](https://qconsf.com) (100 sessions, November) and
-[QCon AI New York](https://newyork.qcon.ai) (41 sessions, December) in one index — hybrid dense + BM25 retrieval, and a web UI that exposes
-every stage instead of hiding it behind an answer box.
+[QCon AI New York](https://newyork.qcon.ai) (41 sessions, December).
 
-Built for an audience of engineers who want to *see how RAG works*: the query
-embedding, what each retriever ranked independently, the RRF arithmetic that
-merged them, what fell just outside top-k, and the exact prompt sent to the model.
+It has two web UIs on the same hybrid dense + BM25 retrieval:
+
+- **QCon Atlas** (`/`) — browse the talks by theme and ask questions across all
+  four conferences. Answers group the talks by approach, with citations and
+  quotes from the abstracts. This is what gets deployed.
+- **Explorer** (`/explorer`) — a glass box for engineers who want to *see how RAG
+  works*: the query embedding, what each retriever ranked independently, the RRF
+  arithmetic that merged them, what fell just outside top-k, and the exact
+  prompt sent to the model. Local only.
 
 ```
 ┌────────┐   ┌────────┐   ┌──────────────┐   ┌─────────┐   ┌──────────┐
@@ -25,11 +31,11 @@ merged them, what fell just outside top-k, and the exact prompt sent to the mode
 | concern | choice |
 |---|---|
 | embeddings | `Qwen3-Embedding-8B` @ 1536d via `EMBEDDING_*` in `.env` (default without them: `gemini-embedding-001`) |
-| generation | `gemini-3.5-flash-lite` |
+| generation | `DeepSeek-V4.1-Flash-1214`, or any OpenAI-compatible endpoint, via `LLM_*` in `.env` (default without them: `gemini-3.5-flash-lite`, and `gemini-3.5-flash` for Atlas answers) |
 | vector store | Chroma (persistent, cosine) |
 | lexical | BM25 (`rank-bm25`) |
 | fusion | Reciprocal Rank Fusion, k=60 |
-| API / UI | FastAPI + a single dependency-free HTML page |
+| API / UI | FastAPI + two dependency-free HTML pages |
 | router agent | Google ADK — picks structured queries vs. semantic retrieval |
 | evaluation | exact retrieval metrics + RAGAS (judge: `gemini-2.5-flash`) |
 | tracing | LangSmith — **UI only**, never during batch runs |
@@ -42,7 +48,7 @@ From a fresh clone:
 make setup                      # venv + deps + .env from template
 $EDITOR .env                    # add GEMINI_API_KEY, or LLM_* and EMBEDDING_* for other endpoints
 make index                      # builds chunks.jsonl + chroma/: a few embedding requests, under a minute
-make serve                      # http://127.0.0.1:8100
+make serve                      # Atlas: http://127.0.0.1:8100, explorer: /explorer
 ```
 
 `make help` lists every target.
@@ -70,7 +76,20 @@ Rebuilt by the commands above: `.venv/`, `chunks.jsonl`, `chroma/`,
 | `eval_atlas/runs/`, `eval_atlas/compare/` (optional) | past eval runs, the baselines to compare new runs against | copy the folders |
 | `sitemaps/<conf>-2026/` (optional) | downloaded conference pages; `make crawl` refetches them | copy, or re-crawl |
 
-## What the UI shows
+## What the Atlas does
+
+- **Themes** — 29 clusters of related talks, built offline by `make insights` and
+  committed in `insights/`
+- **Open questions** ("how are teams handling agent memory?") — one model call
+  over the 12 best-matching talks: a takeaway, the distinct approaches, a question
+  you might not have asked, and follow-ups for other roles. A quote is shown only if
+  its words appear in the cited abstract
+- **Counts and schedules** ("how many keynotes are there?") — sent to the router
+  agent, whose tools compute exact answers
+
+`ask.py` picks between the two with a regex, not a model call.
+
+## What the explorer shows
 
 - **Pipeline strip** — per-stage timings (embedding dominates at ~330 ms; BM25 is ~1 ms)
 - **Side-by-side retrievers** — dense and BM25 ranked *independently*, before fusion,
@@ -101,20 +120,30 @@ sitemaps/
   qcon-ai-newyork-sitemap.xml  NYC source sitemap (/newyork2026/ URLs)
   qcon-london-2026.xml     London source sitemap (presentation + keynote /mar2026/ URLs;
                            it also lists 2023-2025, which are not crawled)
+llm.py                     all text generation: Gemini or an OpenAI-compatible endpoint
+embeddings.py              all embeddings: model choice, and the index/model check
 index_sessions.py          render chunks -> embed (cached in embed_cache/) -> Chroma + chunks.jsonl
 search.py                  hybrid search, CLI + importable
 answer.py                  RAG vs full-context answering, with --compare
+ask.py                     Atlas answers: routes a question to synthesis or to the agent
 engine.py                  RagEngine: retrieval with full introspection (UI backend)
 sessions.py                exact structured queries (filter / aggregate) — no model
 app/agent.py               ADK router agent: picks structured vs semantic path
 app/tools.py               the three tools the router chooses between
+agent_runner.py            runs the agent in-process for the Atlas and the eval
+build_insights.py          clusters talks into themes -> insights/
 server.py                  FastAPI app
-static/index.html          the UI, self-contained, no build step
+static/atlas.html          the Atlas UI at /, self-contained, no build step
+static/index.html          the explorer UI at /explorer, likewise
+public.py                  limits, answer cache and feedback storage when deployed
+feedback.py                read testers' feedback
+deploy/                    Cloud Run image, setup and deploy scripts
 tracing.py                 LangSmith gate — see "Tracing" below
 build_evalset.py           -> evalset.jsonl (33 questions, 8 categories)
 eval_ragas.py              -> eval_results.jsonl + per-category metrics
 atlas_evalset.jsonl        34 open Atlas questions with expected talks (3 outside the program)
 eval_atlas.py              Atlas answer eval: structure, retrieval, pairwise judge, human calibration
+bench_embeddings.py        compare embedding models on both eval sets
 ```
 
 Derived artifacts (`chroma/`, `chunks.jsonl`, `embed_cache/`, `eval_results.jsonl`,
@@ -157,6 +186,13 @@ recall/MRR: 0.799/0.835 vs 0.814/0.890 on `make eval-fast`, 0.756/0.903 vs
 (`bench_embeddings.py --api`). The index records the model that built it, and
 search refuses to run with a different one. Numbers elsewhere in this file were
 measured with Gemini.
+
+**Generation model.** `DeepSeek-V4.1-Flash-1214` replaced `GLM-5.3-Flash-Fast`
+for speed: median 4.2 s against 9.4 s on the 34 Atlas questions, 2.1 s against
+3.8 s on 12 count and schedule questions (both got all 12 right). Quality was
+not measurably different: a Kimi-K3 judge preferred DeepSeek 13 to 7 with 11 ties,
+but GLM against itself came out 11 to 6. Both ran with `LLM_REASONING_EFFORT=none`;
+on GLM, `medium` and `high` took about 70% longer with no clear gain.
 
 **Structured metadata is first-class.** `date`, `start_time`, `location`, `kind`
 and `topics` are typed fields, filterable on both retrievers.
@@ -214,13 +250,18 @@ make eval-fast     # exact metrics only: recall@k, precision@k, MRR, refusal acc
 make eval          # adds RAGAS: faithfulness, answer relevancy, context precision/recall
 ```
 
+`make eval` needs `GEMINI_API_KEY`, because RAGAS judges with Gemini.
+`make eval-fast` needs it only if Gemini does your embeddings or generation.
+
 33 questions across 8 categories — semantic paraphrase, rare lexical terms,
 speaker lookup, topical, scheduling, aggregate, multi-hop, and **unanswerable**
 (where declining is the correct behaviour). Scheduling and aggregate reference
 answers are *computed from the data*, so they cannot drift from the corpus.
 
-Three answering modes, same model (`gemini-3.5-flash-lite`) throughout, so any
-difference is the routing rather than a model upgrade:
+Three answering modes, same model throughout, so any difference is the routing
+rather than a model upgrade. Measured with `gemini-3.5-flash-lite` and Gemini
+embeddings on the Boston program alone, so read it as a comparison of the modes,
+not as current scores:
 
 | metric | `rag` | `full` | `agent` |
 |---|---|---|---|
@@ -255,6 +296,29 @@ aggregate from 0.000 to 1.000, with no change to the agent itself.
 **0.083** on contexts that plainly contained the answer; `gemini-2.5-flash`
 scored the same rows **1.0**. The judge is part of the measurement apparatus.
 Override with `--judge`.
+
+### Evaluating Atlas answers
+
+`eval_atlas.py` runs 34 open questions through the Atlas, three of them outside
+the program. To compare two settings:
+
+```bash
+.venv/bin/python eval_atlas.py run --tag before
+.venv/bin/python eval_atlas.py run --tag after --set LLM_MODEL=<model id>   # this run only; .env is untouched
+.venv/bin/python eval_atlas.py compare before after --judge-model <model id>
+```
+
+`run` prints exact checks: retrieval, citations, quotes, word limits, latency.
+`compare` has a model judge each pair in both orders; an answer wins only if it
+is picked both times. Before believing a result:
+
+- **Use a judge from a different model family** than either answer's model.
+- **Measure chance first.** Run one setting twice and compare it with itself. In
+  one such test (31 questions) identical settings still scored 11 wins to 8.
+- **Check the judge against people.** `label` makes a blind rating sheet and
+  `calibrate` reports how often the judge agrees with it.
+- **Mind the endpoint's concurrency limit.** `--workers` sets parallel judge calls
+  (default 4). A deployed Atlas using the same account shares that limit.
 
 ## Tracing
 
@@ -308,6 +372,34 @@ make deploy-setup            # once: APIs, Artifact Registry, Firestore, service
 make deploy                  # build on Cloud Build, deploy, print the URL
 make feedback FROM=firestore # read what testers sent
 ```
+
+**`make deploy` ships the model settings in your `.env`** (`LLM_*`, `EMBEDDING_*`),
+so a model you are only trying out locally goes live too. Check `LLM_MODEL` first.
+API keys are different: they live in Secret Manager and change only when you run
+`make deploy-setup`.
+
+**The first question after a quiet spell is slow** (36–45 s measured, against 2–3 s
+once warm, for count questions): Cloud Run stops idle instances. Ask a count
+question just before sharing the link, or keep one instance running:
+
+```
+gcloud run services update qcon-atlas --region us-west1 --min-instances 1
+```
+
+The next `make deploy` sets it back to 0.
+
+To roll back, list the revisions and send traffic to an earlier one:
+
+```
+gcloud run revisions list --service qcon-atlas --region us-west1
+gcloud run services update-traffic qcon-atlas --region us-west1 --to-revisions <revision>=100
+```
+
+Traffic then stays on that revision, even after a new deploy, until you run
+`update-traffic` with `--to-latest`.
+
+Questions asked on the deployed site are traced to LangSmith (project
+`qcon-atlas-testers`) when its key is set, so tell testers they are logged.
 
 Settings (project, region, limits) are in `deploy/config.sh` and can be
 overridden from the environment, e.g. `ASK_PER_HOUR=30 make deploy`.
