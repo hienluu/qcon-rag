@@ -20,15 +20,18 @@ to the 0.3 line. Relaxing any one bound breaks `import ragas` at import time.
 - **Generation goes through `llm.py`; embeddings do not.** `LLM_BASE_URL` in
   `.env` switches all generation (answers, Atlas, theme building, the agent via
   LiteLLM) to an OpenAI-compatible endpoint; `LLM_PROVIDER=gemini` forces
-  Gemini. Embeddings always stay on `gemini-embedding-001`: the index was built
-  with it, and query vectors from another model would silently mis-rank. Don't
-  call `generate_content` directly in new code.
-- **Embeddings go through `embeddings.py`** (`MODEL`, `DIMS`, `embed_raw`,
-  `normalize`). Don't hardcode the model name or dimensions elsewhere.
-- **Embeddings are asymmetric.** Documents use `RETRIEVAL_DOCUMENT`, queries use
-  `RETRIEVAL_QUERY`. Mismatching them degrades retrieval with no error.
-- **Truncated MRL dims are not unit-norm.** 1536-d vectors come back at norm
-  ~0.69 and must be L2-normalized before hitting Chroma's cosine space.
+  Gemini. Don't call `generate_content` directly in new code.
+- **Embeddings go through `embeddings.py`** (`CURRENT.embed_query`,
+  `embed_documents`, `embed_for_clustering`). `EMBEDDING_BASE_URL` +
+  `EMBEDDING_MODEL` in `.env` pick the model (now Qwen3-Embedding-8B at 1536);
+  with neither, it is `gemini-embedding-001`. Changing it means `make index` and
+  `make insights`. The index is stamped with its model and a mismatch raises:
+  never bypass that check, both models are 1536-d and would silently mis-rank.
+- **Embeddings are asymmetric.** Gemini uses task types; Qwen needs an
+  instruction on queries and nothing on documents. Mismatching them degrades
+  retrieval with no error.
+- **Shortened vectors may not be unit-norm** (Gemini 1536-d: ~0.69) and must be
+  L2-normalized before hitting Chroma's cosine space; `embeddings.py` does it.
 - **Chroma `where` takes one top-level operator.** Multiple conditions need
   `{"$and": [...]}`.
 - **Metadata filters must be applied to both retrievers**, not just the vector
@@ -51,8 +54,9 @@ to the 0.3 line. Relaxing any one bound breaks `import ragas` at import time.
 Re-run `make index` (embeds only chunks not already in `embed_cache/`; a
 changed chunk text or a new model means new API calls; free tier is 100
 requests/min and the indexer waits out 429s), then `make eval-fast` to check
-recall/MRR before and after. Exact metrics need no judge and are deterministic —
-use them as the regression signal. RAGAS numbers vary with the judge model.
+recall/MRR before and after. Exact metrics need no judge — use them as the
+regression signal (Qwen's hosted vectors vary slightly between calls, enough to
+move a score by ~0.01). `bench_embeddings.py --api` compares models. RAGAS numbers vary with the judge model.
 
 ## Evaluating Atlas answers
 

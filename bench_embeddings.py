@@ -12,7 +12,7 @@ than Chroma's HNSW; at 246 chunks the two rank identically.
   uv run --with sentence-transformers python bench_embeddings.py
   uv run --with sentence-transformers python bench_embeddings.py --models bge-small e5-small
 
-Hosted models, side by side: the current Gemini model (embeddings.py) against
+Hosted models, side by side: Gemini (the baseline) against
 EMBEDDING_MODEL at EMBEDDING_BASE_URL (.env), dense-only and hybrid, on both
 evalset.jsonl and atlas_evalset.jsonl. Reads the index's cache, changes nothing:
 
@@ -109,7 +109,6 @@ def st_embedder(hf_id, qp, dp, kw):
 
 
 # ------------------------------------------------------------ hosted models (--api)
-QWEN_QUERY = CANDIDATES["qwen3-0.6b"][1]        # same family, same instruction format
 API_DIMS = (1024, 1536, 4096)
 
 
@@ -117,51 +116,35 @@ def _read(name):
     return [json.loads(l) for l in (ROOT / name).read_text().splitlines() if l.strip()]
 
 
-def embed_gemini(chunks, questions):
-    """[(name, docs, queries, seconds per query)] for the current model."""
-    import os
-    from google import genai
-    import embeddings
-    from index_sessions import embed_cached, with_rate_limit
-    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-    D = embed_cached(client, [c["text"] for c in chunks], "RETRIEVAL_DOCUMENT")
+def _embed_all(embedder, chunks, questions, cached=False):
+    """(name, docs, queries, seconds per query) for one hosted model."""
+    from embeddings import with_rate_limit
+    from index_sessions import embed_cached
+    texts = [c["text"] for c in chunks]
+    D = embed_cached(texts, embedder) if cached else embedder.embed_documents(texts)
 
     def one(q):
         t = time.perf_counter()              # inside the retry: waits aren't latency
-        v = embeddings.embed_raw(client, [q], "RETRIEVAL_QUERY")[0]
+        v = embedder.embed_query(q)
         return v, time.perf_counter() - t
     one("warm up")
     got = [with_rate_limit(lambda q=q: one(q)) for q in questions]
-    return [("gemini-1536", D, embeddings.normalize(np.stack([v for v, _ in got])),
-             [t for _, t in got])]
+    name = embedder.model.split("/")[-1].replace("gemini-embedding-001", "gemini")
+    return f"{name}-{embedder.dims}", D, np.stack([v for v, _ in got]), [t for _, t in got]
+
+
+def embed_gemini(chunks, questions):
+    from embeddings import Embedder
+    return [_embed_all(Embedder(), chunks, questions, cached=True)]
 
 
 def embed_openai(chunks, questions):
     """EMBEDDING_MODEL at each of API_DIMS, one after another so the sizes don't
     compete with each other for latency."""
     import os
-    import embeddings
-    from openai import OpenAI
-    client = OpenAI(base_url=os.environ["EMBEDDING_BASE_URL"],
-                    api_key=os.environ["LLM_API_KEY"], timeout=60)
-    model = os.environ["EMBEDDING_MODEL"]
-    texts = [c["text"] for c in chunks]
-
-    def call(batch, dims):
-        r = client.embeddings.create(model=model, input=batch, dimensions=dims)
-        return [e.embedding for e in sorted(r.data, key=lambda e: e.index)]
-    out = []
-    for dims in API_DIMS:
-        D = [v for i in range(0, len(texts), 64) for v in call(texts[i:i + 64], dims)]
-        Q, lat = [], []
-        for q in questions:
-            t = time.perf_counter()
-            Q += call([QWEN_QUERY + q], dims)
-            lat.append(time.perf_counter() - t)
-        out.append((f"{model.split('/')[-1]}-{dims}",
-                    embeddings.normalize(np.asarray(D, dtype=np.float32)),
-                    embeddings.normalize(np.asarray(Q, dtype=np.float32)), lat))
-    return out
+    from embeddings import Embedder
+    return [_embed_all(Embedder(os.environ["EMBEDDING_MODEL"], d, os.environ["EMBEDDING_BASE_URL"]),
+                       chunks, questions) for d in API_DIMS]
 
 
 def rank_sessions(chunks, row, D, q, mode, pool, k, bm_cache, bm25_weight=1.0):

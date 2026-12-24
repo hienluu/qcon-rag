@@ -8,6 +8,9 @@ source deploy/config.sh
 for f in chroma chunks.jsonl insights/insights.json; do
   [ -e "$f" ] || { echo "$f is missing: run make index / make insights first" >&2; exit 1; }
 done
+# The index is baked into the image and the model comes from .env: they must match.
+.venv/bin/python -c 'import chromadb, embeddings
+embeddings.CURRENT.check_index(chromadb.PersistentClient(path="chroma").get_collection("qcon_sessions").metadata)'
 TAG=$(git rev-parse --short HEAD)$([ -n "$(git status --porcelain --untracked-files=no)" ] && echo "-dirty-$(date +%H%M%S)" || true)
 IMAGE="$REGION-docker.pkg.dev/$PROJECT/$REPO/atlas:$TAG"
 echo "== Building $IMAGE"

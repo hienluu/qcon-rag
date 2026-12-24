@@ -265,7 +265,7 @@ function pipeline(r){
 
   if (r.embedding){
     const d = el('details');
-    d.appendChild(el('summary', null, `query vector — first 32 of ${r.embedding.dims} dims (task_type=${r.embedding.task_type}, raw norm ${r.embedding.raw_norm} → normalized to 1.0)`));
+    d.appendChild(el('summary', null, `query vector — first 32 of ${r.embedding.dims} dims (query sent as: ${r.embedding.query_mode}, raw norm ${r.embedding.raw_norm} → normalized to 1.0)`));
     const sp = el('div','spark');
     const mx = Math.max(...r.embedding.preview.map(Math.abs)) || 1;
     r.embedding.preview.forEach(v => {
@@ -413,7 +413,7 @@ async function run(){
     if (ph) out.appendChild(ph);
 
     const cols = el('div','cols');
-    cols.appendChild(rankList('Dense retrieval', 'cosine similarity over gemini embeddings', r.dense, 'dense'));
+    cols.appendChild(rankList('Dense retrieval', 'cosine similarity between query and chunk embeddings', r.dense, 'dense'));
     cols.appendChild(rankList('BM25 retrieval', 'term frequency × inverse document frequency', r.bm25, 'bm25'));
     out.appendChild(cols);
     out.appendChild(fusion(r));

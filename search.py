@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import pathlib
 import re
 
@@ -23,7 +22,6 @@ from dotenv import load_dotenv
 import embeddings
 import tracing
 from sitemaps import conferences
-from google import genai
 
 ROOT = pathlib.Path(__file__).parent
 CHUNKS = ROOT / "chunks.jsonl"
@@ -34,11 +32,6 @@ RRF_K = 60          # standard RRF damping constant
 
 def tokenize(s: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", s.lower())
-
-
-def embed_query(client: genai.Client, q: str) -> list[float]:
-    # asymmetric model: queries must NOT use RETRIEVAL_DOCUMENT
-    return embeddings.normalize(embeddings.embed_raw(client, [q], "RETRIEVAL_QUERY")[0]).tolist()
 
 
 def rrf(*rankings: list[str], k: int = RRF_K) -> dict[str, float]:
@@ -75,11 +68,11 @@ def search(query: str, k: int = 5, pool: int = 30,
     # --- dense ---
     import chromadb
     col = chromadb.PersistentClient(path=str(CHROMA_DIR)).get_collection(COLLECTION)
+    embeddings.CURRENT.check_index(col.metadata)
     # Chroma takes one operator at the top level, so multiple terms need $and
     terms = [{f: v} for f, v in filters.items()]
     where = terms[0] if len(terms) == 1 else ({"$and": terms} if terms else None)
-    res = col.query(query_embeddings=[embed_query(genai.Client(
-                        api_key=os.environ["GEMINI_API_KEY"]), query)],
+    res = col.query(query_embeddings=[embeddings.CURRENT.embed_query(query).tolist()],
                     n_results=min(pool, len(keep)),
                     where=where)
     vec_rank = [cid for cid in res["ids"][0] if cid in by_id]

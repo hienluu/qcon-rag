@@ -24,7 +24,7 @@ merged them, what fell just outside top-k, and the exact prompt sent to the mode
 
 | concern | choice |
 |---|---|
-| embeddings | `gemini-embedding-001` @ 1536d (MRL-truncated, L2-normalized) |
+| embeddings | `Qwen3-Embedding-8B` @ 1536d via `EMBEDDING_*` in `.env` (default without them: `gemini-embedding-001`) |
 | generation | `gemini-3.5-flash-lite` |
 | vector store | Chroma (persistent, cosine) |
 | lexical | BM25 (`rank-bm25`) |
@@ -40,8 +40,8 @@ From a fresh clone:
 
 ```bash
 make setup                      # venv + deps + .env from template
-$EDITOR .env                    # add GEMINI_API_KEY (and LLM_* if you generate elsewhere)
-make index                      # builds chunks.jsonl + chroma/: a few Gemini requests, under a minute
+$EDITOR .env                    # add GEMINI_API_KEY, or LLM_* and EMBEDDING_* for other endpoints
+make index                      # builds chunks.jsonl + chroma/: a few embedding requests, under a minute
 make serve                      # http://127.0.0.1:8100
 ```
 
@@ -147,8 +147,16 @@ with no shared vocabulary; BM25 handles rare terms that are incidental to a
 document's topic. RRF fuses on rank, so the two need no score calibration —
 dense cosine (~0.59) and BM25 (~4.56) are not comparable quantities.
 
-**Asymmetric embedding.** Documents indexed with `RETRIEVAL_DOCUMENT`, queries
-with `RETRIEVAL_QUERY`. Mismatching them degrades quality silently.
+**Asymmetric embedding.** Queries and documents are embedded differently: task
+types on Gemini, an instruction in front of the query on Qwen3. Mismatching them
+degrades quality silently.
+
+**Switchable embedding model.** Qwen3-Embedding-8B against `gemini-embedding-001`,
+recall/MRR: 0.799/0.835 vs 0.814/0.890 on `make eval-fast`, 0.756/0.903 vs
+0.743/0.892 on the Atlas questions; most gaps are within noise on sets this small
+(`bench_embeddings.py --api`). The index records the model that built it, and
+search refuses to run with a different one. Numbers elsewhere in this file were
+measured with Gemini.
 
 **Structured metadata is first-class.** `date`, `start_time`, `location`, `kind`
 and `topics` are typed fields, filterable on both retrievers.
@@ -286,7 +294,7 @@ the server path produced **7**.
 
 ## Requirements
 
-Python ≥ 3.13, [uv](https://docs.astral.sh/uv/), and a Gemini API key.
+Python ≥ 3.13, [uv](https://docs.astral.sh/uv/), and a Gemini API key (or OpenAI-compatible endpoints for both generation and embeddings).
 Optional extras: `ui` (FastAPI + LangSmith), `eval` (RAGAS — note the pinned
 langchain 0.3 stack, explained in `pyproject.toml`).
 

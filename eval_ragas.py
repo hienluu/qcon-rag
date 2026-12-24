@@ -221,7 +221,8 @@ def main() -> None:
             model=a.judge, google_api_key=os.environ["GEMINI_API_KEY"],
             temperature=0.0))
         emb = LangchainEmbeddingsWrapper(GoogleGenerativeAIEmbeddings(
-            model=f"models/{embeddings.MODEL}", google_api_key=os.environ["GEMINI_API_KEY"]))
+            # pinned: scores stay comparable when the search model changes
+            model=f"models/{embeddings.GEMINI_MODEL}", google_api_key=os.environ["GEMINI_API_KEY"]))
 
         print(f"\nscoring with ragas (judge: {a.judge})...")
         scores = evaluate(

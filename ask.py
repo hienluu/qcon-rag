@@ -55,7 +55,8 @@ CANDIDATES = 36          # retrieval depth; only the top EVIDENCE are used (kept
 # Open "how do teams..." questions are full of words every abstract shares
 # ("teams", "agents", "scale"), so full-weight BM25 buried talks dense ranked
 # first (Figma's sandbox talk: dense 1, BM25 181). On atlas_evalset.jsonl,
-# recall@12 0.622 -> 0.763 and MRR 0.863 -> 0.917 at 0.15; BM25 stays as a
+# recall@12 0.622 -> 0.763 and MRR 0.863 -> 0.917 at 0.15 (Gemini embeddings;
+# rechecked with Qwen3: 0.645 -> 0.762, and nothing from 0 to 0.2 clearly better); BM25 stays as a
 # tie-breaker for named products and companies. Lookups keep plain hybrid.
 BM25_WEIGHT = 0.15
 ABSTRACT_CHARS = 1100

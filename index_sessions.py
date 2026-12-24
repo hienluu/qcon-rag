@@ -2,7 +2,7 @@
 """Render sessions.jsonl into retrieval chunks, embed them, and index.
 
 Two artifacts come out of this:
-  chroma/            persistent Chroma collection (cosine, gemini-embedding-001 @1536d)
+  chroma/            persistent Chroma collection (cosine), stamped with the model that built it
   chunks.jsonl       the rendered chunk text + metadata, so BM25 can be rebuilt
                      at query time without re-embedding
 
@@ -20,10 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import pathlib
-import re
-import time
 
 import numpy as np
 from dotenv import load_dotenv
@@ -31,7 +28,6 @@ from dotenv import load_dotenv
 import embeddings
 import tracing
 from sitemaps import conferences
-from google import genai
 
 ROOT = pathlib.Path(__file__).parent
 CHUNKS_OUT = ROOT / "chunks.jsonl"
@@ -39,7 +35,6 @@ CHROMA_DIR = ROOT / "chroma"
 COLLECTION = "qcon_sessions"
 CACHE_DIR = ROOT / "embed_cache"
 
-BATCH = 32
 MAX_CHARS = 3000          # split abstracts longer than this on paragraph bounds
 
 
@@ -127,42 +122,15 @@ def render_chunks(rec: dict) -> list[dict]:
 
 
 # --------------------------------------------------------------------------
-def embed(client: genai.Client, texts: list[str], task: str) -> np.ndarray:
-    """Embed with L2 normalization — required because truncated MRL dims
-    (1536 < 3072) come back un-normalized, and Chroma cosine expects unit norm."""
-    out = []
-    for i in range(0, len(texts), BATCH):
-        batch = texts[i:i + BATCH]
-        out.append(with_rate_limit(lambda: embeddings.embed_raw(client, batch, task)))
-        print(f"  embedded {min(i + BATCH, len(texts))}/{len(texts)}")
-    return embeddings.normalize(np.vstack(out))
-
-
-def with_rate_limit(call, attempts: int = 8):
-    """Retry a 429 after the delay the API asks for. The free tier allows 100
-    embed requests a minute (each text counts), which a full index exceeds."""
-    from google.genai import errors
-    for attempt in range(attempts):
-        try:
-            return call()
-        except errors.ClientError as e:
-            if e.code != 429 or attempt == attempts - 1:
-                raise
-            m = re.search(r"retry in ([\d.]+)s", str(e))
-            wait = float(m.group(1)) + 1 if m else 30.0
-            print(f"  rate limited; waiting {wait:.0f}s")
-            time.sleep(wait)
-
-
 def _key(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def embed_cached(client: genai.Client, texts: list[str], task: str) -> np.ndarray:
-    """embed(), reusing vectors already computed for the same text, model,
-    dimensions and task. Entries for texts no longer in the corpus are kept:
+def embed_cached(texts: list[str], embedder: embeddings.Embedder = embeddings.CURRENT) -> np.ndarray:
+    """Document vectors, reusing those already computed for the same text, model
+    and dimensions. Entries for texts no longer in the corpus are kept:
     the cache is cheap and an edit may be reverted."""
-    path = CACHE_DIR / f"{embeddings.MODEL}-{embeddings.DIMS}-{task}.npz"
+    path = CACHE_DIR / f"{embedder.slug}-RETRIEVAL_DOCUMENT.npz"
     cache: dict[str, np.ndarray] = {}
     if path.exists():
         z = np.load(path)
@@ -171,13 +139,14 @@ def embed_cached(client: genai.Client, texts: list[str], task: str) -> np.ndarra
     todo = sorted({k: t for k, t in zip(keys, texts) if k not in cache}.items())
     print(f"  embedding cache: {len(texts) - sum(k not in cache for k in keys)}/{len(texts)} "
           f"chunks cached, {len(todo)} to embed ({path.name})")
-    for i in range(0, len(todo), BATCH):      # save per batch: an interrupted run resumes
-        part = todo[i:i + BATCH]
-        cache.update(zip((k for k, _ in part), embed(client, [t for _, t in part], task)))
+    batch = embeddings.BATCH
+    for i in range(0, len(todo), batch):      # save per batch: an interrupted run resumes
+        part = todo[i:i + batch]
+        cache.update(zip((k for k, _ in part), embedder.embed_documents([t for _, t in part])))
         CACHE_DIR.mkdir(exist_ok=True)
         np.savez_compressed(path, keys=np.array(list(cache)),
                             vecs=np.stack(list(cache.values())).astype(np.float32))
-        print(f"  cached {min(i + BATCH, len(todo))}/{len(todo)}")
+        print(f"  cached {min(i + batch, len(todo))}/{len(todo)}")
     return np.stack([cache[k] for k in keys])
 
 
@@ -204,14 +173,14 @@ def main() -> None:
     CHUNKS_OUT.write_text("".join(json.dumps(c, ensure_ascii=False) + "\n" for c in chunks))
     print(f"wrote {CHUNKS_OUT.name}")
 
-    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-    vecs = embed_cached(client, [c["text"] for c in chunks], "RETRIEVAL_DOCUMENT")
+    vecs = embed_cached([c["text"] for c in chunks])
 
     import chromadb
     chroma = chromadb.PersistentClient(path=str(CHROMA_DIR))
     if COLLECTION in [c.name for c in chroma.list_collections()]:
         chroma.delete_collection(COLLECTION)
-    col = chroma.create_collection(COLLECTION, metadata={"hnsw:space": "cosine"})
+    col = chroma.create_collection(COLLECTION, metadata={
+        "hnsw:space": "cosine", **embeddings.CURRENT.index_metadata()})
     col.add(ids=[c["id"] for c in chunks],
             embeddings=vecs.tolist(),
             documents=[c["text"] for c in chunks],

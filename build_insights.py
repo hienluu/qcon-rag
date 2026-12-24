@@ -29,7 +29,6 @@ import argparse
 import hashlib
 import json
 import math
-import os
 import pathlib
 import re
 import time
@@ -48,7 +47,7 @@ CACHE = OUT_DIR / ".cache"
 EMBED_MODEL = embeddings.MODEL
 # Offline, ~20 calls per build: the "quality" tier from llm.py (Gemini flash by
 # default, LLM_MODEL_QUALITY on an OpenAI-compatible endpoint). Embeddings for
-# clustering stay on Gemini either way.
+# clustering come from embeddings.py.
 import llm  # noqa: E402
 INSIGHT_MODEL = llm.model_name("quality")
 AREAS = 8           # top-level areas on the map
@@ -104,26 +103,23 @@ def company_of(tagline: str | None) -> str | None:
 
 # ---------------------------------------------------------------------- embedding
 def embed(texts: list[str]) -> np.ndarray:
-    """Embeddings keyed by text hash; only new texts cost an API call."""
+    """Embeddings cached per model and keyed by text hash; only new texts cost
+    an API call."""
     CACHE.mkdir(parents=True, exist_ok=True)
-    path = CACHE / "embeddings.json"
+    path = CACHE / f"embeddings-{embeddings.CURRENT.slug}.json"
     cache = json.loads(path.read_text()) if path.exists() else {}
     keys = [hashlib.sha256(t.encode()).hexdigest()[:24] for t in texts]
     todo = [(k, t) for k, t in zip(keys, texts) if k not in cache]
     if todo:
-        from google import genai
-        from index_sessions import with_rate_limit
-        client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
         for i in range(0, len(todo), 32):
             batch = todo[i:i + 32]
-            vecs = with_rate_limit(lambda: embeddings.embed_raw(
-                client, [t for _, t in batch], "CLUSTERING"))
+            vecs = embeddings.CURRENT.embed_for_clustering([t for _, t in batch])
             for (k, _), v in zip(batch, vecs):
                 cache[k] = v.tolist()
             path.write_text(json.dumps(cache))         # per batch: a 429 loses nothing
             print(f"  embedded {min(i + 32, len(todo))}/{len(todo)}")
     v = np.asarray([cache[k] for k in keys], dtype=np.float32)
-    return embeddings.normalize(v)     # truncated MRL: not unit-norm
+    return embeddings.normalize(v)     # older cache files hold raw vectors
 
 
 # --------------------------------------------------------------------- clustering

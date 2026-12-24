@@ -1,7 +1,6 @@
 """Text generation behind one function, on Gemini or any OpenAI-compatible endpoint.
 
-Embeddings are NOT here: they stay on Gemini (gemini-embedding-001), because the
-Chroma index was built with it and query vectors must come from the same model.
+Embeddings are NOT here: see embeddings.py, configured separately (EMBEDDING_*).
 
 Configuration (.env):
 

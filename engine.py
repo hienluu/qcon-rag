@@ -12,14 +12,12 @@ reused across requests.
 from __future__ import annotations
 
 import json
-import os
 import pathlib
 import re
 import time
 
 import numpy as np
 from dotenv import load_dotenv
-from google import genai
 
 import embeddings
 import tracing
@@ -31,8 +29,8 @@ CHROMA_DIR = ROOT / "chroma"
 COLLECTION = "qcon_sessions"
 
 EMBED_MODEL = embeddings.MODEL
-# Generation goes through llm.py (Gemini or an OpenAI-compatible endpoint);
-# embeddings below stay on Gemini because the index was built with them.
+# Generation goes through llm.py, embeddings through embeddings.py. They are
+# configured separately in .env.
 import llm  # noqa: E402
 GEN_MODEL = llm.model_name("fast")
 DIMS = embeddings.DIMS
@@ -70,9 +68,8 @@ class RagEngine:
         if missing:
             raise FileNotFoundError(
                 f"No search index ({', '.join(missing)} missing). These are built locally, "
-                "not stored in git: run `make index` (needs GEMINI_API_KEY in .env).")
-        if not os.environ.get("GEMINI_API_KEY"):
-            raise RuntimeError("GEMINI_API_KEY is not set: copy .env.example to .env and add it.")
+                "not stored in git: run `make index`.")
+        embeddings.CURRENT.api_key()    # raises, naming the missing key
 
         self.chunks = [json.loads(l) for l in CHUNKS.read_text().splitlines() if l.strip()]
         self.by_id = {c["id"]: c for c in self.chunks}
@@ -80,10 +77,7 @@ class RagEngine:
         self.corpus_tokens = [tokenize(c["text"]) for c in self.chunks]
         self.bm25 = BM25Okapi(self.corpus_tokens)
         self.col = chromadb.PersistentClient(path=str(CHROMA_DIR)).get_collection(COLLECTION)
-        # wrap_gemini() turns generate_content into a native LangSmith LLM run;
-        # a no-op when tracing is off, so the CLI path is unaffected.
-        self.client = tracing.wrap_gemini_client(
-            genai.Client(api_key=os.environ["GEMINI_API_KEY"]))
+        embeddings.CURRENT.check_index(self.col.metadata)
 
     # ---------------------------------------------------------------- helpers
     @staticmethod
@@ -129,11 +123,9 @@ class RagEngine:
     @tracing.traced(run_type="embedding", name="embed_query",
                     process_inputs=tracing.strip_self,
                     process_outputs=lambda o: {"dims": DIMS, "model": EMBED_MODEL,
-                                               "task_type": "RETRIEVAL_QUERY"})
+                                               "query_mode": embeddings.CURRENT.query_mode})
     def _embed(self, query: str):
-        v = embeddings.embed_raw(self.client, [query], "RETRIEVAL_QUERY")[0]
-        raw_norm = float(np.linalg.norm(v))
-        return v / raw_norm, raw_norm
+        return embeddings.CURRENT.query_with_norm(query)
 
     @tracing.traced(run_type="retriever", name="dense_search",
                     process_inputs=lambda i: {k: v for k, v in i.items()
@@ -217,7 +209,7 @@ class RagEngine:
             v, raw_norm = self._embed(query)
             timings["embed_ms"] = (time.perf_counter() - t) * 1000
             embedding_info = {"model": EMBED_MODEL, "dims": DIMS,
-                              "task_type": "RETRIEVAL_QUERY",
+                              "query_mode": embeddings.CURRENT.query_mode,
                               "raw_norm": round(raw_norm, 4),
                               "preview": [round(float(x), 4) for x in v[:32]]}
             t = time.perf_counter()

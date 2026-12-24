@@ -6,7 +6,7 @@ requires-python = ">=3.13"
 
 dependencies = [
     # core pipeline
-    "google-genai>=2.17",      # gemini-embedding-001 + gemini-3.5-flash-lite
+    "google-genai>=2.17",      # Gemini generation and embeddings (when selected)
     "chromadb>=1.5",           # vector store
     "rank-bm25>=0.2.2",        # lexical half of hybrid retrieval
     "numpy>=2.0",

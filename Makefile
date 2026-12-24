@@ -9,7 +9,7 @@ help:
 
 setup:        ## create venv and install everything (core + ui + eval)
 	uv venv && uv sync --extra ui --extra eval
-	@test -f .env || (cp .env.example .env && echo "created .env — add your GEMINI_API_KEY")
+	@test -f .env || (cp .env.example .env && echo "created .env — add your API keys")
 
 crawl:        ## download session pages for each of CONFS (skips cached)
 	@for c in $(CONFS); do $(PY) sitemaps/fetch_sessions.py --conf $$c || exit 1; done
