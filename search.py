@@ -20,17 +20,15 @@ import re
 import numpy as np
 from dotenv import load_dotenv
 
+import embeddings
 import tracing
 from sitemaps import conferences
 from google import genai
-from google.genai import types
 
 ROOT = pathlib.Path(__file__).parent
 CHUNKS = ROOT / "chunks.jsonl"
 CHROMA_DIR = ROOT / "chroma"
 COLLECTION = "qcon_sessions"
-MODEL = "gemini-embedding-001"
-DIMS = 1536
 RRF_K = 60          # standard RRF damping constant
 
 
@@ -39,13 +37,8 @@ def tokenize(s: str) -> list[str]:
 
 
 def embed_query(client: genai.Client, q: str) -> list[float]:
-    r = client.models.embed_content(
-        model=MODEL, contents=[q],
-        # asymmetric model: queries must NOT use RETRIEVAL_DOCUMENT
-        config=types.EmbedContentConfig(task_type="RETRIEVAL_QUERY",
-                                        output_dimensionality=DIMS))
-    v = np.asarray(r.embeddings[0].values, dtype=np.float32)
-    return (v / np.linalg.norm(v)).tolist()
+    # asymmetric model: queries must NOT use RETRIEVAL_DOCUMENT
+    return embeddings.normalize(embeddings.embed_raw(client, [q], "RETRIEVAL_QUERY")[0]).tolist()
 
 
 def rrf(*rankings: list[str], k: int = RRF_K) -> dict[str, float]:

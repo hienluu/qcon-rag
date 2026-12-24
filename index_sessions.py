@@ -28,10 +28,10 @@ import time
 import numpy as np
 from dotenv import load_dotenv
 
+import embeddings
 import tracing
 from sitemaps import conferences
 from google import genai
-from google.genai import types
 
 ROOT = pathlib.Path(__file__).parent
 CHUNKS_OUT = ROOT / "chunks.jsonl"
@@ -39,8 +39,6 @@ CHROMA_DIR = ROOT / "chroma"
 COLLECTION = "qcon_sessions"
 CACHE_DIR = ROOT / "embed_cache"
 
-MODEL = "gemini-embedding-001"
-DIMS = 1536
 BATCH = 32
 MAX_CHARS = 3000          # split abstracts longer than this on paragraph bounds
 
@@ -135,13 +133,9 @@ def embed(client: genai.Client, texts: list[str], task: str) -> np.ndarray:
     out = []
     for i in range(0, len(texts), BATCH):
         batch = texts[i:i + BATCH]
-        resp = with_rate_limit(lambda: client.models.embed_content(
-            model=MODEL, contents=batch,
-            config=types.EmbedContentConfig(task_type=task, output_dimensionality=DIMS)))
-        out.extend(e.values for e in resp.embeddings)
+        out.append(with_rate_limit(lambda: embeddings.embed_raw(client, batch, task)))
         print(f"  embedded {min(i + BATCH, len(texts))}/{len(texts)}")
-    v = np.asarray(out, dtype=np.float32)
-    return v / np.linalg.norm(v, axis=1, keepdims=True)
+    return embeddings.normalize(np.vstack(out))
 
 
 def with_rate_limit(call, attempts: int = 8):
@@ -168,7 +162,7 @@ def embed_cached(client: genai.Client, texts: list[str], task: str) -> np.ndarra
     """embed(), reusing vectors already computed for the same text, model,
     dimensions and task. Entries for texts no longer in the corpus are kept:
     the cache is cheap and an edit may be reverted."""
-    path = CACHE_DIR / f"{MODEL}-{DIMS}-{task}.npz"
+    path = CACHE_DIR / f"{embeddings.MODEL}-{embeddings.DIMS}-{task}.npz"
     cache: dict[str, np.ndarray] = {}
     if path.exists():
         z = np.load(path)

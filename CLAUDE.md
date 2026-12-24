@@ -23,6 +23,8 @@ to the 0.3 line. Relaxing any one bound breaks `import ragas` at import time.
   Gemini. Embeddings always stay on `gemini-embedding-001`: the index was built
   with it, and query vectors from another model would silently mis-rank. Don't
   call `generate_content` directly in new code.
+- **Embeddings go through `embeddings.py`** (`MODEL`, `DIMS`, `embed_raw`,
+  `normalize`). Don't hardcode the model name or dimensions elsewhere.
 - **Embeddings are asymmetric.** Documents use `RETRIEVAL_DOCUMENT`, queries use
   `RETRIEVAL_QUERY`. Mismatching them degrades retrieval with no error.
 - **Truncated MRL dims are not unit-norm.** 1536-d vectors come back at norm

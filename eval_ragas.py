@@ -25,6 +25,8 @@ import warnings
 from dotenv import load_dotenv
 from google import genai
 
+import embeddings
+
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 # Batch evaluation must never trace: ragas drives langchain, which auto-traces
@@ -219,7 +221,7 @@ def main() -> None:
             model=a.judge, google_api_key=os.environ["GEMINI_API_KEY"],
             temperature=0.0))
         emb = LangchainEmbeddingsWrapper(GoogleGenerativeAIEmbeddings(
-            model="models/gemini-embedding-001", google_api_key=os.environ["GEMINI_API_KEY"]))
+            model=f"models/{embeddings.MODEL}", google_api_key=os.environ["GEMINI_API_KEY"]))
 
         print(f"\nscoring with ragas (judge: {a.judge})...")
         scores = evaluate(

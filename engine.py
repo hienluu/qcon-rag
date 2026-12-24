@@ -20,8 +20,8 @@ import time
 import numpy as np
 from dotenv import load_dotenv
 from google import genai
-from google.genai import types
 
+import embeddings
 import tracing
 from sitemaps import conferences
 
@@ -30,12 +30,12 @@ CHUNKS = ROOT / "chunks.jsonl"
 CHROMA_DIR = ROOT / "chroma"
 COLLECTION = "qcon_sessions"
 
-EMBED_MODEL = "gemini-embedding-001"
+EMBED_MODEL = embeddings.MODEL
 # Generation goes through llm.py (Gemini or an OpenAI-compatible endpoint);
 # embeddings below stay on Gemini because the index was built with them.
 import llm  # noqa: E402
 GEN_MODEL = llm.model_name("fast")
-DIMS = 1536
+DIMS = embeddings.DIMS
 
 # Metadata fields a query can be narrowed on. One list drives both the Chroma
 # `where` and the BM25 pre-filter, so a filter can't reach only one retriever.
@@ -131,11 +131,7 @@ class RagEngine:
                     process_outputs=lambda o: {"dims": DIMS, "model": EMBED_MODEL,
                                                "task_type": "RETRIEVAL_QUERY"})
     def _embed(self, query: str):
-        r = self.client.models.embed_content(
-            model=EMBED_MODEL, contents=[query],
-            config=types.EmbedContentConfig(task_type="RETRIEVAL_QUERY",
-                                            output_dimensionality=DIMS))
-        v = np.asarray(r.embeddings[0].values, dtype=np.float32)
+        v = embeddings.embed_raw(self.client, [query], "RETRIEVAL_QUERY")[0]
         raw_norm = float(np.linalg.norm(v))
         return v / raw_norm, raw_norm
 

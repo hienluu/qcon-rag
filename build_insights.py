@@ -37,6 +37,7 @@ import time
 import numpy as np
 from dotenv import load_dotenv
 
+import embeddings
 import tracing
 from sitemaps import conferences
 
@@ -44,8 +45,7 @@ ROOT = pathlib.Path(__file__).parent
 OUT_DIR = ROOT / "insights"
 CACHE = OUT_DIR / ".cache"
 
-EMBED_MODEL = "gemini-embedding-001"
-DIMS = 1536
+EMBED_MODEL = embeddings.MODEL
 # Offline, ~20 calls per build: the "quality" tier from llm.py (Gemini flash by
 # default, LLM_MODEL_QUALITY on an OpenAI-compatible endpoint). Embeddings for
 # clustering stay on Gemini either way.
@@ -112,21 +112,18 @@ def embed(texts: list[str]) -> np.ndarray:
     todo = [(k, t) for k, t in zip(keys, texts) if k not in cache]
     if todo:
         from google import genai
-        from google.genai import types
         from index_sessions import with_rate_limit
         client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
         for i in range(0, len(todo), 32):
             batch = todo[i:i + 32]
-            resp = with_rate_limit(lambda: client.models.embed_content(
-                model=EMBED_MODEL, contents=[t for _, t in batch],
-                config=types.EmbedContentConfig(task_type="CLUSTERING",
-                                                output_dimensionality=DIMS)))
-            for (k, _), e in zip(batch, resp.embeddings):
-                cache[k] = e.values
+            vecs = with_rate_limit(lambda: embeddings.embed_raw(
+                client, [t for _, t in batch], "CLUSTERING"))
+            for (k, _), v in zip(batch, vecs):
+                cache[k] = v.tolist()
             path.write_text(json.dumps(cache))         # per batch: a 429 loses nothing
             print(f"  embedded {min(i + 32, len(todo))}/{len(todo)}")
     v = np.asarray([cache[k] for k in keys], dtype=np.float32)
-    return v / np.linalg.norm(v, axis=1, keepdims=True)     # truncated MRL: not unit-norm
+    return embeddings.normalize(v)     # truncated MRL: not unit-norm
 
 
 # --------------------------------------------------------------------- clustering
