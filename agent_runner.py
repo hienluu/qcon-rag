@@ -153,7 +153,9 @@ class AgentRunner:
                 prompt_tokens += getattr(u, "prompt_token_count", 0) or 0
                 output_tokens += getattr(u, "candidates_token_count", 0) or 0
             if ev.is_final_response() and ev.content and ev.content.parts:
-                final = "".join(p.text or "" for p in ev.content.parts)
+                # reasoning models return their thinking as parts marked
+                # `thought`, beside the answer; it must never reach the reader
+                final = "".join(p.text or "" for p in ev.content.parts if not p.thought)
 
         return {
             "text": final.strip(),
