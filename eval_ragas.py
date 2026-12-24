@@ -23,7 +23,6 @@ import re
 import warnings
 
 from dotenv import load_dotenv
-from google import genai
 
 import embeddings
 
@@ -159,10 +158,11 @@ def main() -> None:
 
     load_dotenv(ROOT / ".env")
     tracing.sync_env()          # .env may set LANGSMITH_TRACING; re-assert off
+    if not a.no_ragas and not os.environ.get("GEMINI_API_KEY"):
+        raise SystemExit("RAGAS judges with Gemini: set GEMINI_API_KEY in .env, or pass --no-ragas")
     import answer as A
 
     rows = load_rows(a.limit, a.categories)
-    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
     sessions = A.load_sessions()
 
     agent = None
@@ -187,7 +187,7 @@ def main() -> None:
             # Score the judge against what the agent actually saw.
             agent_contexts = out["contexts"]
         else:
-            r = A.ask(client, a.mode, row["question"], sessions, conf)
+            r = A.ask(a.mode, row["question"], sessions, conf)
             recs = r["sessions"]
             retrieved_ids = [s["id"] for s in recs]
             text = r["text"]

@@ -67,7 +67,7 @@ def build_context(mode: str, query: str, sessions: dict[str, dict],
     return ctx, used
 
 
-def ask(client, mode: str, query: str,
+def ask(mode: str, query: str,
         sessions: dict[str, dict], conference: str | None = None) -> dict:
     t0 = time.perf_counter()
     ctx, used = build_context(mode, query, sessions, conference)
@@ -94,11 +94,10 @@ def main() -> None:
 
     load_dotenv(ROOT / ".env")
     tracing.sync_env()          # CLI path never traces; see tracing.py
-    client = None                    # generation goes through llm.py
     sessions = load_sessions()
 
     for mode in (["rag", "full"] if a.compare else [a.mode]):
-        r = ask(client, mode, a.query, sessions, a.conference)
+        r = ask(mode, a.query, sessions, a.conference)
         print(f"\n{'=' * 72}\n{r['mode'].upper()}  "
               f"{r['n_sessions']} sessions in context · "
               f"{r['prompt_tokens']:,} prompt + {r['output_tokens']:,} output tokens · "
