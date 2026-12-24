@@ -6,7 +6,7 @@ Reports two families of numbers:
   exact      computed from gold_session_ids — recall@k, precision@k, MRR, and
              refusal accuracy on unanswerable questions. No judge, no variance.
   ragas      LLM-judged — faithfulness, answer relevancy, context precision,
-             context recall. Judge defaults to gemini-2.5-flash (see JUDGE_MODEL).
+             context recall. The judge runs on LLM_BASE_URL (see JUDGE_MODEL).
 
   python eval_ragas.py --limit 4                 # smoke test the plumbing
   python eval_ragas.py --mode rag --no-ragas     # exact metrics only, free/fast
@@ -36,10 +36,10 @@ import tracing  # noqa: E402
 tracing.sync_env()
 os.environ["LANGCHAIN_TRACING_V2"] = "false"
 
-# The judge must be a capable model. gemini-3.5-flash-lite scores context
-# precision at 0.0 on contexts that plainly support the reference; 2.5-flash
-# scores the same rows 1.0. Judge quality is measured, not assumed — see README.
-JUDGE_MODEL = "gemini-2.5-flash"
+# The judge must be a capable model (gemini-3.5-flash-lite once scored context
+# precision at 0.0 on contexts that plainly support the reference), and from a
+# different family than the model writing the answers, or it may favor its own.
+JUDGE_MODEL = "momento/zai-org/GLM-5.3-Flash"
 
 ROOT = pathlib.Path(__file__).parent
 EVALSET = ROOT / "evalset.jsonl"
@@ -144,6 +144,46 @@ def summarize(results: list[dict]) -> None:
 
 
 # --------------------------------------------------------------------------
+# judged metrics
+# --------------------------------------------------------------------------
+def judge_samples(samples: list[dict], judge_model: str):
+    """RAGAS scores for `samples`, judged on LLM_BASE_URL."""
+    from langchain_core.embeddings import Embeddings
+    from langchain_openai import ChatOpenAI
+    from ragas import EvaluationDataset, evaluate
+    from ragas.embeddings import LangchainEmbeddingsWrapper
+    from ragas.llms import LangchainLLMWrapper
+    from ragas.metrics import (Faithfulness, LLMContextPrecisionWithReference,
+                               LLMContextRecall, ResponseRelevancy)
+    from ragas.run_config import RunConfig
+
+    import llm
+
+    class ProjectEmbeddings(Embeddings):
+        """The project's embedding model. Answer relevancy compares questions
+        with questions, so both sides are embedded alike, with no query prefix."""
+
+        def embed_documents(self, texts: list[str]) -> list[list[float]]:
+            return embeddings.CURRENT.embed_documents(texts).tolist()
+
+        def embed_query(self, text: str) -> list[float]:
+            return self.embed_documents([text])[0]
+
+    # LLM_REASONING_EFFORT is for answers; the judge keeps its model's default.
+    judge = LangchainLLMWrapper(ChatOpenAI(
+        model=judge_model, base_url=llm.base_url(), api_key=llm.api_key(), temperature=0.0))
+    return evaluate(
+        dataset=EvaluationDataset.from_list(samples),
+        metrics=[Faithfulness(),
+                 # strictness=1: one candidate per call, which every endpoint supports
+                 ResponseRelevancy(strictness=1),
+                 LLMContextPrecisionWithReference(), LLMContextRecall()],
+        llm=judge, embeddings=LangchainEmbeddingsWrapper(ProjectEmbeddings()),
+        run_config=RunConfig(max_workers=4, timeout=180),
+    )
+
+
+# --------------------------------------------------------------------------
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=["rag", "full", "agent"], default="rag")
@@ -158,8 +198,9 @@ def main() -> None:
 
     load_dotenv(ROOT / ".env")
     tracing.sync_env()          # .env may set LANGSMITH_TRACING; re-assert off
-    if not a.no_ragas and not os.environ.get("GEMINI_API_KEY"):
-        raise SystemExit("RAGAS judges with Gemini: set GEMINI_API_KEY in .env, or pass --no-ragas")
+    if not a.no_ragas and not os.environ.get("LLM_BASE_URL"):
+        raise SystemExit("The RAGAS judge needs an OpenAI-compatible endpoint: set LLM_BASE_URL "
+                         "and LLM_API_KEY in .env, or pass --no-ragas")
     import answer as A
 
     rows = load_rows(a.limit, a.categories)
@@ -209,31 +250,8 @@ def main() -> None:
               f"{latency:.1f}s {n_tools} tools")
 
     if not a.no_ragas:
-        from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings
-        from ragas import EvaluationDataset, evaluate
-        from ragas.embeddings import LangchainEmbeddingsWrapper
-        from ragas.llms import LangchainLLMWrapper
-        from ragas.metrics import (Faithfulness, LLMContextPrecisionWithReference,
-                                   LLMContextRecall, ResponseRelevancy)
-        from ragas.run_config import RunConfig
-
-        judge = LangchainLLMWrapper(ChatGoogleGenerativeAI(
-            model=a.judge, google_api_key=os.environ["GEMINI_API_KEY"],
-            temperature=0.0))
-        emb = LangchainEmbeddingsWrapper(GoogleGenerativeAIEmbeddings(
-            # pinned: scores stay comparable when the search model changes
-            model=f"models/{embeddings.GEMINI_MODEL}", google_api_key=os.environ["GEMINI_API_KEY"]))
-
         print(f"\nscoring with ragas (judge: {a.judge})...")
-        scores = evaluate(
-            dataset=EvaluationDataset.from_list(samples),
-            metrics=[Faithfulness(),
-                     # strictness=1: gemini rejects multi-candidate generation
-                     ResponseRelevancy(strictness=1),
-                     LLMContextPrecisionWithReference(), LLMContextRecall()],
-            llm=judge, embeddings=emb,
-            run_config=RunConfig(max_workers=4, timeout=180),
-        )
+        scores = judge_samples(samples, a.judge)
         df = scores.to_pandas()
         colmap = {"faithfulness": "faithfulness", "answer_relevancy": "answer_relevancy",
                   "llm_context_precision_with_reference": "context_precision",

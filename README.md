@@ -37,7 +37,7 @@ It has two web UIs on the same hybrid dense + BM25 retrieval:
 | fusion | Reciprocal Rank Fusion, k=60 |
 | API / UI | FastAPI + two dependency-free HTML pages |
 | router agent | Google ADK — picks structured queries vs. semantic retrieval |
-| evaluation | exact retrieval metrics + RAGAS (judge: `gemini-2.5-flash`) |
+| evaluation | exact retrieval metrics + RAGAS (judge: `GLM-5.3-Flash`, on the same endpoint as `LLM_*`) |
 | tracing | LangSmith — **UI only**, never during batch runs |
 
 ## Quickstart
@@ -250,8 +250,9 @@ make eval-fast     # exact metrics only: recall@k, precision@k, MRR, refusal acc
 make eval          # adds RAGAS: faithfulness, answer relevancy, context precision/recall
 ```
 
-`make eval` needs `GEMINI_API_KEY`, because RAGAS judges with Gemini.
-`make eval-fast` needs it only if Gemini does your embeddings or generation.
+The RAGAS judge runs on `LLM_BASE_URL`, and its embeddings are the project's own
+(`EMBEDDING_*`). Neither command needs `GEMINI_API_KEY` unless Gemini does your
+embeddings or generation.
 
 33 questions across 8 categories — semantic paraphrase, rare lexical terms,
 speaker lookup, topical, scheduling, aggregate, multi-hop, and **unanswerable**
@@ -295,7 +296,10 @@ aggregate from 0.000 to 1.000, with no change to the agent itself.
 **Validate your judge.** `gemini-3.5-flash-lite` scored context precision at
 **0.083** on contexts that plainly contained the answer; `gemini-2.5-flash`
 scored the same rows **1.0**. The judge is part of the measurement apparatus.
-Override with `--judge`.
+`GLM-5.3-Flash` was checked on eight cases with known answers (correct, invented,
+and wrong context) and scored the clear ones as expected, as did `GLM-5.4` at ten
+times the price. Scores from different judges are not comparable. Override with
+`--judge`, and keep it from a different model family than the answers.
 
 ### Evaluating Atlas answers
 

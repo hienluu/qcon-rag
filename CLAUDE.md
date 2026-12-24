@@ -56,7 +56,8 @@ changed chunk text or a new model means new API calls; free tier is 100
 requests/min and the indexer waits out 429s), then `make eval-fast` to check
 recall/MRR before and after. Exact metrics need no judge — use them as the
 regression signal (Qwen's hosted vectors vary slightly between calls, enough to
-move a score by ~0.01). `bench_embeddings.py --api` compares models. RAGAS numbers vary with the judge model.
+move a score by ~0.01). `bench_embeddings.py --api` compares models. RAGAS numbers vary with the judge model;
+the judge runs on `LLM_BASE_URL` and should not share a model family with the generator.
 
 ## Evaluating Atlas answers
 

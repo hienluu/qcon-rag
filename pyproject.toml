@@ -44,7 +44,7 @@ eval = [
     "langchain>=0.3.30,<1",
     "langchain-core>=0.3.86,<1",
     "langchain-community>=0.3.31,<0.4",
-    "langchain-openai>=0.3.35,<0.4",     # unused, but ragas imports it eagerly
+    "langchain-openai>=0.3.35,<0.4",     # the RAGAS judge; ragas also imports it
     "langchain-google-genai>=2.1.12,<3",
 ]
 
