@@ -237,14 +237,14 @@ if __name__ == "__main__":
         ("sf 'Nov 17' normalizes", filter_sessions(date="Nov 17")["total"], 37),
         ("sf tuesday", filter_sessions(date="tuesday", conference=S)["total"], 37),
         ("sf track filter", filter_sessions(track="Staff+", conference=S)["total"], 6),
-        ("nyc total", aggregate_sessions(conference="NYC")["total"], 37),
+        ("nyc total", aggregate_sessions(conference="NYC")["total"], 41),
         ("nyc keynotes", aggregate_sessions(kind="keynote", conference="nyc-2026")["total"], 2),
-        ("nyc 'Dec 15' normalizes", filter_sessions(date="Dec 15")["total"], 20),
+        ("nyc 'Dec 15' normalizes", filter_sessions(date="Dec 15")["total"], 22),
         ("london total", aggregate_sessions(conference="London")["total"], 102),
         ("london keynotes", aggregate_sessions(kind="keynote", conference="london-2026")["total"], 4),
         ("london 'Mar 17' normalizes", filter_sessions(date="Mar 17")["total"], 38),
         ("london monday", filter_sessions(date="monday", conference="london-2026")["total"], 35),
-        ("all conferences", aggregate_sessions()["total"], 291),
+        ("all conferences", aggregate_sessions()["total"], 295),
     ]
     try:
         filter_sessions(date="monday")

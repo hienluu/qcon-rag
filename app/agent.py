@@ -66,7 +66,7 @@ tools:
   london-2026  QCon London         Mar 16-18, 2026    102 sessions, 18 tracks
   boston-2026  QCon AI Boston      June 1-2, 2026      52 sessions
   sf-2026      QCon San Francisco  Nov 16-18, 2026    100 sessions, 12 tracks
-  nyc-2026     QCon AI New York    Dec 15-16, 2026     37 sessions
+  nyc-2026     QCon AI New York    Dec 15-16, 2026     41 sessions
 
 New York publishes no session durations, topics or tracks: if asked, say they
 are not published. Never report a missing value as zero or infer it.
