@@ -84,18 +84,15 @@
   .pill.on{background:var(--warn-soft);border-color:var(--warn);color:var(--warn);font-weight:600}
 
   /* ---------- intro */
-  .intro{padding:28px 0 8px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
-  .intro h1{font-family:var(--serif);font-weight:500;font-size:30px;line-height:1.2;margin:0 0 8px;letter-spacing:-.015em;max-width:760px}
+  .intro{padding:28px 0 18px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+  .intro h1{font-family:var(--serif);font-weight:500;font-size:24px;line-height:1.25;margin:0 0 4px;letter-spacing:-.015em;max-width:760px}
   .intro p{margin:0;color:var(--dim);max-width:720px}
   .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--dim)}
   .legend button{border:1px solid transparent;background:none;padding:3px 8px;border-radius:6px;display:flex;align-items:center;gap:6px;color:var(--dim)}
   .legend button[aria-pressed="true"]{border-color:var(--line2);background:var(--surface);color:var(--fg)}
   .legend button[aria-pressed="false"].some{opacity:.45}
   .dot{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}
-  @media(max-width:760px){.intro{grid-template-columns:minmax(0,1fr)}.intro h1{font-size:24px}}
-  .trail{font-size:13px;color:var(--dim);padding:10px 0 4px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-  .meter{width:120px;height:6px;border-radius:3px;background:var(--surface2);overflow:hidden;border:1px solid var(--line)}
-  .meter i{display:block;height:100%;background:var(--accent)}
+  @media(max-width:760px){.intro{grid-template-columns:minmax(0,1fr)}.intro h1{font-size:21px}}
 
   /* ---------- map: areas as flex blocks, themes as tiles; both grow with talk count */
   .map{display:flex;flex-wrap:wrap;gap:14px;padding:14px 0 40px;align-items:flex-start}
@@ -648,7 +645,6 @@ function renderMap(){
     const on = S.confs.has(cid);
     return `<button data-conf="${cid}" aria-pressed="${on}" class="${allConfs()?'':'some'}">${confDot(cid)}${c.label} <span style="color:var(--dimmer)">${c.when}</span></button>`;
   }).join('') + (allConfs() ? '' : `<button data-conf-all>Show all ${N_CONF}</button>`);
-  const seen = D.themes.filter(t => S.seen.has(t.id)).length;
 
   const areas = [...D.areas].sort((a,b) =>
     b.themes.reduce((n,t)=>n+theme(t).sessions.length,0) - a.themes.reduce((n,t)=>n+theme(t).sessions.length,0));
@@ -656,8 +652,8 @@ function renderMap(){
   $('#view').innerHTML = `
     <div class="intro">
       <div>
-        <h1>What ${total} practitioner talks across four QCon programs say engineering teams are working on.</h1>
-        <p>Talks are grouped by what they're about, not by track or day. Open a theme to see the distinct approaches teams take and who is presenting them. Or ask.</p>
+        <h1>What ${total} QCon talks say engineering teams are working on</h1>
+        <p>Ask a question, or open a theme to see how teams approach it and who is presenting.</p>
         <form class="askbox hero-ask" id="hero-ask" role="search">
           <input name="q" type="search" placeholder="How are other teams handling…" aria-label="Ask a question" autocomplete="off">
           <select name="c" aria-label="Which conference">${scopeOptions()}</select>
@@ -668,11 +664,6 @@ function renderMap(){
         ${recentHtml()}
       </div>
       <div class="legend" role="group" aria-label="Focus on conferences">${legend}</div>
-    </div>
-    <div class="trail">
-      <span>You've opened ${seen} of ${D.themes.length} themes</span>
-      <span class="meter" aria-hidden="true"><i style="width:${100*seen/D.themes.length}%"></i></span>
-      ${seen && seen < D.themes.length ? `<span>Themes you haven't opened carry no “seen” mark.</span>` : ''}
     </div>
     <div class="map">${areas.map(renderArea).join('')}</div>`;
 }
