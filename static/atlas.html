@@ -1090,8 +1090,19 @@ function answerList(text, ids, conference, calls = []){
   const people = lines.some(l => l.item && l.names.length), entries = [];
   const add = (key, talk) => { const e = entries.find(x => x.key === key) || entries[entries.push({key, talks: []}) - 1];
     if(talk && !e.talks.includes(talk)) e.talks.push(talk); };
-  let who = [];
+  // A talk given at two conferences is often written once: "Laura Savino — London, San Francisco:
+  // <title> at both". Show it where the line (or the line naming the speaker) says it was given,
+  // or, if no conference is named, wherever the lookup returned it.
+  const confsIn = l => { let s = l.raw; l.talks.forEach(t => { s = s.replace(text.slice(t.i, t.end), ''); });
+    return CONF_WORDS.filter(([, re]) => s.match(re)).map(([c]) => c); };
+  const showings = (k, id, said) => {
+    const all = speakers.get(k).talks.filter(o => o !== id && plainPunct(sess(o).title) === plainPunct(sess(id).title));
+    const at = [id, ...all].filter(o => said.includes(sess(o).conference_id));
+    return at.length ? at : [id, ...all.filter(o => !said.length && ids.includes(o))]; };
+  let who = [], whoAt = [];
   for(const l of lines.slice(first, last + 1)){
+    const here = confsIn(l);
+    if(l.names.length) whoAt = here;
     const said = l.talks.reduce((n, t) => n - (t.end - t.i), l.raw.length);
     if(said > 220 * Math.max(1, l.talks.length) || (!l.item && said > 110)) return null;      // explains more than it lists
     // everyone the line names who gives that talk, not only whoever comes first
@@ -1099,7 +1110,7 @@ function answerList(text, ids, conference, calls = []){
     if(!l.item){ if(l.talks.length) return null; continue; }          // a sub-heading: the rows carry it
     if(people){
       if(!who.length) return null;
-      who.forEach(k => { add(k); l.talks.forEach(t => add(k, t.id)); });
+      who.forEach(k => { add(k); l.talks.forEach(t => showings(k, t.id, here.length ? here : whoAt).forEach(o => add(k, o))); });
     } else l.talks.forEach(t => { add(t.id, t.id);
       // "Title — London and SF": the same talk at both
       const at = CONF_WORDS.filter(([, re]) => l.raw.match(re)).map(([c]) => c);
