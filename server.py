@@ -30,7 +30,7 @@ tracing.sync_env()          # neutralize any LANGSMITH_TRACING from .env until e
 
 from engine import RagEngine  # noqa: E402  — must follow sync_env()
 from public import (PUBLIC, client_ip, ask_limiter, feedback_limiter,  # noqa: E402
-                    answer_cache, save_feedback)
+                    suggest_limiter, answer_cache, save_feedback)
 
 app = FastAPI(title="QCon RAG Explorer",
               description="A glass-box RAG pipeline over the QCon AI Boston 2026 program")
@@ -252,6 +252,36 @@ def ask(request: Request, q: str, conference: str | None = None,
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+class SuggestIn(BaseModel):
+    text: str = Field(max_length=300)
+    lens: str = Field("architect", max_length=20)
+    conference: str | None = Field(None, max_length=40)
+
+
+@app.post("/api/suggest")
+def suggest_questions(body: SuggestIn, request: Request) -> dict:
+    """Questions to ask, from what the visitor says is on their mind. POST, so the
+    text stays out of request logs; never print it (see suggest.py)."""
+    if len(body.text.strip()) < 2:
+        raise HTTPException(status_code=400, detail="empty text")
+    conference = None
+    if body.conference:
+        from sitemaps import conferences
+        try:
+            conference = conferences.resolve(body.conference)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+    refused = suggest_limiter.check(client_ip(request))
+    if refused:
+        raise HTTPException(status_code=429, detail=refused)
+    from suggest import suggest
+    try:
+        return suggest(get_engine(), body.text, body.lens, conference)
+    except Exception as e:           # noqa: BLE001 - the message could quote the text: name the type only
+        print(f"[suggest] {type(e).__name__}", flush=True)
+        raise HTTPException(status_code=502, detail="Couldn't write suggestions just now. Please try again in a minute.")
 
 
 def _local_only(request: Request) -> None:

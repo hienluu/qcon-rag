@@ -80,6 +80,9 @@ def _int(name: str, default: int) -> int:
 # Locally the limits are high enough never to get in the way.
 ask_limiter = Limiter(_int("ASK_PER_HOUR", 20 if PUBLIC else 10_000),
                       _int("ASK_PER_DAY", 400 if PUBLIC else 1_000_000), "new questions")
+# Suggesting questions costs a call too, but shouldn't use up a visitor's answers.
+suggest_limiter = Limiter(_int("SUGGEST_PER_HOUR", 15 if PUBLIC else 10_000),
+                          _int("SUGGEST_PER_DAY", 300 if PUBLIC else 1_000_000), "suggestion requests")
 feedback_limiter = Limiter(_int("FEEDBACK_PER_HOUR", 30), _int("FEEDBACK_PER_DAY", 2000),
                            "feedback messages")
 

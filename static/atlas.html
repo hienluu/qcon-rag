@@ -285,22 +285,42 @@
   .hero-ask .foot select{display:block;height:32px;max-width:190px;color:var(--fg)}
   .hero-ask .foot select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
   .hero-ask .foot button{margin-left:auto;height:36px;padding:0 20px}
-  .start{margin-top:8px}
-  .start>h2{font-family:var(--serif);font-size:21px;font-weight:600;line-height:1.25;letter-spacing:-.01em;margin:0 0 10px}
-  .start>h2 span{font-weight:400;color:var(--dim)}
-  .starters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-  .sgroup{background:var(--accent-soft);border-radius:var(--radius);padding:12px 14px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
-  .sgroup h3{font-size:14px;font-weight:700;line-height:1.3;margin:0;color:var(--fg)}
-  .sgroup a{display:flex;justify-content:space-between;gap:8px;width:100%;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--fg);text-decoration:none;font-size:14px;line-height:1.35}
-  .sgroup a::after{content:"→";color:var(--accent);flex:none}
-  .sgroup a:hover{border-color:var(--accent);color:var(--accent)}
-  .sgroup .own{border:1px dashed var(--accent);background:var(--surface);border-radius:999px;padding:3px 11px;font-size:12.5px;color:var(--fg);margin-top:auto}
-  .sgroup .own:hover{border-style:solid}
-  .sgroup :is(a,.own):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  /* "Not sure what to ask?": one tab of ideas open at a time, so the themes stay in view */
+  .start>h2{font-family:var(--serif);font-size:19px;font-weight:600;line-height:1.25;letter-spacing:-.01em;margin:0 0 8px}
+  /* folder tabs: the open one has the panel's color and runs into it */
+  .tabs{display:flex;gap:4px;align-items:flex-end}
+  .tabs button{border:1px solid var(--line);border-bottom:0;background:var(--surface);color:var(--dim);border-radius:9px 9px 0 0;padding:7px 15px;font-size:14px}
+  .tabs button:hover{color:var(--accent)}
+  .tabs .own-work{color:var(--warn);font-weight:600}
+  .tabs button[aria-selected="true"]{background:var(--accent-soft);border-color:var(--accent-soft);color:var(--accent);font-weight:700;padding:9px 15px;box-shadow:inset 0 3px var(--accent)}
+  .tabs .own-work[aria-selected="true"]{color:var(--fg);box-shadow:inset 0 3px var(--warn)}
+  .tabpanel{background:var(--accent-soft);border-radius:var(--radius);padding:14px}
+  .tabs:has(#tab-0[aria-selected="true"])+.tabpanel{border-top-left-radius:0}
+  .ideas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .ideas a{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 11px;color:var(--fg);text-decoration:none;font-size:14.5px;line-height:1.35}
+  .ideas a::after{content:"→";color:var(--accent);flex:none}
+  .ideas a:hover{border-color:var(--accent);color:var(--accent)}
+  .tabpanel .own{border:1px dashed var(--accent);background:var(--surface);border-radius:999px;padding:3px 11px;font-size:12.5px;color:var(--fg);margin-top:8px}
+  .tabpanel .own:hover{border-style:solid}
+  .start :is(.tabs button,.ideas a,.own,.mind button):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .mind{display:flex;gap:8px}
+  .mind input{flex:1;min-width:0;border:1px solid var(--line2);border-radius:8px;background:var(--surface);color:var(--fg);font:inherit;padding:7px 11px}
+  .mind input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .mind button{border:1px solid var(--accent);background:var(--surface);color:var(--accent);font-weight:600;border-radius:8px;padding:0 16px;white-space:nowrap}
+  .mind button:hover:not(:disabled){background:var(--accent);color:var(--on-accent)}
+  .mind button:disabled{opacity:.6;cursor:default}
+  .tabpanel label{display:block;font-weight:600;margin-bottom:6px}
+  .intro .tabpanel p{font-size:13px;max-width:none;margin-top:6px}
+  .mind-out:not(:empty){margin-top:10px}
+  @media(max-width:600px){
+    /* the tabs need several lines here, so they sit inside the panel's card as buttons */
+    .tabs{flex-wrap:wrap;gap:6px;background:var(--accent-soft);border-radius:var(--radius) var(--radius) 0 0;padding:12px 12px 0}
+    .tabs button,.tabs button[aria-selected="true"]{border:1px solid var(--line2);border-radius:999px;padding:5px 11px;font-size:13px}
+    .tabs button[aria-selected="true"],.tabs .own-work[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);box-shadow:none}
+    .tabpanel{border-radius:0 0 var(--radius) var(--radius);padding:12px}
+    .ideas{grid-template-columns:minmax(0,1fr)}.mind{flex-wrap:wrap}.mind input{flex-basis:100%}.mind button{height:36px}}
   .recent{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px}
   .recent a{color:var(--accent);text-decoration:none}.recent a:hover{text-decoration:underline}
-  @media(max-width:960px){.starters{grid-template-columns:repeat(2,minmax(0,1fr))}}
-  @media(max-width:600px){.start>h2{font-size:19px}.start>h2 span{display:block;font-size:15px}.starters{gap:8px}.sgroup{padding:10px;gap:7px}.sgroup a{padding:7px 8px}.sgroup a~a{display:none}.sgroup .own{padding:3px 8px;font-size:12px;white-space:nowrap}}
   .stages{list-style:none;padding:0;margin:8px 0 24px;display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--dim)}
   .stages li{display:flex;gap:8px;align-items:center}
   .stages li.done::before{content:"✓";color:var(--accent);font-weight:700;width:14px}
@@ -528,9 +548,9 @@ const store = {
 };
 
 const LENSES = [
-  {id:'staff', label:'Staff engineer', short:'staff engineers'},
-  {id:'architect', label:'Architect', short:'architects'},
-  {id:'director', label:'Director', short:'directors'},
+  {id:'staff', label:'Staff engineer', short:'staff engineers', mind:'What are you working on right now?', eg:'our CI is drowning in AI-generated pull requests'},
+  {id:'architect', label:'Architect', short:'architects', mind:'What are you designing or deciding?', eg:'one agent platform for everyone, or let each team build its own'},
+  {id:'director', label:'Director', short:'directors', mind:'What’s top of mind for your organization?', eg:'cutting our AI spend without slowing teams down'},
 ];
 const CONF = {
   'london-2026': {short:'LDN', label:'QCon London', when:'Mar 16–18', color:'var(--ldn)'},
@@ -549,6 +569,8 @@ const S = {
   lens: store.get('lens', 'architect'),
   confs: new Set(Object.keys(CONF)),              // conference focus on the map
   seen: new Set(store.get('seen', [])),
+  tab: 0,                                          // open tab of ideas on the front page
+  mind: {text: '', state: '', key: '', out: null},  // "what's on your mind": kept in memory only, never stored
   draft: '', scope: null,                          // front page box: typed text, picked conference (null: follow the buttons)
   review: false,
   edits: {themes:{}, areas:{}, moves:{}},
@@ -706,7 +728,7 @@ function renderMap(){
           </div>
         </form>
       </div>
-      ${startersHtml()}
+      ${startHtml()}
       <div class="legend" role="group" aria-label="Show themes from">${legend}</div>
     </div>
     <div class="map">${areas.map(renderArea).join('')}</div>`;
@@ -836,20 +858,74 @@ function scopeOptions(sel){
     `<option value="${cid}" ${cur===cid?'selected':''}>${c.label}</option>`).join('');
 }
 
-// Starting points: four kinds of question, so a first-time reader sees what can be asked.
-// They come from insights/starters.json; some depend on the reader's role.
-function startersHtml(){
-  const c = heroScope(), groups = D.starters || [];
-  const qs = g => Array.isArray(g.questions) ? g.questions : g.questions[S.lens];
-  const offered = new Set(groups.flatMap(qs));
+// "What's on your mind?": the reader describes their work and gets questions the talks can answer.
+const mindKey = () => `${S.lens}|${heroScope()}`;
+function mindHtml(){
+  const l = LENSES.find(x => x.id === S.lens), m = S.mind;
+  if(m.key !== mindKey()) Object.assign(m, {key: mindKey(), state: '', out: null});     // written for another role or conference
+  return `<label for="mind-text">${esc(l.mind)}</label>
+    <form class="mind" id="mind-form"><input id="mind-text" name="text" maxlength="300" autocomplete="off" aria-describedby="mind-note" placeholder="e.g. ${esc(l.eg)}" value="${esc(m.text)}">
+      <button type="submit" ${m.state === 'busy' ? 'disabled' : ''}>${m.state === 'busy' ? 'Looking…' : 'Suggest questions'}</button></form>
+    <p id="mind-note">We’ll suggest questions the talks can answer. Please leave out anything confidential.</p>
+    <div class="mind-out" id="mind-out" role="status" aria-live="polite">${mindOut()}</div>`;
+}
+function mindOut(){
+  const {state, out} = S.mind, c = heroScope();
+  if(state === 'busy') return '<p>Finding talks close to that…</p>';
+  if(state === 'error') return `<p>${esc(out)}</p>`;
+  if(!out) return '';
+  if(out.questions.length) return ideas(out.questions, c);
+  return '<p>These talks don’t seem to cover that. Try describing it another way, or pick an idea below.</p>';
+}
+async function suggestFor(text){
+  const m = S.mind; if(m.state === 'busy' || text.trim().length < 2) return;
+  const key = m.key = mindKey(), run = m.run = {}, paint = () => { const f = $('#mind-form'); if(!f) return;
+    const b = f.querySelector('button'); b.disabled = m.state === 'busy'; b.textContent = m.state === 'busy' ? 'Looking…' : 'Suggest questions'; $('#mind-out').innerHTML = mindOut(); };
+  m.state = 'busy'; m.out = null; paint();
+  let state = '', out;
+  try{
+    const r = await fetch('/api/suggest', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({text, lens: S.lens, conference: heroScope() || null})});
+    const d = await r.json().catch(() => ({}));
+    if(!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : '');
+    out = d;
+  }catch(err){ state = 'error'; out = err instanceof TypeError || !err.message ? 'Couldn’t write suggestions just now. Please try again in a minute.' : err.message; }
+  if(m.run !== run || m.key !== key) return;       // the role or conference changed meanwhile
+  m.state = state; m.out = out; paint();
+}
+document.addEventListener('submit', e => { if(e.target.id !== 'mind-form') return; e.preventDefault(); suggestFor(e.target.text.value); });
+document.addEventListener('input', e => { if(e.target.matches('#mind-form [name="text"]')) S.mind.text = e.target.value; });
+
+// Starting points, one tab at a time: four kinds of question from insights/starters.json (some
+// depend on the reader's role), then "For my work".
+const ideas = (qs, c) => `<div class="ideas">${qs.map(q => `<a href="${askHref(q, c)}" data-ask="${esc(q)}">${esc(q)}</a>`).join('')}</div>`;
+const starterQs = g => Array.isArray(g.questions) ? g.questions : g.questions[S.lens];
+function panelHtml(){
+  const g = (D.starters || [])[S.tab]; if(!g) return mindHtml();
+  return ideas(starterQs(g), heroScope()) + (g.own ? `<button type="button" class="own" data-start="${esc(g.own.start)}">${esc(g.own.label)}</button>` : '');
+}
+function startHtml(){
+  const groups = D.starters || [], offered = new Set(groups.flatMap(starterQs)), c = heroScope();
   const again = store.get('recent', []).filter(x => !offered.has(x.q)).slice(0, 2);
-  return `<section class="start" aria-labelledby="start-h"><h2 id="start-h">What are you curious about? <span>Here are a few ideas.</span></h2><div class="starters">${groups.map(g => `
-    <div class="sgroup"><h3>${esc(g.label)}</h3>
-      ${qs(g).map(q => `<a href="${askHref(q, c)}" data-ask="${esc(q)}">${esc(q)}</a>`).join('')}
-      ${g.own ? `<button type="button" class="own" data-start="${esc(g.own.start)}">${esc(g.own.label)}</button>` : ''}
-    </div>`).join('')}</div></section>${
+  const tab = (label, i, cls = '') => `<button type="button" role="tab" id="tab-${i}" class="${cls}" data-tab="${i}" aria-controls="tabpanel" aria-selected="${S.tab === i}" tabindex="${S.tab === i ? 0 : -1}">${label}</button>`;
+  return `<section class="start" aria-labelledby="start-h"><h2 id="start-h">Not sure what to ask?</h2>
+    <div class="tabs" role="tablist" aria-labelledby="start-h">${groups.map((g, i) => tab(esc(g.label), i)).join('')}${tab('<span aria-hidden="true">✦ </span>For my work', groups.length, 'own-work')}</div>
+    <div class="tabpanel" id="tabpanel" role="tabpanel" aria-labelledby="tab-${S.tab}">${panelHtml()}</div></section>${
     again.length ? `<p class="recent"><span>Recent</span>${again.map(x => `<a href="${askHref(x.q, x.c)}">${esc(x.q)}</a>`).join('')}</p>` : ''}`;
 }
+function openTab(i){
+  S.tab = i;
+  document.querySelectorAll('[data-tab]').forEach(b => { const on = +b.dataset.tab === i; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
+  $('#tabpanel').setAttribute('aria-labelledby', 'tab-' + i); $('#tabpanel').innerHTML = panelHtml();
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if(b) openTab(+b.dataset.tab); });
+document.addEventListener('keydown', e => {
+  const b = e.target.closest?.('[data-tab]'); if(!b) return;
+  const n = document.querySelectorAll('[data-tab]').length, i = +b.dataset.tab;
+  const to = {ArrowRight: (i + 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1}[e.key];
+  if(to == null) return;
+  e.preventDefault(); openTab(to); $('#tab-' + to).focus();
+});
 // "Try your own company": start the question in the box and let the reader finish it
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-start]'); if(!b) return;
@@ -1564,7 +1640,7 @@ document.addEventListener('click', e => {
   }
   const q = e.target.closest('[data-ask]');
   if(q){
-    if(q.closest('.starters')){
+    if(q.closest('.start')){
       if(e.metaKey || e.ctrlKey || e.shiftKey) return;            // a real link: let it open in a new tab
       e.preventDefault(); ask(q.dataset.ask, heroScope()); return;
     }

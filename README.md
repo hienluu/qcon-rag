@@ -165,6 +165,7 @@ engine.py                  RagEngine: retrieval with full introspection (UI back
 sessions.py                exact structured queries (filter / aggregate) — no model
 app/agent.py               ADK router agent: picks structured vs semantic path
 app/tools.py               the six tools the router chooses between
+suggest.py                 front page: questions written from what a visitor says they are working on
 starters.py                front page suggestions (insights/starters.json) and their prepared answers: make starters
 router.py                  lookup or topic? DECISION_MODEL, with the rules in ask.py as fallback
 eval_router.py             compares the rules and the decision models on router_evalset.jsonl

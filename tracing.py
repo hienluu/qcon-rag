@@ -96,6 +96,15 @@ def sync_env() -> None:
     os.environ["LANGSMITH_TRACING"] = "true" if _enabled else "false"
 
 
+def off():
+    """A `with` block whose calls are never traced: for text visitors expect to stay private."""
+    if not HAVE_LANGSMITH:
+        import contextlib
+        return contextlib.nullcontext()
+    from langsmith.run_helpers import tracing_context
+    return tracing_context(enabled=False)
+
+
 def enabled() -> bool:
     return _enabled
 

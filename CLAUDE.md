@@ -122,6 +122,9 @@ They deliberately duplicate a little retrieval logic — `engine.py` additionall
 returns full introspection (per-retriever ranks, BM25 term contributions, RRF
 arithmetic, near-misses) that the CLI does not need.
 
+`suggest.py` (`/api/suggest`) writes questions from what a visitor says is on their mind. That text is
+private: don't print, save, cache or trace it (`tracing.off()`), and keep the endpoint a POST.
+
 ## Deploying (Cloud Run, for testers)
 
 `make deploy-setup` once, then `make deploy`; `make feedback FROM=firestore`
