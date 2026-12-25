@@ -55,7 +55,7 @@ def _context_from_result(name: str, args: dict, result) -> list[str]:
     lines = [f"{call} returned:"]
     if (total := result.get("total")) is not None:
         lines.append(f"  total = {total}")
-    for s in (result.get("sessions") or [])[:30] if name != "find_company_speakers" else []:
+    for s in (result.get("sessions") or [])[:30] if not result.get("speakers") else []:
         who = "; ".join(s.get("speaker_titles") or s.get("speakers") or []) or "—"
         lines.append(f"  - {s.get('title')} | {who} | {s.get('date')} "
                      f"{s.get('start_time')} | {s.get('location')}")
@@ -69,9 +69,18 @@ def _context_from_result(name: str, args: dict, result) -> list[str]:
             talks = "; ".join(f"{t['title']} ({t['conference']}, {t['date']} {t['start_time']}, "
                               f"{t['location']})" for t in p["sessions"])
             lines.append(f"  - {label}: {p['name']} — {p['title']} | {talks}")
+    for c in result.get("companies") or []:                       # rank_companies
+        lines.append(f"  - {c['company']}: {c['speakers']} speakers {', '.join(c.get('names') or [])}")
     if (u := result.get("ungrouped")):
         lines.append(f"  ({u} sessions have no value for that field)")
     return ["\n".join(lines)]
+
+
+def _found(name: str, args: dict, result) -> bool:
+    """An exact lookup matched something. Search always returns its nearest, and a word
+    found somewhere ("space") doesn't mean the subject is covered: neither counts."""
+    return (name != "search_sessions" and not args.get("text") and not args.get("topic") and isinstance(result, dict) and not result.get("error")
+            and bool(result.get("total")) and result.get("groups") != [])
 
 
 def _ids_from_result(result, titles: dict[str, list[dict]],
@@ -134,6 +143,7 @@ class AgentRunner:
         session_ids: list[str] = []
         contexts: list[str] = []
         pending_args: dict[str, dict] = {}
+        found = False
         prompt_tokens = output_tokens = 0
         final = ""
 
@@ -157,6 +167,7 @@ class AgentRunner:
                     session_ids += _ids_from_result(inner, self._titles,
                                                     args.get("conference"))
                     contexts += _context_from_result(fr.name, args, inner)
+                    found |= _found(fr.name, args, inner)
             if u := getattr(ev, "usage_metadata", None):
                 prompt_tokens += getattr(u, "prompt_token_count", 0) or 0
                 output_tokens += getattr(u, "candidates_token_count", 0) or 0
@@ -171,6 +182,7 @@ class AgentRunner:
             "contexts": list(dict.fromkeys(contexts)),
             "tool_calls": tool_calls,
             "n_tool_calls": len(tool_calls),
+            "exact_match": found,
             "prompt_tokens": prompt_tokens,
             "output_tokens": output_tokens,
             "latency_s": time.perf_counter() - t0,

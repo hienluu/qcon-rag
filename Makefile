@@ -2,7 +2,7 @@ PY := .venv/bin/python
 PORT ?= 8100
 CONFS ?= london-2026 boston-2026 sf-2026 nyc-2026   # override: make crawl CONFS=sf-2026
 
-.PHONY: help setup crawl parse evalset index insights serve search eval eval-fast eval-atlas clean-index serve-public deploy-setup deploy feedback
+.PHONY: help setup crawl parse evalset index insights serve search eval eval-fast eval-atlas eval-facts clean-index serve-public deploy-setup deploy feedback
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -38,6 +38,9 @@ eval:         ## full evaluation, exact + RAGAS-judged metrics
 
 eval-fast:    ## exact retrieval metrics only — no judge, no API cost beyond retrieval
 	$(PY) -W ignore eval_ragas.py --no-ragas
+
+eval-facts:   ## questions about the program itself, checked against known facts (needs make serve)
+	$(PY) eval_facts.py
 
 eval-atlas:   ## Atlas answers: structure + retrieval checks (TAG=name; compare runs with eval_atlas.py compare)
 	$(PY) eval_atlas.py run --tag $(or $(TAG),latest)

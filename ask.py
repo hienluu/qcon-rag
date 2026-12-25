@@ -76,11 +76,21 @@ _LOOKUP = re.compile(r"""(
     \bwhen\ (is|does|are)\b | \bwhat\ time\b | \bwhich\ (room|day|track)\b |
     \bwhere\ is\b | \bschedule\b | \bagenda\b | \bkeynotes?\b |
     \b(monday|tuesday|wednesday|thursday|friday)\b |
-    \b(june|november|december)\ \d | \bfirst\ (talk|session)\b | \blast\ (talk|session)\b |
+    \b(mar(ch)?|june?|nov(ember)?|dec(ember)?)\.?\ \d | \bfirst\ (talk|session)\b | \blast\ (talk|session)\b |
     \bwho(\ is|['’]s)\ (speaking|presenting|giving)\b | \b(which|what)\ speakers?\b |
     \bwho\ works\ (at|for)\b | \bspeakers?\ (from|at)\b |
     \b(anyone|anybody|someone|somebody|who)(\ else)?(\ is|['’]s)?\ (here\ )?from\b |
     ^(is|are|was|were|will|does|did)\b(?!.*\b(about|on)\b).*\b(speak|speaking|present|presenting)\b |
+    # companies, roles, tracks and formats: facts about the program, not topics
+    \bcompan(y|ies)\b.*\b(speakers?|represented|speaking|presenting|attending|sent)\b |
+    ^(which|what|list)\b.*\bcompanies\ (are|were)\ (at|in|there)\b |
+    \b(people|folks|engineers|someone|team)\ (from|at)\ .+\b(present|presenting|speak|speaking|giving)\b |
+    \b(any|which|what|list|show\ me|many|the|by)\ (\w+\ )?(c[teio]os?|cisos?|cpos?|vps?|(co-?)?founders?)\b(?!.*\b(should|need|want|care|think)\b) |
+    \b(what|which|list|all|the)\ tracks\b | \b(in|on)\ the\ .{2,60}\ track\b(?!\ record) |
+    \b(any|which|what|are\ there|list|show\ me|all)\ (the\ )?(panels?|workshops?|unconferences?|sponsored)\b |
+    ^(who|which|what|any|are|is|did|does|list|show)\b.*\b(more\ than\ one|multiple|several|both|two|2)\ (or\ more\ )?(conferences|conference|events|event|talks?|sessions?|speakers?|qcons?)\b |
+    \b(talks?|sessions?|speakers?)\b.*\brepeat(ed|s)?\b | \brepeat(ed)?\ (talks?|sessions?|speakers?)\b |
+    \bspeakers\ (on|about|covering)\b | \bwho\ (are|were)\ the\ speakers\b |
     ^(any|are\ there\ any|which|what|show\ me|list)\ (talks?|sessions?)\ (by|from)\b | \bwhat\ is\ \w+(\ \w+)?\ (presenting|talking\ about)\b
 )""", re.I | re.X)
 
@@ -127,6 +137,9 @@ Rules:
 - Use ONLY these abstracts. An abstract describes what a talk promises, not a
   proven result: write "X describes ..." / "X argues ...", never "X achieved".
 - Every claim cites talks by number. Never cite a number that isn't listed.
+- You see {n} talks out of about 300. Never state what the whole program does or
+  does not contain, and never count: no "only one talk", "no talks" or "most
+  sessions". Say "the talks found here" instead.
 - Readers scan first and read second. Respect the word limits below; a
   short, specific sentence beats a long complete one.
 - covered: false if the evidence does not actually address the question. Then
@@ -280,6 +293,18 @@ class Asker:
         gen = self._lookup(question, conference) if kind == "lookup" \
             else self._landscape(question, conference, lens)
         for ev in gen:
+            if ev["type"] == "answer" and ev.get("covered") is False:
+                # Topic search came up empty. It sees only a few talks, so before saying the
+                # program doesn't cover this, check the facts (names, companies, schedule).
+                yield {"type": "stage", "stage": "check", "detail": "No direct match; checking program facts"}
+                try:
+                    exact = list(self._lookup(question, conference))[-1]
+                except Exception as e:           # noqa: BLE001 — a failed check must not lose the answer
+                    print(f"[ask] fact check failed ({type(e).__name__}: {e})", flush=True)
+                    exact = {}
+                if exact.pop("exact_match", False):
+                    ev = exact
+            ev.pop("exact_match", None)
             events.append(ev)
             yield ev
         if events and events[-1].get("type") == "answer":
@@ -295,7 +320,8 @@ class Asker:
         out = self._agent.ask(question, conference)
         yield {"type": "answer", "kind": "lookup", "question": question,
                "text": out["text"], "sessions": out["session_ids"][:40],
-               "tool_calls": out["tool_calls"], "latency_s": round(out["latency_s"], 2)}
+               "tool_calls": out["tool_calls"], "exact_match": out["exact_match"],
+               "latency_s": round(out["latency_s"], 2)}
 
     # --------------------------------------------------------- landscape
     def _landscape(self, question: str, conference: str | None,
@@ -368,6 +394,8 @@ class Asker:
             for delta in st:
                 for part in watch.feed(delta):
                     if part[0] == "takeaway":
+                        if not part[1]:      # may still be answered by a fact check: ask()
+                            continue
                         yield {"type": "partial", "part": "takeaway",
                                "covered": part[1], "takeaway": part[2]}
                     else:

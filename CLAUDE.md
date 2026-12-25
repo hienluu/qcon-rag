@@ -48,6 +48,11 @@ to the 0.3 line. Relaxing any one bound breaks `import ragas` at import time.
 - **Search by meaning barely sees names.** `sessions.is_person_question` sends "who is
   X?" to the exact lookup; a topic question that names a speaker gets that speaker's
   talks pinned into its evidence (`ask.py`).
+- **Questions about the program itself need an exact tool** (`app/tools.py`), and
+  the router (`ask._LOOKUP`) must send them there: topic search sees 12 talks and
+  will answer as if it saw all 295. When a topic answer comes back uncovered,
+  `Asker.ask` checks the exact tools before giving up. Add new question types to
+  `facts_evalset.jsonl` and run `make eval-facts` (needs `make serve`).
 - **Conferences share one index.** New metadata filters go in
   `engine.FILTER_FIELDS` (and `search.py`'s filter dict) so both retrievers get
   them. Structured queries with no conference span all events; weekdays are

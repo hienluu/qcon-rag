@@ -1,11 +1,12 @@
 """Tools exposed to the router agent.
 
-Four tools, two kinds of answer:
+Six tools, two kinds of answer:
 
   search_sessions      semantic + lexical retrieval — for "what is this about"
   filter_sessions      exact metadata filter       — for "which/when/where"
   aggregate_sessions   exact counts and grouping   — for "how many/who has most"
   find_company_speakers  exact employer lookup     — for "anyone from OpenAI?"
+  find_speakers_by_job_title, rank_companies       — for "any CTOs?", "which companies?"
 
 The split is the whole point of the router. Counting and ordering are computed
 in Python and are exact; only open-ended semantic questions go through top-k
@@ -95,7 +96,7 @@ def search_sessions(query: str, k: int = 8, date: str = "", kind: str = "",
 def filter_sessions(date: str = "", kind: str = "", location: str = "",
                     speaker: str = "", topic: str = "", sort: str = "time",
                     limit: int = 0, min_speakers: int = 0,
-                    conference: str = "", track: str = "") -> dict:
+                    conference: str = "", track: str = "", text: str = "") -> dict:
     """List sessions matching exact metadata. Results are exact, not ranked.
 
     Use for "which sessions are on X", "what is in room Y", "what is the first
@@ -118,11 +119,16 @@ def filter_sessions(date: str = "", kind: str = "", location: str = "",
             This is NOT the same as aggregate_sessions(group_by="speaker",
             min_count=2), which finds speakers giving more than one talk.
         conference: "london-2026", "boston-2026", "sf-2026" or "nyc-2026". Empty means all.
-        track: SF track name or part of one, e.g. "Staff+". Only SF has tracks.
+        track: Track name or part of one, e.g. "Staff+". London and SF have tracks.
+        text: Word or phrase in the title, topics or abstract, e.g. "Kubernetes".
+            Use for "which talks mention X". Formats are in the title: use
+            topic="panel", "unconference" or "workshop" for those.
 
     Returns:
         {"total": N, "returned": M, "sessions": [...]}. `total` is the count
         BEFORE any limit — report `total` when asked how many, never `returned`.
+        by_conference: that total split by event, when no conference was given. So
+            one call covers all events; don't repeat it per conference.
         did_you_mean: speakers with a similar name, when `speaker` matched nobody.
     """
     try:
@@ -131,7 +137,7 @@ def filter_sessions(date: str = "", kind: str = "", location: str = "",
             speaker=speaker or None, topic=topic or None,
             sort=sort or "time", limit=limit or None,
             min_speakers=min_speakers,
-            conference=conference or None, track=track or None)
+            conference=conference or None, track=track or None, text=text or None)
     except Exception as e:
         return {"error": f"{type(e).__name__}: {e}", "total": 0, "sessions": []}
 
@@ -139,7 +145,8 @@ def filter_sessions(date: str = "", kind: str = "", location: str = "",
 def aggregate_sessions(group_by: str = "", date: str = "", kind: str = "",
                        location: str = "", speaker: str = "", topic: str = "",
                        min_count: int = 1, min_speakers: int = 0,
-                       conference: str = "", track: str = "") -> dict:
+                       conference: str = "", track: str = "", text: str = "",
+                       min_conferences: int = 1) -> dict:
     """Count sessions exactly, optionally grouped. Always use this for "how many".
 
     Never estimate a count from search results — this is the only correct way to
@@ -147,7 +154,7 @@ def aggregate_sessions(group_by: str = "", date: str = "", kind: str = "",
 
     Args:
         group_by: "" for a plain total, or one of "conference", "date",
-            "day_of_week", "kind", "location", "track", "speaker", "topic".
+            "day_of_week", "kind", "location", "track", "speaker", "topic", "title".
         date: Optional ISO date filter, e.g. "2026-06-01".
         kind: Optional "presentation" or "keynote".
         location: Optional room filter.
@@ -160,11 +167,16 @@ def aggregate_sessions(group_by: str = "", date: str = "", kind: str = "",
         min_speakers: Only count sessions having at least this many speakers.
         conference: "london-2026", "boston-2026", "sf-2026" or "nyc-2026". Empty counts ALL — use
             group_by="conference" for a per-event breakdown.
-        track: Optional SF track filter.
+        track: Optional track filter (London and SF).
+        text: Only sessions with this word or phrase in the title, topics or
+            abstract. Use for "how many talks mention X".
+        min_conferences: Only groups found at this many conferences. With
+            group_by="speaker", min_conferences=2: people who spoke at more than
+            one event. With group_by="title", min_conferences=2: talks repeated.
 
     Returns:
         {"total": N} plus, when grouped, {"groups": [{"key", "count",
-        "sessions"}], "ungrouped": U}. `ungrouped` counts sessions that have no
+        "conferences", "sessions"}], "ungrouped": U}. `ungrouped` counts sessions that have no
         value for the grouped field (many sessions list no topics, and
         unconference/sponsored slots list no speaker) — they are excluded from groups, not bucketed under a
         placeholder.
@@ -174,7 +186,8 @@ def aggregate_sessions(group_by: str = "", date: str = "", kind: str = "",
             group_by=group_by or None, date=date or None, kind=kind or None,
             location=location or None, speaker=speaker or None,
             topic=topic or None, min_count=min_count, min_speakers=min_speakers,
-            conference=conference or None, track=track or None)
+            conference=conference or None, track=track or None,
+            text=text or None, min_conferences=min_conferences)
     except Exception as e:
         return {"error": f"{type(e).__name__}: {e}", "total": 0}
 
@@ -207,4 +220,40 @@ def find_company_speakers(company: str, conference: str = "") -> dict:
         return {"error": f"{type(e).__name__}: {e}", "total": 0, "speakers": []}
 
 
-TOOLS = [search_sessions, filter_sessions, aggregate_sessions, find_company_speakers]
+def find_speakers_by_job_title(job_title: str, conference: str = "") -> dict:
+    """Find every speaker with a job title now, such as "CTO", "founder", "VP" or
+    "principal engineer". Checks every speaker, so it is exact.
+
+    Args:
+        job_title: The role, singular. "CTO" also finds "Chief Technology Officer".
+        conference: "london-2026", "boston-2026", "sf-2026" or "nyc-2026". Empty checks all four.
+
+    Returns:
+        total: number of people. speakers: each with title and sessions.
+    """
+    try:
+        return _sessions.speakers_by_job_title(job_title, conference or None)
+    except Exception as e:
+        return {"error": f"{type(e).__name__}: {e}", "total": 0, "speakers": []}
+
+
+def rank_companies(conference: str = "") -> dict:
+    """List the companies speakers work for, with how many speakers each has, most
+    first. Exact. Use for "which companies have the most speakers?" and "what
+    companies are at QCon SF?".
+
+    Args:
+        conference: "london-2026", "boston-2026", "sf-2026" or "nyc-2026". Empty covers all four.
+
+    Returns:
+        total: number of companies. companies: [{company, speakers, conferences,
+        names}], where names are given for the largest 15.
+    """
+    try:
+        return _sessions.rank_companies(conference or None)
+    except Exception as e:
+        return {"error": f"{type(e).__name__}: {e}", "total": 0, "companies": []}
+
+
+TOOLS = [search_sessions, filter_sessions, aggregate_sessions, find_company_speakers,
+         find_speakers_by_job_title, rank_companies]
