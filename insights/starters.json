@@ -1,0 +1,20 @@
+{
+ "groups": [
+  {"label": "Learn from other teams",
+   "questions": {
+    "staff": ["How are teams giving agents long-term memory?", "How do large systems avoid cascading failures?"],
+    "architect": ["How are teams testing AI agents before production?", "How do large systems avoid cascading failures?"],
+    "director": ["How are organizations rolling out AI tools across engineering teams?", "How are companies measuring the ROI of AI coding tools?"]}},
+  {"label": "Settle a debate",
+   "questions": {
+    "staff": ["Do pull requests still make sense when AI writes the code?", "Frontier models or swarms of smaller open models?"],
+    "architect": ["Frontier models or swarms of smaller open models?", "Where should verification live when agents write most of the code?"],
+    "director": ["Do AI coding tools actually make engineers more productive?", "How should hiring change when AI writes much of the code?"]}},
+  {"label": "Find people and companies",
+   "questions": ["Any speakers from OpenAI?", "Which companies have the most speakers?"],
+   "own": {"label": "Try your own company", "start": "Any speakers from "}},
+  {"label": "Explore the program",
+   "questions": ["How many talks mention Kubernetes?", "Who spoke at more than one conference?"],
+   "own": {"label": "Try your own topic", "start": "How many talks mention "}}
+ ]
+}

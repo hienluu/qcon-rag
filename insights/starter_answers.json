@@ -1,0 +1,2817 @@
+{
+ "stamp": "3ad0b60f72446cbd",
+ "answers": [
+  {
+   "q": "How are teams giving agents long-term memory?",
+   "lens": "staff",
+   "answer": {
+    "type": "answer",
+    "kind": "landscape",
+    "question": "How are teams giving agents long-term memory?",
+    "conference": null,
+    "lens": "staff",
+    "covered": true,
+    "takeaway": "Several talks describe memory as a layered, evidence-backed store; durable execution history and replay are the substrate that makes learned lessons trustworthy.",
+    "headline": "Several talks describe memory as a layered, evidence-backed store; durable execution history and replay are the substrate that makes learned lessons trustworthy.",
+    "approaches": [
+     {
+      "name": "Layered cognitive memory platform",
+      "summary": "A shared platform ingests unstructured input and splits knowledge into semantic, episodic, and working memory.",
+      "detail": "LinkedIn's Cognitive Memory Agent describes an ingestion layer deciding what to extract and when to store it, feeding semantic, episodic, and working memory so agents accumulate and act on long-term user knowledge [1]. Clay's Knowledge Hub similarly describes one self-learning memory updated by agents, users, and documents without overwriting each other [7].",
+      "sessions": [
+       "london2026/presentation/beyond-context-windows-building-cognitive-memory-ai-agents",
+       "newyork2026/presentation/better-models-need-better-memory-building-context-graph-users-and-agents"
+      ],
+      "quotes": [
+       {
+        "session": "london2026/presentation/beyond-context-windows-building-cognitive-memory-ai-agents",
+        "quote": "An ingestion layer that determines how to interpret unstructured inputs, what information to extract, and when and how to store it"
+       },
+       {
+        "session": "newyork2026/presentation/better-models-need-better-memory-building-context-graph-users-and-agents",
+        "quote": "Agents, users, and documents all update the same memory without overwriting each other."
+       }
+      ]
+     },
+     {
+      "name": "Unified multi-store memory layer",
+      "summary": "One query surface spans vector, relational, and graph stores to share knowledge across agents.",
+      "detail": "YugabyteDB describes wiring a vector database to a graph database to a relational store and watching seams leak: duplicate entity extraction, a knowledge graph going stale on memory updates, and serialization bugs at store boundaries [2]. The talk reports converging on one query surface across vector, relational, and graph, and notes that sharing a single Postgres table breaks down when agents need isolation and selective sharing at once [2].",
+      "sessions": [
+       "sf2026/presentation/your-agents-have-amnesia-lessons-building-memory-layer-multi-agent-systems"
+      ],
+      "quotes": [
+       {
+        "session": "sf2026/presentation/your-agents-have-amnesia-lessons-building-memory-layer-multi-agent-systems",
+        "quote": "How we ended up with one query surface across vector, relational, and graph"
+       },
+       {
+        "session": "sf2026/presentation/your-agents-have-amnesia-lessons-building-memory-layer-multi-agent-systems",
+        "quote": "agents needed isolation and selective sharing at the same time"
+       }
+      ]
+     },
+     {
+      "name": "Evidence-anchored learning loop",
+      "summary": "Traces are labeled, summarized, and replayed to confirm a lesson before it becomes memory.",
+      "detail": "Paper Compute Co. describes three primitives: dreams as labeled observations anchored to the session, turn, and outcome that produced them; reflections as per-session summaries that keep the path searchable; and inceptions that replay a prior session with the lesson applied to test whether the outcome holds across models and harnesses [5]. LangChain's SRE agent talk also describes using long-term memory to improve performance and automation over time [11].",
+      "sessions": [
+       "sf2026/presentation/dreams-paper-how-agents-learn-experience",
+       "newyork2026/presentation/building-agents-production-lessons-langchain-sre-agent-production"
+      ],
+      "quotes": [
+       {
+        "session": "sf2026/presentation/dreams-paper-how-agents-learn-experience",
+        "quote": "Every observation carries a receipt: the session, turn, and outcome that caused it to exist."
+       },
+       {
+        "session": "sf2026/presentation/dreams-paper-how-agents-learn-experience",
+        "quote": "If the outcome holds across models and harnesses, the lesson belongs to the workflow, not to one lucky run."
+       }
+      ]
+     },
+     {
+      "name": "Durable execution history",
+      "summary": "Recording calls, state transitions, and human inputs as first-class history enables replay and recovery.",
+      "detail": "Orkes describes a durable substrate that records LLM calls, tool calls, state transitions, and human inputs as execution history, so decisions can be reconstructed and runs survive retries, crashes, and long waits [3]. OpenAI's harness talk describes a control plane owning sessions and state, rehydrating state per session, with single-writer execution and throttling to stop overlapping runs corrupting behavior [10].",
+      "sessions": [
+       "boston2026/presentation/beyond-sandboxes-architecting-durable-runtimes-ai-agents",
+       "boston2026/presentation/agent-harness-control-planes-invariants-and-approval-boundaries-production"
+      ],
+      "quotes": [
+       {
+        "session": "boston2026/presentation/beyond-sandboxes-architecting-durable-runtimes-ai-agents",
+        "quote": "record LLM calls, tool calls, state transitions, and human inputs as first-class execution history"
+       },
+       {
+        "session": "boston2026/presentation/agent-harness-control-planes-invariants-and-approval-boundaries-production",
+        "quote": "how state is rehydrated per session, why single-writer execution and throttling matter"
+       }
+      ]
+     },
+     {
+      "name": "Deciding what to persist",
+      "summary": "Teams choose between prompt, skill, memory, fine-tuning, or architecture as the place to fix a failure.",
+      "detail": "Lucidic AI describes heuristics for attributing a bad trace to one of several levers — prompt, skill, memory, fine-tune, tool, eval, or architecture — and for knowing whether the agent actually improved [4]. Columbia's post-training talk describes persisting partial states so later attempts build on prior work, and designing environments around resets [6].",
+      "sessions": [
+       "sf2026/presentation/skills-memory-or-fine-tuning-engineering-loop-behind-production-agents",
+       "newyork2026/presentation/resets-and-partial-states-practical-lessons-post-training-long-horizon"
+      ],
+      "quotes": [
+       {
+        "session": "sf2026/presentation/skills-memory-or-fine-tuning-engineering-loop-behind-production-agents",
+        "quote": "Should the team update the prompt, add a skill, change memory, fine-tune a model, rewrite a tool, add an eval, or rethink the architecture?"
+       },
+       {
+        "session": "newyork2026/presentation/resets-and-partial-states-practical-lessons-post-training-long-horizon",
+        "quote": "Persisting partial work lets later attempts build on it"
+       }
+      ]
+     }
+    ],
+    "blind_spot": {
+     "question": "Who owns memory correctness, and how do you detect and expire stale or wrong memories?",
+     "why": "Clay describes knowledge going stale fast and a self-learning store [7]; YugabyteDB describes a graph going stale on every memory update [2].",
+     "sessions": [
+      "sf2026/presentation/your-agents-have-amnesia-lessons-building-memory-layer-multi-agent-systems",
+      "newyork2026/presentation/better-models-need-better-memory-building-context-graph-users-and-agents"
+     ]
+    },
+    "follow_ups": [
+     {
+      "lens": "architect",
+      "question": "Should memory live in one shared store or per-agent stores with selective sharing?"
+     },
+     {
+      "lens": "director",
+      "question": "What evidence justifies funding a memory platform over prompt and eval improvements?"
+     }
+    ],
+    "evidence": [
+     "london2026/presentation/beyond-context-windows-building-cognitive-memory-ai-agents",
+     "sf2026/presentation/your-agents-have-amnesia-lessons-building-memory-layer-multi-agent-systems",
+     "boston2026/presentation/beyond-sandboxes-architecting-durable-runtimes-ai-agents",
+     "sf2026/presentation/skills-memory-or-fine-tuning-engineering-loop-behind-production-agents",
+     "sf2026/presentation/dreams-paper-how-agents-learn-experience",
+     "newyork2026/presentation/resets-and-partial-states-practical-lessons-post-training-long-horizon",
+     "newyork2026/presentation/better-models-need-better-memory-building-context-graph-users-and-agents",
+     "newyork2026/presentation/building-agentops-stack-financial-services",
+     "sf2026/presentation/adaptive-systems-production-what-recommendation-systems-can-teach-us-about",
+     "boston2026/presentation/agent-harness-control-planes-invariants-and-approval-boundaries-production",
+     "newyork2026/presentation/building-agents-production-lessons-langchain-sre-agent-production",
+     "newyork2026/presentation/session-tenant-compute-sandbox-density-ax-substrate"
+    ],
+    "themes": [
+     {
+      "id": 1,
+      "count": 4
+     },
+     {
+      "id": 2,
+      "count": 3
+     },
+     {
+      "id": 0,
+      "count": 2
+     },
+     {
+      "id": 15,
+      "count": 2
+     },
+     {
+      "id": 18,
+      "count": 1
+     }
+    ],
+    "latency_s": 6.39,
+    "diagnostics": {
+     "invalid_refs": 0,
+     "quotes": 10,
+     "quotes_rejected": 0
+    },
+    "prepared": true
+   }
+  },
+  {
+   "q": "How do large systems avoid cascading failures?",
+   "lens": "staff",
+   "answer": {
+    "type": "answer",
+    "kind": "landscape",
+    "question": "How do large systems avoid cascading failures?",
+    "conference": null,
+    "lens": "staff",
+    "covered": true,
+    "takeaway": "Keep small failures small by hardening the critical path, bounding saturation, and breaking fan-out with timeouts, bulkheads, and circuit breakers; deployment risk controls must be continuous, not binary.",
+    "headline": "Keep small failures small by hardening the critical path, bounding saturation, and breaking fan-out with timeouts, bulkheads, and circuit breakers; deployment risk controls must be continuous, not binary.",
+    "approaches": [
+     {
+      "name": "Hardened critical path",
+      "summary": "Identify the few mechanisms every request depends on and overbuild them deliberately.",
+      "detail": "Newman describes progressive collapse and three techniques borrowed from other industries to keep small failures small [1]. Kumar argues that failover logic, routing, release gates, and similar mechanisms form a critical path that should never fail, and describes nine patterns across faults, capacity, and change held to simple, complete, and overbuilt-in-margin properties [2].",
+      "sessions": [
+       "london2026/presentation/understanding-progressive-collapse-how-avoid-cascading-failure",
+       "sf2026/presentation/critical-path-nine-reliability-patterns-processing-350-million-payments-day"
+      ],
+      "quotes": [
+       {
+        "session": "london2026/presentation/understanding-progressive-collapse-how-avoid-cascading-failure",
+        "quote": "how to architect your systems in such a way that small failures stay small"
+       },
+       {
+        "session": "sf2026/presentation/critical-path-nine-reliability-patterns-processing-350-million-payments-day",
+        "quote": "nothing can route around them. We call them the critical path"
+       },
+       {
+        "session": "sf2026/presentation/critical-path-nine-reliability-patterns-processing-350-million-payments-day",
+        "quote": "simple, complete, overbuilt in margin rather than parts"
+       }
+      ]
+     },
+     {
+      "name": "Saturation and admission control",
+      "summary": "Treat hitting a limit as inevitable and prepare for overload before it happens.",
+      "detail": "Hochstein describes saturation as a limit every system will eventually reach and what teams can do to prepare [3]. Shah describes Netflix's ML serving platform, where synchronous and asynchronous modes fail differently, and covers admission control and concurrency limits as changes made after incidents [5].",
+      "sessions": [
+       "sf2026/presentation/saturation-how-your-software-will-fail-scale",
+       "sf2026/presentation/failing-layers-lessons-rebuilding-netflixs-ml-serving-platform"
+      ],
+      "quotes": [
+       {
+        "session": "sf2026/presentation/saturation-how-your-software-will-fail-scale",
+        "quote": "our systems are always potentially at risk of saturation no matter how well designed they are"
+       },
+       {
+        "session": "sf2026/presentation/failing-layers-lessons-rebuilding-netflixs-ml-serving-platform",
+        "quote": "we'll cover topics such as admission control, concurrency limits"
+       }
+      ]
+     },
+     {
+      "name": "Fan-out failure containment",
+      "summary": "Budget latency and stop retries and slow dependencies from amplifying failure.",
+      "detail": "Vedagiri describes a playbook for fan-out APIs: latency budgets, safe parallelism, timeouts and retries that don't amplify failure, idempotency, bulkheads and circuit breakers with fallbacks, and trace-driven observability [11].",
+      "sessions": [
+       "london2026/presentation/fan-out-fast-sub-100ms-api-design-distributed-systems"
+      ],
+      "quotes": [
+       {
+        "session": "london2026/presentation/fan-out-fast-sub-100ms-api-design-distributed-systems",
+        "quote": "timeouts and retries that don’t amplify failure, idempotency, bulkheads/circuit breakers with fallbacks"
+       },
+       {
+        "session": "london2026/presentation/fan-out-fast-sub-100ms-api-design-distributed-systems",
+        "quote": "latency budgets, so performance becomes a design constraint, not a hope"
+       }
+      ]
+     },
+     {
+      "name": "Continuous deployment risk controls",
+      "summary": "Replace blanket freezes with service-aware, measurable deployment risk gates.",
+      "detail": "Jain and Narayan argue that blanket deployment freezes create their own failure modes and describe classifying services by criticality and blast radius and feeding confidence scores and test coverage into pipeline gates [4].",
+      "sessions": [
+       "sf2026/presentation/freeze-paradox-why-stopping-deployments-doesnt-stop-failures"
+      ],
+      "quotes": [
+       {
+        "session": "sf2026/presentation/freeze-paradox-why-stopping-deployments-doesnt-stop-failures",
+        "quote": "a framework that treats deployment risk as continuous and measurable, not binary"
+       },
+       {
+        "session": "sf2026/presentation/freeze-paradox-why-stopping-deployments-doesnt-stop-failures",
+        "quote": "Classifies services by criticality and blast radius"
+       }
+      ]
+     },
+     {
+      "name": "Formal specification and incident learning",
+      "summary": "Use specifications and post-incident learning to find failures before and after they occur.",
+      "detail": "Wayne describes formal methods as a way to find resilience bugs in systems that don't exist yet, via abstract specifications and properties [9]. Huerta Granda describes Learning From Incidents practice and how AI-driven change strains it [12].",
+      "sessions": [
+       "london2026/presentation/how-find-resilience-bugs-systems-dont-exist",
+       "sf2026/presentation/its-never-thing-broke-learning-incidents-ai-speed"
+      ],
+      "quotes": [
+       {
+        "session": "london2026/presentation/how-find-resilience-bugs-systems-dont-exist",
+        "quote": "the abstract specifications behind software systems, and the property they are and aren't supposed to have"
+       },
+       {
+        "session": "sf2026/presentation/its-never-thing-broke-learning-incidents-ai-speed",
+        "quote": "the failure is usually the result of many things going right, changing, and interacting"
+       }
+      ]
+     }
+    ],
+    "blind_spot": {
+     "question": "How do you detect slow drift toward failure while the system still looks healthy?",
+     "why": "Hatch describes systems drifting toward failure under sustained pressure while still appearing to operate normally, which static safeguards may miss [10].",
+     "sessions": [
+      "sf2026/presentation/adapt-or-drift-resilience-engineering-when-ai-moves-operating-point"
+     ]
+    },
+    "follow_ups": [
+     {
+      "lens": "architect",
+      "question": "Which mechanisms belong on the critical path, and which can fail and recover independently?"
+     },
+     {
+      "lens": "director",
+      "question": "What investment in critical-path margin and deployment risk controls is justified before an outage?"
+     }
+    ],
+    "evidence": [
+     "london2026/presentation/understanding-progressive-collapse-how-avoid-cascading-failure",
+     "sf2026/presentation/critical-path-nine-reliability-patterns-processing-350-million-payments-day",
+     "sf2026/presentation/saturation-how-your-software-will-fail-scale",
+     "sf2026/presentation/freeze-paradox-why-stopping-deployments-doesnt-stop-failures",
+     "sf2026/presentation/failing-layers-lessons-rebuilding-netflixs-ml-serving-platform",
+     "sf2026/presentation/labyrinth-what-distributed-systems-have-taught-us-about-guardrails",
+     "sf2026/presentation/no-more-small-systems-how-ai-may-bring-large-system-problems-everyone",
+     "sf2026/presentation/unconference-resilience-engineering",
+     "london2026/presentation/how-find-resilience-bugs-systems-dont-exist",
+     "sf2026/presentation/adapt-or-drift-resilience-engineering-when-ai-moves-operating-point",
+     "london2026/presentation/fan-out-fast-sub-100ms-api-design-distributed-systems",
+     "sf2026/presentation/its-never-thing-broke-learning-incidents-ai-speed"
+    ],
+    "themes": [
+     {
+      "id": 23,
+      "count": 6
+     },
+     {
+      "id": 19,
+      "count": 2
+     },
+     {
+      "id": 21,
+      "count": 1
+     },
+     {
+      "id": 10,
+      "count": 1
+     },
+     {
+      "id": 12,
+      "count": 1
+     }
+    ],
+    "latency_s": 4.79,
+    "diagnostics": {
+     "invalid_refs": 0,
+     "quotes": 11,
+     "quotes_rejected": 0
+    },
+    "prepared": true
+   }
+  },
+  {
+   "q": "How are teams testing AI agents before production?",
+   "lens": "architect",
+   "answer": {
+    "type": "answer",
+    "kind": "landscape",
+    "question": "How are teams testing AI agents before production?",
+    "conference": null,
+    "lens": "architect",
+    "covered": true,
+    "takeaway": "Pre-production testing combines simulation, reusable eval frameworks, and requirement-derived scenarios; runtime guardrails and production signals then close the loop, so offline evals must be designed to feed continuous hardening [1][3][5][11].",
+    "headline": "Pre-production testing combines simulation, reusable eval frameworks, and requirement-derived scenarios; runtime guardrails and production signals then close the loop, so offline evals must be designed to feed continuous hardening [1][3][5][11].",
+    "approaches": [
+     {
+      "name": "Simulation-based agent testing",
+      "summary": "Teams run agents against simulated, isolated environments to test stateful, multi-turn behavior reproducibly.",
+      "detail": "Talk [1] argues simulation is critical for pre-production evaluation and that multi-turn eval is necessary for agent quality. Talk [2] describes running many agents concurrently, each with an isolated stateful view, because live data, stale datasets, and real-system dependencies undermine reproducible tests. Talk [7] describes deterministic simulation testing that explores a system's state space to reveal how it could fail. The stated limit is that realistic data and keeping tests current as tools change are hard [2].",
+      "sessions": [
+       "boston2026/presentation/ai-agent-demo-production-automated-testing-and-evaluation",
+       "sf2026/presentation/simulating-universe-100-times-over-engineering-highly-concurrent-agent-testing",
+       "london2026/presentation/learning-trust-your-ai-agents"
+      ],
+      "quotes": [
+       {
+        "session": "boston2026/presentation/ai-agent-demo-production-automated-testing-and-evaluation",
+        "quote": "Simulation is critical for agent evaluation to reduce manual testing and improve agent quality pre-production and during iterations"
+       },
+       {
+        "session": "sf2026/presentation/simulating-universe-100-times-over-engineering-highly-concurrent-agent-testing",
+        "quote": "pointing agents at real systems is risky and impossible to reproduce"
+       },
+       {
+        "session": "london2026/presentation/learning-trust-your-ai-agents",
+        "quote": "DST explores the state space of a software system, providing developers with a full picture of how their software could behave"
+       }
+      ]
+     },
+     {
+      "name": "Reusable evaluation frameworks",
+      "summary": "A centralized, customizable framework mixes LLM-as-Judge, rules-based checks, and ML metrics across products.",
+      "detail": "Talk [3] describes a centralized testing framework reused across GenAI products, covering test dataset creation, offline evals, tracing, scoring, and roll-up, and explicitly weighs tradeoffs among LLM-as-Judge, rules-based evaluations, and ML metrics. Talk [8] adds that teams must decide whether a failure warrants a new eval versus a prompt, skill, memory, or architecture change, and warns about overfitting to individual traces.",
+      "sessions": [
+       "boston2026/presentation/building-reusable-evaluation-frameworks-agentic-ai-products",
+       "sf2026/presentation/skills-memory-or-fine-tuning-engineering-loop-behind-production-agents"
+      ],
+      "quotes": [
+       {
+        "session": "boston2026/presentation/building-reusable-evaluation-frameworks-agentic-ai-products",
+        "quote": "including LLM-as-Judge, rules-based evaluations, and ML metrics, and how to choose among them"
+       },
+       {
+        "session": "sf2026/presentation/skills-memory-or-fine-tuning-engineering-loop-behind-production-agents",
+        "quote": "how do you know the agent actually got better, and what part of the agent should you update when something goes wrong?"
+       }
+      ]
+     },
+     {
+      "name": "Requirement-derived executable evaluations",
+      "summary": "Natural-language requirements are turned into scenario-specific tests and policies rather than generic benchmarks.",
+      "detail": "Talk [11] describes ASSERT, which turns what an agent should and should not do into executable, scenario-specific evaluations for multi-turn behavior, and ACS, which attaches those policies to intervention points such as user input, model interaction, tool calls, and final output. It argues disconnected tools and generic benchmarks are insufficient. Talk [5] frames testing for reliability, safety, and security as one phase of a lifecycle that feeds production signals back into better agents.",
+      "sessions": [
+       "boston2026/presentation/trust-lifecycle-safe-secure-and-reliable-ai-agents",
+       "newyork2026/presentation/intent-enforcement-open-source-evaluation-and-governance-ai-agents"
+      ],
+      "quotes": [
+       {
+        "session": "newyork2026/presentation/intent-enforcement-open-source-evaluation-and-governance-ai-agents",
+        "quote": "turns natural-language requirements )what an agent should and should not do) into executable, scenario-specific evaluations"
+       },
+       {
+        "session": "boston2026/presentation/trust-lifecycle-safe-secure-and-reliable-ai-agents",
+        "quote": "a framework spanning testing for reliability, safety, and security; runtime guardrails; and production observability, with continuous feedback into better agents"
+       }
+      ]
+     },
+     {
+      "name": "Runtime guardrails and telemetry",
+      "summary": "Production behavior is constrained and observed, with telemetry feeding back into agent improvement.",
+      "detail": "Talk [6] argues agents need runtime intelligence—function-level production telemetry—to resolve errors safely, calling it a foundational requirement rather than an observability add-on. Talk [10] describes structural separation between autonomous reads and human-gated writes, plus proactive monitoring with human-in-the-loop safety. Talk [12] describes policy enforcement and cloud sandboxes in an orchestration layer. These are post-deployment controls that complement, not replace, pre-production testing [5][6].",
+      "sessions": [
+       "boston2026/presentation/trust-lifecycle-safe-secure-and-reliable-ai-agents",
+       "london2026/presentation/beyond-observability-implementing-runtime-guardrails-production-ai-agents",
+       "newyork2026/presentation/building-agents-production-lessons-langchain-sre-agent-production",
+       "newyork2026/presentation/one-agent-software-factory-scaling-ai-coding-agents-across-your-org"
+      ],
+      "quotes": [
+       {
+        "session": "london2026/presentation/beyond-observability-implementing-runtime-guardrails-production-ai-agents",
+        "quote": "why runtime intelligence is a foundational requirement, not just an observability add-on"
+       },
+       {
+        "session": "newyork2026/presentation/building-agents-production-lessons-langchain-sre-agent-production",
+        "quote": "Implement structural separation between autonomous read operations and human-gated write operations"
+       },
+       {
+        "session": "newyork2026/presentation/one-agent-software-factory-scaling-ai-coding-agents-across-your-org",
+        "quote": "policy enforcement, cloud sandboxes and smart routing"
+       }
+      ]
+     }
+    ],
+    "blind_spot": {
+     "question": "How do you know your simulated tests and evals actually predict production failures?",
+     "why": "Talks [2] and [8] note stale datasets and overfitting to individual traces, so eval validity itself needs validation against production signals [5].",
+     "sessions": [
+      "sf2026/presentation/simulating-universe-100-times-over-engineering-highly-concurrent-agent-testing",
+      "boston2026/presentation/trust-lifecycle-safe-secure-and-reliable-ai-agents",
+      "sf2026/presentation/skills-memory-or-fine-tuning-engineering-loop-behind-production-agents"
+     ]
+    },
+    "follow_ups": [
+     {
+      "lens": "staff",
+      "question": "Who owns the eval framework, test data freshness, and failure attribution across teams?"
+     },
+     {
+      "lens": "director",
+      "question": "What evidence justifies funding simulation infrastructure versus accepting slower manual pre-production testing?"
+     }
+    ],
+    "evidence": [
+     "boston2026/presentation/ai-agent-demo-production-automated-testing-and-evaluation",
+     "sf2026/presentation/simulating-universe-100-times-over-engineering-highly-concurrent-agent-testing",
+     "boston2026/presentation/building-reusable-evaluation-frameworks-agentic-ai-products",
+     "boston2026/presentation/multi-agent-patterns-spotifys-ai-powered-advertising-platform",
+     "boston2026/presentation/trust-lifecycle-safe-secure-and-reliable-ai-agents",
+     "london2026/presentation/beyond-observability-implementing-runtime-guardrails-production-ai-agents",
+     "london2026/presentation/learning-trust-your-ai-agents",
+     "sf2026/presentation/skills-memory-or-fine-tuning-engineering-loop-behind-production-agents",
+     "sf2026/presentation/data-driven-optimization-ai-agents-hand-tuned-harnesses-model-harness-co",
+     "newyork2026/presentation/building-agents-production-lessons-langchain-sre-agent-production",
+     "newyork2026/presentation/intent-enforcement-open-source-evaluation-and-governance-ai-agents",
+     "newyork2026/presentation/one-agent-software-factory-scaling-ai-coding-agents-across-your-org"
+    ],
+    "themes": [
+     {
+      "id": 3,
+      "count": 4
+     },
+     {
+      "id": 0,
+      "count": 2
+     },
+     {
+      "id": 7,
+      "count": 2
+     },
+     {
+      "id": 1,
+      "count": 2
+     },
+     {
+      "id": 15,
+      "count": 1
+     },
+     {
+      "id": 10,
+      "count": 1
+     }
+    ],
+    "latency_s": 5.56,
+    "diagnostics": {
+     "invalid_refs": 0,
+     "quotes": 10,
+     "quotes_rejected": 0
+    },
+    "prepared": true
+   }
+  },
+  {
+   "q": "How do large systems avoid cascading failures?",
+   "lens": "architect",
+   "answer": {
+    "type": "answer",
+    "kind": "landscape",
+    "question": "How do large systems avoid cascading failures?",
+    "conference": null,
+    "lens": "architect",
+    "covered": true,
+    "takeaway": "The talks found here converge on containment: keep small failures local via critical-path design, bulkheads, and saturation limits, while deployment risk controls and incident learning adapt the system over time.",
+    "headline": "The talks found here converge on containment: keep small failures local via critical-path design, bulkheads, and saturation limits, while deployment risk controls and incident learning adapt the system over time.",
+    "approaches": [
+     {
+      "name": "Critical-path hardening",
+      "summary": "Identify the few mechanisms every request depends on and deliberately overbuild them.",
+      "detail": "Newman describes progressive collapse, where one component's failure triggers connected failures, and offers three techniques to keep small failures small [1]. Kumar argues that failover logic, routing, and release gates form a critical path that should never fail, designed to be simple, complete, and overbuilt in margin rather than parts [2].",
+      "sessions": [
+       "london2026/presentation/understanding-progressive-collapse-how-avoid-cascading-failure",
+       "sf2026/presentation/critical-path-nine-reliability-patterns-processing-350-million-payments-day"
+      ],
+      "quotes": [
+       {
+        "session": "london2026/presentation/understanding-progressive-collapse-how-avoid-cascading-failure",
+        "quote": "an initial problem, which in isolation seems like such a minor problem, can kick off a chain reaction of ever-increasing failures"
+       },
+       {
+        "session": "sf2026/presentation/critical-path-nine-reliability-patterns-processing-350-million-payments-day",
+        "quote": "Distributing a system does not distribute away its failure modes."
+       },
+       {
+        "session": "sf2026/presentation/critical-path-nine-reliability-patterns-processing-350-million-payments-day",
+        "quote": "the critical path should never fail"
+       }
+      ]
+     },
+     {
+      "name": "Bulkheads and bounded retries",
+      "summary": "Isolate dependencies and cap concurrency so one slow or failing hop cannot consume everything.",
+      "detail": "Vedagiri describes fan-out turning p99 into the sum of every hop, and recommends timeouts and retries that don't amplify failure, idempotency, bulkheads, circuit breakers with fallbacks, and latency budgets [11]. Shah describes admission control and concurrency limits in Netflix's rebuilt ML serving platform, where synchronous and asynchronous modes fail differently [5].",
+      "sessions": [
+       "sf2026/presentation/failing-layers-lessons-rebuilding-netflixs-ml-serving-platform",
+       "london2026/presentation/fan-out-fast-sub-100ms-api-design-distributed-systems"
+      ],
+      "quotes": [
+       {
+        "session": "london2026/presentation/fan-out-fast-sub-100ms-api-design-distributed-systems",
+        "quote": "timeouts and retries that don't amplify failure"
+       },
+       {
+        "session": "london2026/presentation/fan-out-fast-sub-100ms-api-design-distributed-systems",
+        "quote": "bulkheads/circuit breakers with fallbacks"
+       },
+       {
+        "session": "sf2026/presentation/failing-layers-lessons-rebuilding-netflixs-ml-serving-platform",
+        "quote": "admission control, concurrency limits"
+       }
+      ]
+     },
+     {
+      "name": "Saturation and capacity limits",
+      "summary": "Treat every system as eventually hitting a limit and prepare for overload before it arrives.",
+      "detail": "Hochstein argues systems are always potentially at risk of saturation no matter how well designed, and describes preparing for the day a system is pushed beyond what it can normally handle [3]. Kumar's capacity patterns include load balancing, autoscaling, and resource limits [2].",
+      "sessions": [
+       "sf2026/presentation/critical-path-nine-reliability-patterns-processing-350-million-payments-day",
+       "sf2026/presentation/saturation-how-your-software-will-fail-scale"
+      ],
+      "quotes": [
+       {
+        "session": "sf2026/presentation/saturation-how-your-software-will-fail-scale",
+        "quote": "our systems are always potentially at risk of saturation no matter how well designed they are"
+       },
+       {
+        "session": "sf2026/presentation/critical-path-nine-reliability-patterns-processing-350-million-payments-day",
+        "quote": "load balancing and autoscaling"
+       }
+      ]
+     },
+     {
+      "name": "Service-aware deployment risk controls",
+      "summary": "Replace blanket freezes with continuous, measurable deployment risk tied to blast radius.",
+      "detail": "Jain and Narayan argue blanket freezes optimize for one failure mode while creating others, and describe classifying services by criticality and blast radius and feeding confidence scores and test coverage into pipeline gates [4]. Kumar's staged rollouts and validation gates sit on the same critical path [2].",
+      "sessions": [
+       "sf2026/presentation/critical-path-nine-reliability-patterns-processing-350-million-payments-day",
+       "sf2026/presentation/freeze-paradox-why-stopping-deployments-doesnt-stop-failures"
+      ],
+      "quotes": [
+       {
+        "session": "sf2026/presentation/freeze-paradox-why-stopping-deployments-doesnt-stop-failures",
+        "quote": "Blanket freezes optimize for one failure mode while creating several others."
+       },
+       {
+        "session": "sf2026/presentation/freeze-paradox-why-stopping-deployments-doesnt-stop-failures",
+        "quote": "Classifies services by criticality and blast radius"
+       }
+      ]
+     },
+     {
+      "name": "Incident learning and drift detection",
+      "summary": "Study how failures emerge from interacting conditions, and watch for slow drift under pressure.",
+      "detail": "Huerta Granda describes Learning From Incidents looking beyond the failed component to decisions and conditions, noting AI-driven change strains the process [12]. Hatch argues systems can drift toward failure while appearing normal, with AI accelerating that drift [10].",
+      "sessions": [
+       "sf2026/presentation/adapt-or-drift-resilience-engineering-when-ai-moves-operating-point",
+       "sf2026/presentation/its-never-thing-broke-learning-incidents-ai-speed"
+      ],
+      "quotes": [
+       {
+        "session": "sf2026/presentation/its-never-thing-broke-learning-incidents-ai-speed",
+        "quote": "the failure is usually the result of many things going right, changing, and interacting in ways we didn't anticipate"
+       },
+       {
+        "session": "sf2026/presentation/adapt-or-drift-resilience-engineering-when-ai-moves-operating-point",
+        "quote": "organizations and systems can slowly drift toward failure while still appearing to operate normally"
+       }
+      ]
+     }
+    ],
+    "blind_spot": {
+     "question": "How do you verify containment actually holds before a real incident?",
+     "why": "Wayne describes formal methods for finding resilience bugs in systems that don't exist yet, a check the containment patterns above don't include [9].",
+     "sessions": [
+      "london2026/presentation/how-find-resilience-bugs-systems-dont-exist"
+     ]
+    },
+    "follow_ups": [
+     {
+      "lens": "staff",
+      "question": "Who owns the critical path when it spans teams, and how are its invariants enforced?"
+     },
+     {
+      "lens": "director",
+      "question": "What budget and headcount does overbuilding margin on the critical path require?"
+     }
+    ],
+    "evidence": [
+     "london2026/presentation/understanding-progressive-collapse-how-avoid-cascading-failure",
+     "sf2026/presentation/critical-path-nine-reliability-patterns-processing-350-million-payments-day",
+     "sf2026/presentation/saturation-how-your-software-will-fail-scale",
+     "sf2026/presentation/freeze-paradox-why-stopping-deployments-doesnt-stop-failures",
+     "sf2026/presentation/failing-layers-lessons-rebuilding-netflixs-ml-serving-platform",
+     "sf2026/presentation/labyrinth-what-distributed-systems-have-taught-us-about-guardrails",
+     "sf2026/presentation/no-more-small-systems-how-ai-may-bring-large-system-problems-everyone",
+     "sf2026/presentation/unconference-resilience-engineering",
+     "london2026/presentation/how-find-resilience-bugs-systems-dont-exist",
+     "sf2026/presentation/adapt-or-drift-resilience-engineering-when-ai-moves-operating-point",
+     "london2026/presentation/fan-out-fast-sub-100ms-api-design-distributed-systems",
+     "sf2026/presentation/its-never-thing-broke-learning-incidents-ai-speed"
+    ],
+    "themes": [
+     {
+      "id": 23,
+      "count": 6
+     },
+     {
+      "id": 19,
+      "count": 2
+     },
+     {
+      "id": 21,
+      "count": 1
+     },
+     {
+      "id": 10,
+      "count": 1
+     },
+     {
+      "id": 12,
+      "count": 1
+     }
+    ],
+    "latency_s": 4.91,
+    "diagnostics": {
+     "invalid_refs": 0,
+     "quotes": 13,
+     "quotes_rejected": 1
+    },
+    "prepared": true
+   }
+  },
+  {
+   "q": "How are organizations rolling out AI tools across engineering teams?",
+   "lens": "director",
+   "answer": {
+    "type": "answer",
+    "kind": "landscape",
+    "question": "How are organizations rolling out AI tools across engineering teams?",
+    "conference": null,
+    "lens": "director",
+    "covered": true,
+    "takeaway": "The talks found here frame rollout as behavior change plus measurement: training and guardrails come first, and agentic autonomy only scales once quality and trust are measurable.",
+    "headline": "The talks found here frame rollout as behavior change plus measurement: training and guardrails come first, and agentic autonomy only scales once quality and trust are measurable.",
+    "approaches": [
+     {
+      "name": "Structured training and literacy",
+      "summary": "Deliberate education programs build AI literacy, shared norms, and trust before autonomy.",
+      "detail": "Flores describes a 12-week, bi-weekly training pilot that moves engineers from copilot users to orchestrators, citing skill erosion and unmeasured experimentation as the hidden cost of ad-hoc adoption [1]. Deitke describes scaling AI usage across 300+ engineers through dogfooding, live training, office hours, and observability dashboards, arguing the real work was cultural — guardrails engineers respected and impact measured without incentivizing reckless automation [3].",
+      "sessions": [
+       "london2026/presentation/copilots-orchestrators-12-week-playbook-training-engineering-teams-using-ai",
+       "london2026/presentation/teaching-engineers-trusting-ai-how-education-enabled-autonomous-code-review"
+      ],
+      "quotes": [
+       {
+        "session": "london2026/presentation/copilots-orchestrators-12-week-playbook-training-engineering-teams-using-ai",
+        "quote": "The problem isn't the tools. It's the absence of intentional training."
+       },
+       {
+        "session": "london2026/presentation/teaching-engineers-trusting-ai-how-education-enabled-autonomous-code-review",
+        "quote": "successful AI adoption would require deliberate learning — not just access to tools"
+       }
+      ]
+     },
+     {
+      "name": "Maturity and capability diagnosis",
+      "summary": "Leaders diagnose organizational capability gaps rather than assuming tool access drives outcomes.",
+      "detail": "Matusov introduces a five-stage maturity model, arguing the difference is the capabilities organizations build around tools, not the tools themselves [2]. Harvey describes DORA's AI Capabilities Model, arguing AI amplifies existing strengths and dysfunctions, and that success is a systems problem rather than a tool problem [6]. Sousa similarly argues AI multiplies how a team already works [10].",
+      "sessions": [
+       "boston2026/keynote/five-stages-ai-maturity-engineering-organizations-where-and-why-teams-get-stuck",
+       "london2026/presentation/ai-amplifier-scale-high-performance-not-dysfunction",
+       "sf2026/presentation/ai-amplifies-everything-including-your-mess-lessons-delivering-ai-global-scale"
+      ],
+      "quotes": [
+       {
+        "session": "boston2026/keynote/five-stages-ai-maturity-engineering-organizations-where-and-why-teams-get-stuck",
+        "quote": "the difference isn’t the tools themselves, but the capabilities organizations build around them"
+       },
+       {
+        "session": "london2026/presentation/ai-amplifier-scale-high-performance-not-dysfunction",
+        "quote": "AI acts as an amplifier. It magnifies the strengths of high-performing orgs—and scales the dysfunctions of struggling ones."
+       },
+       {
+        "session": "sf2026/presentation/ai-amplifies-everything-including-your-mess-lessons-delivering-ai-global-scale",
+        "quote": "AI doesn’t fix how a team works. It multiplies it."
+       }
+      ]
+     },
+     {
+      "name": "Enterprise-scale rollout and measurement",
+      "summary": "Large organizations move from pilots to broad rollout while instrumenting productivity and spend.",
+      "detail": "Luo describes introducing GitHub Copilot to more than 5,000 engineers at ING, covering measurement, scaling, and the cultural and operational changes needed to make adoption stick [4]. Castile cites survey data showing high adoption but few organizations able to measure impact, and argues leaders need dashboards that justify AI spend [8]. Aneja argues adoption is a behavior change problem, with engineering leaders — not just platform teams — as the critical lever [9].",
+      "sessions": [
+       "london2026/presentation/pilot-impact-how-ai-transforming-large-scale-engineering",
+       "sf2026/presentation/feeling-faster-isnt-metric-measuring-ais-real-engineering-impact",
+       "boston2026/presentation/hype-habit-conquering-ai-adoption-zoox"
+      ],
+      "quotes": [
+       {
+        "session": "london2026/presentation/pilot-impact-how-ai-transforming-large-scale-engineering",
+        "quote": "adopting AI in engineering isn’t as simple as enabling a new tool"
+       },
+       {
+        "session": "sf2026/presentation/feeling-faster-isnt-metric-measuring-ais-real-engineering-impact",
+        "quote": "Only about one in five can actually measure the impact."
+       },
+       {
+        "session": "boston2026/presentation/hype-habit-conquering-ai-adoption-zoox",
+        "quote": "it's actually a behavior change problem"
+       }
+      ]
+     },
+     {
+      "name": "Layered agentic SDLC adoption",
+      "summary": "Organizations adopt agents across org, team, and individual layers, measuring quality over output.",
+      "detail": "Weeks describes a 500+ person organization adopting agents across the full lifecycle via three layers — org, team, individual — each with its own playbook, and argues teams should measure quality and trust rather than speed and volume [12]. Swerdlow describes Roblox moving beyond coding assistants to an AI-native platform where autonomous agents handle toil, with agentic guardrails maintaining architectural integrity [5]. Zhou traces the shift from individual AI use to workflow automation and software factories, noting roles and handoffs must be rethought [11].",
+      "sessions": [
+       "boston2026/presentation/prompt-prod-engineering-autonomous-sdlc-scale",
+       "newyork2026/presentation/how-ai-reshapes-organizations-lessons-enterprise-adoption",
+       "boston2026/presentation/ai-first-quality-always-agentic-sdlc-adoption-case-study"
+      ],
+      "quotes": [
+       {
+        "session": "boston2026/presentation/ai-first-quality-always-agentic-sdlc-adoption-case-study",
+        "quote": "Adopt across three layers — org, team, individual — each with its own playbook."
+       },
+       {
+        "session": "boston2026/presentation/ai-first-quality-always-agentic-sdlc-adoption-case-study",
+        "quote": "Measure quality, not output."
+       },
+       {
+        "session": "boston2026/presentation/prompt-prod-engineering-autonomous-sdlc-scale",
+        "quote": "the bottleneck has shifted from writing code to reviewing, validating, and trusting it"
+       }
+      ]
+     }
+    ],
+    "blind_spot": {
+     "question": "What happens to junior engineers' skill growth when agents absorb the routine work?",
+     "why": "Flores warns of skill erosion and vibe coding, and Zhou notes roles and handoffs must be rethought as agents take on work [1, 11].",
+     "sessions": [
+      "london2026/presentation/copilots-orchestrators-12-week-playbook-training-engineering-teams-using-ai",
+      "newyork2026/presentation/how-ai-reshapes-organizations-lessons-enterprise-adoption"
+     ]
+    },
+    "follow_ups": [
+     {
+      "lens": "staff",
+      "question": "How do we build internal feedback loops that surface real friction in AI workflows?"
+     },
+     {
+      "lens": "architect",
+      "question": "What context layer and guardrails do agents need to respect our architecture?"
+     }
+    ],
+    "evidence": [
+     "london2026/presentation/copilots-orchestrators-12-week-playbook-training-engineering-teams-using-ai",
+     "boston2026/keynote/five-stages-ai-maturity-engineering-organizations-where-and-why-teams-get-stuck",
+     "london2026/presentation/teaching-engineers-trusting-ai-how-education-enabled-autonomous-code-review",
+     "london2026/presentation/pilot-impact-how-ai-transforming-large-scale-engineering",
+     "boston2026/presentation/prompt-prod-engineering-autonomous-sdlc-scale",
+     "london2026/presentation/ai-amplifier-scale-high-performance-not-dysfunction",
+     "boston2026/presentation/context-engineering-linkedin-how-we-built-organizational-context-layer-ai",
+     "sf2026/presentation/feeling-faster-isnt-metric-measuring-ais-real-engineering-impact",
+     "boston2026/presentation/hype-habit-conquering-ai-adoption-zoox",
+     "sf2026/presentation/ai-amplifies-everything-including-your-mess-lessons-delivering-ai-global-scale",
+     "newyork2026/presentation/how-ai-reshapes-organizations-lessons-enterprise-adoption",
+     "boston2026/presentation/ai-first-quality-always-agentic-sdlc-adoption-case-study"
+    ],
+    "themes": [
+     {
+      "id": 12,
+      "count": 3
+     },
+     {
+      "id": 6,
+      "count": 3
+     },
+     {
+      "id": 10,
+      "count": 2
+     },
+     {
+      "id": 13,
+      "count": 2
+     },
+     {
+      "id": 15,
+      "count": 1
+     },
+     {
+      "id": 7,
+      "count": 1
+     }
+    ],
+    "latency_s": 5.51,
+    "diagnostics": {
+     "invalid_refs": 0,
+     "quotes": 11,
+     "quotes_rejected": 0
+    },
+    "prepared": true
+   }
+  },
+  {
+   "q": "How are companies measuring the ROI of AI coding tools?",
+   "lens": "director",
+   "answer": {
+    "type": "answer",
+    "kind": "landscape",
+    "question": "How are companies measuring the ROI of AI coding tools?",
+    "conference": null,
+    "lens": "director",
+    "covered": true,
+    "takeaway": "The talks found here argue ROI measurement is immature: most teams rely on self-reports, so leaders should pair spend tracking with outcome signals like merged-code acceptance and review wait times.",
+    "headline": "The talks found here argue ROI measurement is immature: most teams rely on self-reports, so leaders should pair spend tracking with outcome signals like merged-code acceptance and review wait times.",
+    "approaches": [
+     {
+      "name": "Survey-based adoption and self-report baselines",
+      "summary": "Benchmark adoption and perceived productivity, then flag where measurement is absent.",
+      "detail": "GitKraken's 2026 survey describes 96% adoption and 84% feeling more productive, yet only about one in five can measure impact; 39% have no measurement and a third rely on self-reports. The talk frames this as a gap boards and CFOs are pressing on, and rejects 'it feels faster' and lines of code as answers. Sonar's survey adds verification pressure: 76% say they generate AI code faster than they can verify it, and 53% spend more time reviewing than creating.",
+      "sessions": [
+       "sf2026/presentation/feeling-faster-isnt-metric-measuring-ais-real-engineering-impact",
+       "sf2026/presentation/code-abundant-confidence-scarce-what-1k-devs-say-about-coding-agents",
+       "newyork2026/presentation/code-abundant-confidence-scarce-what-1k-devs-say-about-coding-agents"
+      ],
+      "quotes": [
+       {
+        "session": "sf2026/presentation/feeling-faster-isnt-metric-measuring-ais-real-engineering-impact",
+        "quote": "Only about one in five can actually measure the impact."
+       },
+       {
+        "session": "sf2026/presentation/feeling-faster-isnt-metric-measuring-ais-real-engineering-impact",
+        "quote": "“It feels faster” doesn’t answer that, and neither do lines of code."
+       },
+       {
+        "session": "sf2026/presentation/code-abundant-confidence-scarce-what-1k-devs-say-about-coding-agents",
+        "quote": "76% say they generate AI code faster than they can verify it"
+       }
+      ]
+     },
+     {
+      "name": "Outcome signals from merged code",
+      "summary": "Measure whether AI suggestions survive into merged code rather than relying on reactions or surveys.",
+      "detail": "LinkedIn describes evaluating every model and prompt change before release and measuring whether suggestions are reflected in the final merged code instead of reactions or surveys. Roblox describes a 60% PR acceptance rate as an outcome of its agentic SDLC platform. Neoteny AI's research notes PR acceptance rates have declined as AI-assisted contributions surged, arguing more code is written but more is rejected.",
+      "sessions": [
+       "newyork2026/presentation/high-signal-ai-code-review-adapts-your-codebase-scale",
+       "london2026/presentation/refreshing-stale-code-intelligence",
+       "boston2026/presentation/prompt-prod-engineering-autonomous-sdlc-scale"
+      ],
+      "quotes": [
+       {
+        "session": "newyork2026/presentation/high-signal-ai-code-review-adapts-your-codebase-scale",
+        "quote": "measuring whether suggestions are reflected in the final merged code rather than relying on reactions or surveys"
+       },
+       {
+        "session": "boston2026/presentation/prompt-prod-engineering-autonomous-sdlc-scale",
+        "quote": "a 60% PR acceptance rate"
+       },
+       {
+        "session": "london2026/presentation/refreshing-stale-code-intelligence",
+        "quote": "More code is being written, but more of it is being rejected."
+       }
+      ]
+     },
+     {
+      "name": "Cost tracking and model routing",
+      "summary": "Track AI spend per interaction and route models to control cost while preserving quality.",
+      "detail": "Datadog describes governance, compliance, and cost tracking as what turns a good product into a profitable one, and reports model-routing strategies across open-weight and proprietary models that reduced cost per interaction by 3X while keeping quality and latency intact. The talk also covers guardrails and agent governance at the scale of millions of AI-assisted interactions a month.",
+      "sessions": [
+       "newyork2026/presentation/great-tooling-comes-great-responsibilities"
+      ],
+      "quotes": [
+       {
+        "session": "newyork2026/presentation/great-tooling-comes-great-responsibilities",
+        "quote": "How do you keep track of your spend and ensure that ROI is clear?"
+       },
+       {
+        "session": "newyork2026/presentation/great-tooling-comes-great-responsibilities",
+        "quote": "reduced our cost per interaction by 3X while keeping quality and latency intact"
+       }
+      ]
+     },
+     {
+      "name": "Training and observability dashboards",
+      "summary": "Pair deliberate enablement with dashboards that measure impact without rewarding reckless automation.",
+      "detail": "Duolingo describes scaling AI usage across 300+ engineers through dogfooding, live training, office hours, and AI observability dashboards, then measuring impact without incentivizing reckless automation; its PR Risk Score and auto-approval system approves 10% of pull requests and cuts wait times in half. Crunchyroll argues leaders cannot connect usage to business outcomes and presents a structured, measurable 12-week training playbook.",
+      "sessions": [
+       "london2026/presentation/teaching-engineers-trusting-ai-how-education-enabled-autonomous-code-review",
+       "london2026/presentation/copilots-orchestrators-12-week-playbook-training-engineering-teams-using-ai"
+      ],
+      "quotes": [
+       {
+        "session": "london2026/presentation/teaching-engineers-trusting-ai-how-education-enabled-autonomous-code-review",
+        "quote": "measure impact without incentivizing reckless automation"
+       },
+       {
+        "session": "london2026/presentation/teaching-engineers-trusting-ai-how-education-enabled-autonomous-code-review",
+        "quote": "cuts developer wait times in half"
+       },
+       {
+        "session": "london2026/presentation/copilots-orchestrators-12-week-playbook-training-engineering-teams-using-ai",
+        "quote": "leaders can't connect usage to business outcomes"
+       }
+      ]
+     }
+    ],
+    "blind_spot": {
+     "question": "Are we measuring ROI against the review and verification cost AI adds, not just the code it produces?",
+     "why": "Sonar reports 53% spend more time reviewing than creating, up from 18% before AI, so gross speed gains can hide a shifted bottleneck [3][5].",
+     "sessions": [
+      "sf2026/presentation/code-abundant-confidence-scarce-what-1k-devs-say-about-coding-agents",
+      "newyork2026/presentation/code-abundant-confidence-scarce-what-1k-devs-say-about-coding-agents"
+     ]
+    },
+    "follow_ups": [
+     {
+      "lens": "staff",
+      "question": "Which merged-code and review-latency signals can we instrument this quarter without new headcount?"
+     },
+     {
+      "lens": "architect",
+      "question": "What platform telemetry must exist to attribute cost and acceptance to specific agents and models?"
+     }
+    ],
+    "evidence": [
+     "sf2026/presentation/feeling-faster-isnt-metric-measuring-ais-real-engineering-impact",
+     "newyork2026/presentation/high-signal-ai-code-review-adapts-your-codebase-scale",
+     "sf2026/presentation/code-abundant-confidence-scarce-what-1k-devs-say-about-coding-agents",
+     "newyork2026/presentation/great-tooling-comes-great-responsibilities",
+     "newyork2026/presentation/code-abundant-confidence-scarce-what-1k-devs-say-about-coding-agents",
+     "london2026/presentation/refreshing-stale-code-intelligence",
+     "boston2026/presentation/what-25-trillion-tokens-reveal-about-how-developers-actually-adopt-ai",
+     "boston2026/presentation/prompt-prod-engineering-autonomous-sdlc-scale",
+     "london2026/keynote/state-play-ai-coding-assistants",
+     "london2026/presentation/teaching-engineers-trusting-ai-how-education-enabled-autonomous-code-review",
+     "sf2026/presentation/how-netflix-retrofitted-its-sdlc-ai-coding-agents",
+     "london2026/presentation/copilots-orchestrators-12-week-playbook-training-engineering-teams-using-ai"
+    ],
+    "themes": [
+     {
+      "id": 6,
+      "count": 8
+     },
+     {
+      "id": 10,
+      "count": 2
+     },
+     {
+      "id": 7,
+      "count": 1
+     },
+     {
+      "id": 12,
+      "count": 1
+     }
+    ],
+    "latency_s": 4.4,
+    "diagnostics": {
+     "invalid_refs": 0,
+     "quotes": 11,
+     "quotes_rejected": 0
+    },
+    "prepared": true
+   }
+  },
+  {
+   "q": "Do pull requests still make sense when AI writes the code?",
+   "lens": "staff",
+   "answer": {
+    "type": "answer",
+    "kind": "landscape",
+    "question": "Do pull requests still make sense when AI writes the code?",
+    "conference": null,
+    "lens": "staff",
+    "covered": true,
+    "takeaway": "PRs persist as the merge gate, but the review inside them shifts to layered AI agents, executable verification, and risk-tiered auto-merge; human attention is reserved for high-risk changes [1][7][12].",
+    "headline": "PRs persist as the merge gate, but the review inside them shifts to layered AI agents, executable verification, and risk-tiered auto-merge; human attention is reserved for high-risk changes [1][7][12].",
+    "approaches": [
+     {
+      "name": "Multi-agent AI review layers",
+      "summary": "Independent review agents plus validation filters catch issues before humans open the diff.",
+      "detail": "LinkedIn describes multiple independent review agents to reduce model blind spots, a three-tier customization framework for org, repo, and use-case knowledge, and a validation pipeline filtering low-confidence findings before developers see them [1]. Roblox describes a multi-agent review system encoding senior engineers' judgment via exemplars, scaling across thousands of PRs a day [12]. Both stress timing and measurement: reviews must arrive before humans start [1], and suggestions are judged by whether they land in merged code [1].",
+      "sessions": [
+       "newyork2026/presentation/high-signal-ai-code-review-adapts-your-codebase-scale",
+       "sf2026/presentation/generation-got-cheap-trust-didnt-scaling-agentic-changes-prompt-prod-roblox"
+      ],
+      "quotes": [
+       {
+        "session": "newyork2026/presentation/high-signal-ai-code-review-adapts-your-codebase-scale",
+        "quote": "multiple independent review agents to reduce model blind spots"
+       },
+       {
+        "session": "sf2026/presentation/generation-got-cheap-trust-didnt-scaling-agentic-changes-prompt-prod-roblox",
+        "quote": "a multi-agent review system that stays fast and cost-efficient at volume"
+       }
+      ]
+     },
+     {
+      "name": "Executable verification gates",
+      "summary": "Standards and behavior become runnable checks that gate PRs instead of prose review.",
+      "detail": "Qodo describes turning engineering standards, repository knowledge, and architectural constraints into operational context for engineers and agents, with verification gates embedded across planning, generation, local review, CI, and pull requests [7]. Forter argues reviewers should stop reading diffs and instead review agent-generated, maintained tests for every externally exposed behavior, readable in seconds [3]. Qodo also notes evaluation via traces, benchmarks, and precision/recall signals [7].",
+      "sessions": [
+       "sf2026/presentation/you-cant-read-code-anymore-verifying-software-age-ai",
+       "boston2026/presentation/make-quality-executable-verification-gates-agentic-engineering-scale"
+      ],
+      "quotes": [
+       {
+        "session": "boston2026/presentation/make-quality-executable-verification-gates-agentic-engineering-scale",
+        "quote": "verification gates can be embedded across planning, code generation, local review, CI pipelines, and pull requests"
+       },
+       {
+        "session": "sf2026/presentation/you-cant-read-code-anymore-verifying-software-age-ai",
+        "quote": "having the agent generate and maintain a runnable test for every behavior the service exposes to the outside world"
+       }
+      ]
+     },
+     {
+      "name": "Risk-scored auto-approval and merge",
+      "summary": "Risk scoring lets routine PRs merge autonomously while humans keep high-risk ones.",
+      "detail": "Duolingo describes an AI-powered PR Risk Score and auto-approval system that safely approves 10% of pull requests and halves developer wait times, framed as a cultural change with guardrails engineers respect [4]. Roblox describes a layered, risk-aware autonomous merge system taking routine changes from prompt to prod while humans stay in the loop for everything else [12]. Aviator proposes a five-layer trust model to reduce reliance on manual review [8].",
+      "sessions": [
+       "london2026/presentation/teaching-engineers-trusting-ai-how-education-enabled-autonomous-code-review",
+       "sf2026/presentation/how-kill-code-review",
+       "sf2026/presentation/generation-got-cheap-trust-didnt-scaling-agentic-changes-prompt-prod-roblox"
+      ],
+      "quotes": [
+       {
+        "session": "london2026/presentation/teaching-engineers-trusting-ai-how-education-enabled-autonomous-code-review",
+        "quote": "AI-powered PR Risk Score and auto-approval system now safely approves 10% of pull requests"
+       },
+       {
+        "session": "sf2026/presentation/generation-got-cheap-trust-didnt-scaling-agentic-changes-prompt-prod-roblox",
+        "quote": "a layered, risk-aware autonomous merge system that takes routine changes from prompt to prod on their own"
+       }
+      ]
+     },
+     {
+      "name": "Repo-specific context and literacy",
+      "summary": "Teams encode unwritten repo rules and build reviewer literacy before trusting automation.",
+      "detail": "Neoteny AI describes surfacing a repo's unwritten architectural rules and putting them where models can use them, citing declining PR acceptance rates as AI contributions surge [2]. Duolingo describes deliberate dogfooding, live training, office hours, and observability dashboards across 300+ engineers as the groundwork that made AI code review viable [4]. Sonar's survey argues the edge is how teams guide agents before code and verify after, not model or headcount [5][6].",
+      "sessions": [
+       "london2026/presentation/refreshing-stale-code-intelligence",
+       "london2026/presentation/teaching-engineers-trusting-ai-how-education-enabled-autonomous-code-review",
+       "newyork2026/presentation/code-abundant-confidence-scarce-what-1k-devs-say-about-coding-agents",
+       "sf2026/presentation/code-abundant-confidence-scarce-what-1k-devs-say-about-coding-agents"
+      ],
+      "quotes": [
+       {
+        "session": "london2026/presentation/refreshing-stale-code-intelligence",
+        "quote": "how to surface your own repo's unwritten rules"
+       },
+       {
+        "session": "london2026/presentation/teaching-engineers-trusting-ai-how-education-enabled-autonomous-code-review",
+        "quote": "successful AI adoption would require deliberate learning — not just access to tools"
+       }
+      ]
+     },
+     {
+      "name": "Deciding what humans read",
+      "summary": "Leaders reallocate human review to high-value changes and delegate the rest.",
+      "detail": "Arize AI notes agents produce far more code while human review throughput caps around 400 lines an hour, and offers a framework for deciding what people should read, what to delegate, and how to measure the new arrangement [9]. Storey frames the risk as technical, cognitive, and intent debt, asking how humans stay in control as more decisions are delegated [11]. Endor Labs adds that a triage agent may earn unattended autonomy long before a patch agent should [10].",
+      "sessions": [
+       "sf2026/presentation/product-engineering-when-code-costs-nothing-whats-next",
+       "sf2026/presentation/architecting-security-agentic-sdlc",
+       "sf2026/presentation/shipping-faster-understanding-less"
+      ],
+      "quotes": [
+       {
+        "session": "sf2026/presentation/product-engineering-when-code-costs-nothing-whats-next",
+        "quote": "a framework for deciding what their people should read, what they should delegate"
+       },
+       {
+        "session": "sf2026/presentation/shipping-faster-understanding-less",
+        "quote": "technical debt, cognitive debt, and intent debt"
+       }
+      ]
+     }
+    ],
+    "blind_spot": {
+     "question": "Who is accountable when an auto-approved PR causes an incident?",
+     "why": "Duolingo and Roblox describe autonomous approval and merge, but the abstracts do not say who owns the outcome or how rollback is triggered [4][12].",
+     "sessions": [
+      "london2026/presentation/teaching-engineers-trusting-ai-how-education-enabled-autonomous-code-review",
+      "sf2026/presentation/generation-got-cheap-trust-didnt-scaling-agentic-changes-prompt-prod-roblox"
+     ]
+    },
+    "follow_ups": [
+     {
+      "lens": "architect",
+      "question": "How do verification gates stay in sync as architecture and repo rules change?"
+     },
+     {
+      "lens": "director",
+      "question": "What metrics prove AI review improved quality rather than just speed?"
+     }
+    ],
+    "evidence": [
+     "newyork2026/presentation/high-signal-ai-code-review-adapts-your-codebase-scale",
+     "london2026/presentation/refreshing-stale-code-intelligence",
+     "sf2026/presentation/you-cant-read-code-anymore-verifying-software-age-ai",
+     "london2026/presentation/teaching-engineers-trusting-ai-how-education-enabled-autonomous-code-review",
+     "newyork2026/presentation/code-abundant-confidence-scarce-what-1k-devs-say-about-coding-agents",
+     "sf2026/presentation/code-abundant-confidence-scarce-what-1k-devs-say-about-coding-agents",
+     "boston2026/presentation/make-quality-executable-verification-gates-agentic-engineering-scale",
+     "sf2026/presentation/how-kill-code-review",
+     "sf2026/presentation/product-engineering-when-code-costs-nothing-whats-next",
+     "sf2026/presentation/architecting-security-agentic-sdlc",
+     "sf2026/presentation/shipping-faster-understanding-less",
+     "sf2026/presentation/generation-got-cheap-trust-didnt-scaling-agentic-changes-prompt-prod-roblox"
+    ],
+    "themes": [
+     {
+      "id": 6,
+      "count": 7
+     },
+     {
+      "id": 11,
+      "count": 1
+     },
+     {
+      "id": 7,
+      "count": 1
+     },
+     {
+      "id": 12,
+      "count": 1
+     },
+     {
+      "id": 17,
+      "count": 1
+     },
+     {
+      "id": 10,
+      "count": 1
+     }
+    ],
+    "latency_s": 4.89,
+    "diagnostics": {
+     "invalid_refs": 0,
+     "quotes": 10,
+     "quotes_rejected": 0
+    },
+    "prepared": true
+   }
+  },
+  {
+   "q": "Frontier models or swarms of smaller open models?",
+   "lens": "staff",
+   "answer": {
+    "type": "answer",
+    "kind": "landscape",
+    "question": "Frontier models or swarms of smaller open models?",
+    "conference": null,
+    "lens": "staff",
+    "covered": true,
+    "takeaway": "Swarm-of-open-models coding works because tasks parallelize and tests verify candidates [1]; it still needs an inference harness that handles tool lifecycles and state [4].",
+    "headline": "Swarm-of-open-models coding works because tasks parallelize and tests verify candidates [1]; it still needs an inference harness that handles tool lifecycles and state [4].",
+    "approaches": [
+     {
+      "name": "Parallel open-model swarms",
+      "summary": "Decompose coding tasks, generate many candidates in parallel, and keep only those that pass tests.",
+      "detail": "Arik describes a software factory built on a swarm of open models, arguing coding suits parallelism because attempts are verifiable against tests; open models add cost and scale advantages over a single closed frontier model [1]. Two case studies cover long-running coding tasks and code-review agents, with expected results and bottlenecks [1].",
+      "sessions": [
+       "newyork2026/presentation/software-factory-how-swarm-open-models-can-out-code-frontier"
+      ],
+      "quotes": [
+       {
+        "session": "newyork2026/presentation/software-factory-how-swarm-open-models-can-out-code-frontier",
+        "quote": "Coding is uniquely suited to parallelism: tasks decompose, and every attempt is verifiable against tests"
+       },
+       {
+        "session": "newyork2026/presentation/software-factory-how-swarm-open-models-can-out-code-frontier",
+        "quote": "running a swarm of them in parallel can significantly outperform a single closed frontier model"
+       }
+      ]
+     },
+     {
+      "name": "Open-weight agentic inference stack",
+      "summary": "Run open-weight models on controlled infrastructure while keeping existing coding tools and harnesses.",
+      "detail": "Arceo describes enterprises wanting open-weight models on infrastructure they control while keeping developers' coding tools; the harness expects a server that understands tool lifecycles, manages conversation state, and streams across inference rounds [4]. Agentic API, vLLM, and llm-d are explored across orchestration, model execution, and distributed serving, with the API contract defining whether a model can participate at all [4].",
+      "sessions": [
+       "newyork2026/presentation/open-source-agentic-inference-unlocking-harness-vllm"
+      ],
+      "quotes": [
+       {
+        "session": "newyork2026/presentation/open-source-agentic-inference-unlocking-harness-vllm",
+        "quote": "Enterprises want to run open-weight models on infrastructure they control while keeping the coding tools their developers already use."
+       },
+       {
+        "session": "newyork2026/presentation/open-source-agentic-inference-unlocking-harness-vllm",
+        "quote": "The API contract increasingly defines whether a model can participate in the developer workflow at all."
+       }
+      ]
+     },
+     {
+      "name": "Platform-level agent governance",
+      "summary": "Treat agents as governed first-class workloads rather than bespoke programs, regardless of model choice.",
+      "detail": "Kumarakrishnan argues going from one agent to a million is a systems-engineering problem, not a prompting one, and better models will not solve it; a platform must guarantee intent, adherence and verification, accountability, observability, and control over shared primitives like runtimes, gateways, artifacts, processes, and memory [3]. Griffiths frames ecosystems of agents, tools, and platforms around orchestration, context sharing, interoperability, and governance [7].",
+      "sessions": [
+       "newyork2026/presentation/dont-build-agents-summon-them-capabilities-and-primitives-new-agent",
+       "london2026/presentation/maximising-agentic-ai-ecosystem-trust-control-and-scale"
+      ],
+      "quotes": [
+       {
+        "session": "newyork2026/presentation/dont-build-agents-summon-them-capabilities-and-primitives-new-agent",
+        "quote": "Going from one agent to a million is not a prompting problem, and better models will not solve it for us."
+       },
+       {
+        "session": "london2026/presentation/maximising-agentic-ai-ecosystem-trust-control-and-scale",
+        "quote": "why ecosystems—not standalone agents—will define the next phase of software systems"
+       }
+      ]
+     }
+    ],
+    "blind_spot": {
+     "question": "What verification and guardrail cost does a swarm add before you can trust its output?",
+     "why": "Talk [1] depends on tests to filter candidates, and [10] argues agent-authored code needs distributed-systems-style correctness techniques.",
+     "sessions": [
+      "newyork2026/presentation/software-factory-how-swarm-open-models-can-out-code-frontier",
+      "sf2026/presentation/labyrinth-what-distributed-systems-have-taught-us-about-guardrails"
+     ]
+    },
+    "follow_ups": [
+     {
+      "lens": "architect",
+      "question": "What serving and state-management primitives must exist before open-model swarms fit our harness?"
+     },
+     {
+      "lens": "director",
+      "question": "What cost, control, and provider-dependence tradeoffs justify open-model swarms over frontier models?"
+     }
+    ],
+    "evidence": [
+     "newyork2026/presentation/software-factory-how-swarm-open-models-can-out-code-frontier",
+     "sf2026/presentation/stop-fighting-remodel-api-design-models-outgrew-their-boundaries",
+     "newyork2026/presentation/dont-build-agents-summon-them-capabilities-and-primitives-new-agent",
+     "newyork2026/presentation/open-source-agentic-inference-unlocking-harness-vllm",
+     "boston2026/presentation/decision-models-agentic-architectures-production-agent-skills",
+     "sf2026/presentation/builder-driven-development-rebuilding-organization-around-builder",
+     "london2026/presentation/maximising-agentic-ai-ecosystem-trust-control-and-scale",
+     "london2026/presentation/apis-agents-rethinking-api-programs-mcp-era",
+     "london2026/presentation/panel-who-builds-frontend-now-and-what-breaks-when-they-do",
+     "sf2026/presentation/labyrinth-what-distributed-systems-have-taught-us-about-guardrails",
+     "boston2026/keynote/few-predicted-talks-qconai-2030",
+     "boston2026/presentation/beyond-harness-canvas-ai-agents"
+    ],
+    "themes": [
+     {
+      "id": 15,
+      "count": 3
+     },
+     {
+      "id": 10,
+      "count": 2
+     },
+     {
+      "id": 22,
+      "count": 1
+     },
+     {
+      "id": 0,
+      "count": 1
+     },
+     {
+      "id": 12,
+      "count": 1
+     },
+     {
+      "id": 16,
+      "count": 1
+     },
+     {
+      "id": 28,
+      "count": 1
+     },
+     {
+      "id": 13,
+      "count": 1
+     },
+     {
+      "id": 7,
+      "count": 1
+     }
+    ],
+    "latency_s": 4.69,
+    "diagnostics": {
+     "invalid_refs": 0,
+     "quotes": 6,
+     "quotes_rejected": 0
+    },
+    "prepared": true
+   }
+  },
+  {
+   "q": "Frontier models or swarms of smaller open models?",
+   "lens": "architect",
+   "answer": {
+    "type": "answer",
+    "kind": "landscape",
+    "question": "Frontier models or swarms of smaller open models?",
+    "conference": null,
+    "lens": "architect",
+    "covered": true,
+    "takeaway": "The talks found here frame this as a workload question: open-model swarms suit parallel, test-verifiable coding [1], but both routes depend on harness, serving and governance layers [3][4].",
+    "headline": "The talks found here frame this as a workload question: open-model swarms suit parallel, test-verifiable coding [1], but both routes depend on harness, serving and governance layers [3][4].",
+    "approaches": [
+     {
+      "name": "Open-model swarm for verifiable coding",
+      "summary": "Run many cheap open-model candidates in parallel and keep only those that pass tests.",
+      "detail": "Arik argues coding is uniquely suited to parallelism because tasks decompose and attempts are verifiable against tests, so a swarm of open models can beat a single closed frontier model on cost and scale [1]. The talk promises architecture guidance plus results and bottlenecks from two case studies [1].",
+      "sessions": [
+       "newyork2026/presentation/software-factory-how-swarm-open-models-can-out-code-frontier"
+      ],
+      "quotes": [
+       {
+        "session": "newyork2026/presentation/software-factory-how-swarm-open-models-can-out-code-frontier",
+        "quote": "Coding is uniquely suited to parallelism: tasks decompose, and every attempt is verifiable against tests"
+       },
+       {
+        "session": "newyork2026/presentation/software-factory-how-swarm-open-models-can-out-code-frontier",
+        "quote": "running a swarm of them in parallel can significantly outperform a single closed frontier model"
+       }
+      ]
+     },
+     {
+      "name": "Self-hosted open-weight inference",
+      "summary": "Serve open-weight models on infrastructure you control while keeping existing developer tooling.",
+      "detail": "Arceo describes enterprises wanting open-weight models on their own infrastructure for cost, data control and provider independence, but notes the harness expects tool lifecycles, conversation state and streaming across inference rounds, so the API contract decides whether a model can participate at all [4].",
+      "sessions": [
+       "newyork2026/presentation/open-source-agentic-inference-unlocking-harness-vllm"
+      ],
+      "quotes": [
+       {
+        "session": "newyork2026/presentation/open-source-agentic-inference-unlocking-harness-vllm",
+        "quote": "Enterprises want to run open-weight models on infrastructure they control while keeping the coding tools their developers already use."
+       },
+       {
+        "session": "newyork2026/presentation/open-source-agentic-inference-unlocking-harness-vllm",
+        "quote": "The API contract increasingly defines whether a model can participate in the developer workflow at all."
+       }
+      ]
+     },
+     {
+      "name": "Agent platform as control plane",
+      "summary": "Treat agents as governed first-class workloads rather than bespoke programs per team.",
+      "detail": "Kumarakrishnan argues going from one agent to a million is a systems-engineering problem that better models will not solve, and lays out platform guarantees (intent, verification, accountability, observability, control) over shared primitives [3]. Griffiths frames the same shift as ecosystems needing orchestration, context sharing, interoperability and governance across boundaries [7].",
+      "sessions": [
+       "newyork2026/presentation/dont-build-agents-summon-them-capabilities-and-primitives-new-agent",
+       "london2026/presentation/maximising-agentic-ai-ecosystem-trust-control-and-scale"
+      ],
+      "quotes": [
+       {
+        "session": "newyork2026/presentation/dont-build-agents-summon-them-capabilities-and-primitives-new-agent",
+        "quote": "Going from one agent to a million is not a prompting problem, and better models will not solve it for us."
+       },
+       {
+        "session": "london2026/presentation/maximising-agentic-ai-ecosystem-trust-control-and-scale",
+        "quote": "why ecosystems—not standalone agents—will define the next phase of software systems"
+       }
+      ]
+     },
+     {
+      "name": "Deterministic decision models as skills",
+      "summary": "Keep high-stakes decisions in rule engines and let agents assemble inputs and invoke them.",
+      "detail": "Porcelli describes a production financial-services deployment where agents gather context and invoke decision models as a skill, so risk classification stays deterministic and traceable; the abstract frames this as the boundary for steps that cannot be probabilistic [5].",
+      "sessions": [
+       "boston2026/presentation/decision-models-agentic-architectures-production-agent-skills"
+      ],
+      "quotes": [
+       {
+        "session": "boston2026/presentation/decision-models-agentic-architectures-production-agent-skills",
+        "quote": "not every step can be probabilistic"
+       },
+       {
+        "session": "boston2026/presentation/decision-models-agentic-architectures-production-agent-skills",
+        "quote": "Then it invokes the decision model as a skill for the actual risk classification."
+       }
+      ]
+     },
+     {
+      "name": "Harnesses and guardrails for drift",
+      "summary": "Design controls around agents that drift and confidently do the wrong thing.",
+      "detail": "Asthagiri describes harness architecture with feedforward controls, feedback loops, quality gates and metrics for drift and runaway feedback, plus an intentional division of responsibility between humans and agents [12]. Shah argues agent-authored codebases resemble hard-to-grok distributed systems, so prior correctness lessons can keep agents on the rails [10].",
+      "sessions": [
+       "sf2026/presentation/labyrinth-what-distributed-systems-have-taught-us-about-guardrails",
+       "boston2026/presentation/beyond-harness-canvas-ai-agents"
+      ],
+      "quotes": [
+       {
+        "session": "boston2026/presentation/beyond-harness-canvas-ai-agents",
+        "quote": "They don't crash, they drift. They don't error, they confidently do the wrong thing."
+       },
+       {
+        "session": "sf2026/presentation/labyrinth-what-distributed-systems-have-taught-us-about-guardrails",
+        "quote": "how those learnings can be repurposed to keep agents on the rails"
+       }
+      ]
+     }
+    ],
+    "blind_spot": {
+     "question": "What does the verification harness cost when you scale candidate generation?",
+     "why": "The swarm case rests on tests filtering candidates, and the harness is described as depending on more than model quality [1][4].",
+     "sessions": [
+      "newyork2026/presentation/software-factory-how-swarm-open-models-can-out-code-frontier",
+      "newyork2026/presentation/open-source-agentic-inference-unlocking-harness-vllm"
+     ]
+    },
+    "follow_ups": [
+     {
+      "lens": "staff",
+      "question": "Who owns the harness, serving and evaluation layer that both model strategies depend on?"
+     },
+     {
+      "lens": "director",
+      "question": "What spend and vendor-lock exposure does each option create over a three-year horizon?"
+     }
+    ],
+    "evidence": [
+     "newyork2026/presentation/software-factory-how-swarm-open-models-can-out-code-frontier",
+     "sf2026/presentation/stop-fighting-remodel-api-design-models-outgrew-their-boundaries",
+     "newyork2026/presentation/dont-build-agents-summon-them-capabilities-and-primitives-new-agent",
+     "newyork2026/presentation/open-source-agentic-inference-unlocking-harness-vllm",
+     "boston2026/presentation/decision-models-agentic-architectures-production-agent-skills",
+     "sf2026/presentation/builder-driven-development-rebuilding-organization-around-builder",
+     "london2026/presentation/maximising-agentic-ai-ecosystem-trust-control-and-scale",
+     "london2026/presentation/apis-agents-rethinking-api-programs-mcp-era",
+     "london2026/presentation/panel-who-builds-frontend-now-and-what-breaks-when-they-do",
+     "sf2026/presentation/labyrinth-what-distributed-systems-have-taught-us-about-guardrails",
+     "boston2026/keynote/few-predicted-talks-qconai-2030",
+     "boston2026/presentation/beyond-harness-canvas-ai-agents"
+    ],
+    "themes": [
+     {
+      "id": 15,
+      "count": 3
+     },
+     {
+      "id": 10,
+      "count": 2
+     },
+     {
+      "id": 22,
+      "count": 1
+     },
+     {
+      "id": 0,
+      "count": 1
+     },
+     {
+      "id": 12,
+      "count": 1
+     },
+     {
+      "id": 16,
+      "count": 1
+     },
+     {
+      "id": 28,
+      "count": 1
+     },
+     {
+      "id": 13,
+      "count": 1
+     },
+     {
+      "id": 7,
+      "count": 1
+     }
+    ],
+    "latency_s": 4.44,
+    "diagnostics": {
+     "invalid_refs": 0,
+     "quotes": 10,
+     "quotes_rejected": 0
+    },
+    "prepared": true
+   }
+  },
+  {
+   "q": "Where should verification live when agents write most of the code?",
+   "lens": "architect",
+   "answer": {
+    "type": "answer",
+    "kind": "landscape",
+    "question": "Where should verification live when agents write most of the code?",
+    "conference": null,
+    "lens": "architect",
+    "covered": true,
+    "takeaway": "Verification is moving into the harness and pipeline as layered gates, with humans reviewing readable behavior tests rather than diffs; observability extends this to production, where unanticipated failures live [1][3][4][12].",
+    "headline": "Verification is moving into the harness and pipeline as layered gates, with humans reviewing readable behavior tests rather than diffs; observability extends this to production, where unanticipated failures live [1][3][4][12].",
+    "approaches": [
+     {
+      "name": "Behavior-level review artifacts",
+      "summary": "Agents generate and maintain runnable tests per external behavior so reviewers read seconds-long artifacts instead of diffs.",
+      "detail": "van Kloeten argues diff review, tighter specs, and agent-written tests all still leave a human reviewing unfamiliar code, and proposes agents generate and maintain a runnable test for every externally exposed behavior, stripped of implementation and flakiness [3]. Hatch describes verification as the next unlock for agentic workflows, providing fast, trustworthy, legible correctness feedback that steers agents and humans toward the spec [1].",
+      "sessions": [
+       "sf2026/presentation/trust-verify-delivering-quality-agentic-workflows",
+       "sf2026/presentation/you-cant-read-code-anymore-verifying-software-age-ai"
+      ],
+      "quotes": [
+       {
+        "session": "sf2026/presentation/trust-verify-delivering-quality-agentic-workflows",
+        "quote": "Effective verification provides fast, trustworthy, and legible correctness feedback"
+       }
+      ]
+     },
+     {
+      "name": "Embedded verification gates",
+      "summary": "Standards and architectural constraints become executable context enforced at planning, generation, local review, CI, and PR stages.",
+      "detail": "Ndukwe describes Qodo turning engineering standards, repository knowledge, architectural constraints, and review criteria into operational context that engineers and agents act on, with gates embedded across planning, generation, local review, CI, and pull requests [2]. The talk also describes evaluating those systems with traces, benchmarks, precision and recall signals, and feedback loops [2].",
+      "sessions": [
+       "boston2026/presentation/make-quality-executable-verification-gates-agentic-engineering-scale"
+      ],
+      "quotes": [
+       {
+        "session": "boston2026/presentation/make-quality-executable-verification-gates-agentic-engineering-scale",
+        "quote": "verification gates can be embedded across planning, code generation, local review, CI pipelines, and pull requests"
+       },
+       {
+        "session": "boston2026/presentation/make-quality-executable-verification-gates-agentic-engineering-scale",
+        "quote": "transform engineering standards, repository knowledge, architectural constraints, security expectations, and review criteria into operational context"
+       }
+      ]
+     },
+     {
+      "name": "Layered autonomous verification",
+      "summary": "Changes pass through stacked automated checks, expert-judgment review, and risk-aware merge rules before reaching production.",
+      "detail": "Roblox describes every change passing through layers of autonomous verification, from tracing provenance to multi-agent review encoding senior engineers' judgment, plus a risk-aware autonomous merge system that keeps humans in the loop for higher-risk changes [4]. Finch and Karimipour describe moving from reviewed PRs to automated software factories with layers of verification across the system [6]. Patel describes automated guardrails across 3,000+ microservices that agents work well within, while noting agents introduce new failure modes such as subtle logic bugs and hard-to-reason-about code [11].",
+      "sessions": [
+       "sf2026/presentation/generation-got-cheap-trust-didnt-scaling-agentic-changes-prompt-prod-roblox",
+       "sf2026/presentation/building-safe-software-factory",
+       "london2026/presentation/move-fast-dont-break-trust-shipping-constantly-humans-and-beyond"
+      ],
+      "quotes": [
+       {
+        "session": "sf2026/presentation/generation-got-cheap-trust-didnt-scaling-agentic-changes-prompt-prod-roblox",
+        "quote": "Every change passes through layers of autonomous verification"
+       },
+       {
+        "session": "sf2026/presentation/building-safe-software-factory",
+        "quote": "layers of verification across the system"
+       },
+       {
+        "session": "london2026/presentation/move-fast-dont-break-trust-shipping-constantly-humans-and-beyond",
+        "quote": "They work extremely well within these guardrails, but they also introduce new failure modes"
+       }
+      ]
+     },
+     {
+      "name": "Deterministic simulation testing",
+      "summary": "Whole-system property-based testing in a reproducible environment explores state space rather than checking specified functionality.",
+      "detail": "Hatch describes deterministic simulation testing as whole-system property-based testing in a fully reproducible environment, used to ship better changes faster [1]. Green describes DST exploring the state space of a system to reveal how it could go wrong, bridging specification and testing regardless of codebase complexity [10].",
+      "sessions": [
+       "sf2026/presentation/trust-verify-delivering-quality-agentic-workflows",
+       "london2026/presentation/learning-trust-your-ai-agents"
+      ],
+      "quotes": [
+       {
+        "session": "sf2026/presentation/trust-verify-delivering-quality-agentic-workflows",
+        "quote": "deterministic simulation testing – whole-system property-based testing in a fully reproducible environment"
+       },
+       {
+        "session": "london2026/presentation/learning-trust-your-ai-agents",
+        "quote": "Rather than testing specified functionality, DST explores the state space of a software system"
+       }
+      ]
+     },
+     {
+      "name": "Production observability reconciliation",
+      "summary": "Telemetry is used to reconcile as-designed specifications against as-built behavior, catching failures nobody anticipated.",
+      "detail": "Wonnacott argues predefined tests and gates only catch anticipated failures, and that agents changing code, tests, and deployment processes create failure modes nobody thought to test for; observability supplies evidence for questions not known in advance [12]. The talk introduces an as-designed versus as-built model where production telemetry continuously reconciles the two [12].",
+      "sessions": [
+       "sf2026/presentation/observability-missing-control-plane-agentic-engineering"
+      ],
+      "quotes": [
+       {
+        "session": "sf2026/presentation/observability-missing-control-plane-agentic-engineering",
+        "quote": "these only catch failures someone anticipated"
+       },
+       {
+        "session": "sf2026/presentation/observability-missing-control-plane-agentic-engineering",
+        "quote": "The specification describes what should exist; production telemetry provides evidence of what actually exists."
+       }
+      ]
+     }
+    ],
+    "blind_spot": {
+     "question": "Who verifies the verifiers — and how do you measure gate precision and recall over time?",
+     "why": "Ndukwe describes evaluating gates with traces, benchmarks, and precision/recall signals, implying gates themselves need ongoing measurement [2].",
+     "sessions": [
+      "boston2026/presentation/make-quality-executable-verification-gates-agentic-engineering-scale",
+      "sf2026/presentation/code-abundant-confidence-scarce-what-1k-devs-say-about-coding-agents"
+     ]
+    },
+    "follow_ups": [
+     {
+      "lens": "staff",
+      "question": "Which verification layer should own a regression that slips past gates into production?"
+     },
+     {
+      "lens": "director",
+      "question": "What is the cost and headcount model for layered verification versus a larger review team?"
+     }
+    ],
+    "evidence": [
+     "sf2026/presentation/trust-verify-delivering-quality-agentic-workflows",
+     "boston2026/presentation/make-quality-executable-verification-gates-agentic-engineering-scale",
+     "sf2026/presentation/you-cant-read-code-anymore-verifying-software-age-ai",
+     "sf2026/presentation/generation-got-cheap-trust-didnt-scaling-agentic-changes-prompt-prod-roblox",
+     "sf2026/presentation/beyond-model-engineering-agent-harness-autonomous-software-delivery",
+     "sf2026/presentation/building-safe-software-factory",
+     "sf2026/presentation/code-abundant-confidence-scarce-what-1k-devs-say-about-coding-agents",
+     "sf2026/presentation/architecting-security-agentic-sdlc",
+     "newyork2026/presentation/code-abundant-confidence-scarce-what-1k-devs-say-about-coding-agents",
+     "london2026/presentation/learning-trust-your-ai-agents",
+     "london2026/presentation/move-fast-dont-break-trust-shipping-constantly-humans-and-beyond",
+     "sf2026/presentation/observability-missing-control-plane-agentic-engineering"
+    ],
+    "themes": [
+     {
+      "id": 7,
+      "count": 5
+     },
+     {
+      "id": 11,
+      "count": 2
+     },
+     {
+      "id": 6,
+      "count": 2
+     },
+     {
+      "id": 10,
+      "count": 1
+     },
+     {
+      "id": 17,
+      "count": 1
+     },
+     {
+      "id": 8,
+      "count": 1
+     }
+    ],
+    "latency_s": 4.48,
+    "diagnostics": {
+     "invalid_refs": 0,
+     "quotes": 11,
+     "quotes_rejected": 1
+    },
+    "prepared": true
+   }
+  },
+  {
+   "q": "Do AI coding tools actually make engineers more productive?",
+   "lens": "director",
+   "answer": {
+    "type": "answer",
+    "kind": "landscape",
+    "question": "Do AI coding tools actually make engineers more productive?",
+    "conference": null,
+    "lens": "director",
+    "covered": true,
+    "takeaway": "The talks found here argue AI speeds code generation but not shipping; verification, review and trust are the real constraints, so measure merged outcomes, not developer self-reports [1][3][11].",
+    "headline": "The talks found here argue AI speeds code generation but not shipping; verification, review and trust are the real constraints, so measure merged outcomes, not developer self-reports [1][3][11].",
+    "approaches": [
+     {
+      "name": "Outcome-based impact measurement",
+      "summary": "Replace self-reported speed with metrics tied to merged, shipped code and spend.",
+      "detail": "Castile describes survey data where 84% feel more productive but roughly one in five can measure impact, and argues leaders need dashboards beyond lines of code [1]. LinkedIn's review system measures whether suggestions reach merged code rather than reactions or surveys [4].",
+      "sessions": [
+       "sf2026/presentation/feeling-faster-isnt-metric-measuring-ais-real-engineering-impact",
+       "newyork2026/presentation/high-signal-ai-code-review-adapts-your-codebase-scale"
+      ],
+      "quotes": [
+       {
+        "session": "sf2026/presentation/feeling-faster-isnt-metric-measuring-ais-real-engineering-impact",
+        "quote": "84% of developers said they feel more productive. Only about one in five can actually measure the impact."
+       },
+       {
+        "session": "newyork2026/presentation/high-signal-ai-code-review-adapts-your-codebase-scale",
+        "quote": "measuring whether suggestions are reflected in the final merged code rather than relying on reactions or surveys"
+       }
+      ]
+     },
+     {
+      "name": "Agentic review and verification gates",
+      "summary": "Move review, validation and quality enforcement into automated agents and pipeline gates.",
+      "detail": "LinkedIn describes multi-agent review with tiered customization and confidence filtering [4]; Qodo describes verification gates across planning, generation, CI and PRs [9]. Roblox describes an agentic SDLC with guardrails, reporting a 60% PR acceptance rate [5].",
+      "sessions": [
+       "newyork2026/presentation/high-signal-ai-code-review-adapts-your-codebase-scale",
+       "boston2026/presentation/prompt-prod-engineering-autonomous-sdlc-scale",
+       "boston2026/presentation/make-quality-executable-verification-gates-agentic-engineering-scale"
+      ],
+      "quotes": [
+       {
+        "session": "newyork2026/presentation/high-signal-ai-code-review-adapts-your-codebase-scale",
+        "quote": "Can AI keep up with AI without overwhelming developers with noise?"
+       },
+       {
+        "session": "boston2026/presentation/make-quality-executable-verification-gates-agentic-engineering-scale",
+        "quote": "verification gates can be embedded across planning, code generation, local review, CI pipelines, and pull requests"
+       },
+       {
+        "session": "boston2026/presentation/prompt-prod-engineering-autonomous-sdlc-scale",
+        "quote": "agentic guardrails that maintain architectural integrity across twenty years of institutional memory"
+       }
+      ]
+     },
+     {
+      "name": "Repo-specific context and standards",
+      "summary": "Encode unwritten architectural rules so agents and reviewers act on your codebase.",
+      "detail": "Neoteny AI describes surfacing a repo's unwritten rules because generic models never learned them, and notes PR acceptance rates have declined as AI contributions surged [2]. Qodo describes turning standards, repo knowledge and constraints into operational context [9].",
+      "sessions": [
+       "london2026/presentation/refreshing-stale-code-intelligence",
+       "boston2026/presentation/make-quality-executable-verification-gates-agentic-engineering-scale"
+      ],
+      "quotes": [
+       {
+        "session": "london2026/presentation/refreshing-stale-code-intelligence",
+        "quote": "every repository has its own unwritten rules, architectural constraints that live in the heads of your senior engineers"
+       },
+       {
+        "session": "boston2026/presentation/make-quality-executable-verification-gates-agentic-engineering-scale",
+        "quote": "transform engineering standards, repository knowledge, architectural constraints, security expectations, and review criteria into operational context"
+       }
+      ]
+     },
+     {
+      "name": "Orchestration and software factories",
+      "summary": "Scale agents behind a shared harness with gateways, sandboxes, policy and routing.",
+      "detail": "Omnigent's authors describe a meta-harness with a single model gateway, MCP servers, policy enforcement and sandboxes, noting the bottleneck shifts to people reviewing agent work [8]. OpenAI describes humans owning intent, architecture and release while agents execute and verify [6].",
+      "sessions": [
+       "sf2026/presentation/lessons-building-100m-product-six-weeks-openai",
+       "newyork2026/presentation/one-agent-software-factory-scaling-ai-coding-agents-across-your-org"
+      ],
+      "quotes": [
+       {
+        "session": "newyork2026/presentation/one-agent-software-factory-scaling-ai-coding-agents-across-your-org",
+        "quote": "the bottleneck shifts from the agents to the people reviewing their work"
+       },
+       {
+        "session": "sf2026/presentation/lessons-building-100m-product-six-weeks-openai",
+        "quote": "agents execute, verify, and retry while humans own intent, architecture, constraints, and release decisions"
+       }
+      ]
+     },
+     {
+      "name": "Engineer literacy and trust building",
+      "summary": "Build AI literacy, shared norms and guardrails before expanding automation.",
+      "detail": "Duolingo describes dogfooding, training and observability dashboards across 300+ engineers, then AI PR risk scoring and auto-approval of 10% of PRs, calling the work cultural rather than model tuning [10]. Kilo Code describes trust as a measurable signal and three failure points that kill it [12].",
+      "sessions": [
+       "london2026/presentation/teaching-engineers-trusting-ai-how-education-enabled-autonomous-code-review",
+       "boston2026/presentation/what-25-trillion-tokens-reveal-about-how-developers-actually-adopt-ai"
+      ],
+      "quotes": [
+       {
+        "session": "london2026/presentation/teaching-engineers-trusting-ai-how-education-enabled-autonomous-code-review",
+        "quote": "successful AI adoption would require deliberate learning — not just access to tools"
+       },
+       {
+        "session": "london2026/presentation/teaching-engineers-trusting-ai-how-education-enabled-autonomous-code-review",
+        "quote": "the real work wasn’t model tuning — it was cultural"
+       },
+       {
+        "session": "boston2026/presentation/what-25-trillion-tokens-reveal-about-how-developers-actually-adopt-ai",
+        "quote": "trust itself becomes a measurable signal you can design around"
+       }
+      ]
+     }
+    ],
+    "blind_spot": {
+     "question": "What happens to junior hiring and the review pipeline as agents absorb the work?",
+     "why": "Voss describes the reviewer bottleneck and its effect on hiring and the junior pipeline; Duolingo's gains rest on trained engineers [3][10].",
+     "sessions": [
+      "sf2026/presentation/product-engineering-when-code-costs-nothing-whats-next",
+      "london2026/presentation/teaching-engineers-trusting-ai-how-education-enabled-autonomous-code-review"
+     ]
+    },
+    "follow_ups": [
+     {
+      "lens": "staff",
+      "question": "How do we keep review quality and architectural standards intact as agents author more code?"
+     },
+     {
+      "lens": "architect",
+      "question": "Which verification gates and repo-context mechanisms should be platform infrastructure versus team-owned?"
+     }
+    ],
+    "evidence": [
+     "sf2026/presentation/feeling-faster-isnt-metric-measuring-ais-real-engineering-impact",
+     "london2026/presentation/refreshing-stale-code-intelligence",
+     "sf2026/presentation/product-engineering-when-code-costs-nothing-whats-next",
+     "newyork2026/presentation/high-signal-ai-code-review-adapts-your-codebase-scale",
+     "boston2026/presentation/prompt-prod-engineering-autonomous-sdlc-scale",
+     "sf2026/presentation/lessons-building-100m-product-six-weeks-openai",
+     "london2026/keynote/state-play-ai-coding-assistants",
+     "newyork2026/presentation/one-agent-software-factory-scaling-ai-coding-agents-across-your-org",
+     "boston2026/presentation/make-quality-executable-verification-gates-agentic-engineering-scale",
+     "london2026/presentation/teaching-engineers-trusting-ai-how-education-enabled-autonomous-code-review",
+     "newyork2026/presentation/code-abundant-confidence-scarce-what-1k-devs-say-about-coding-agents",
+     "boston2026/presentation/what-25-trillion-tokens-reveal-about-how-developers-actually-adopt-ai"
+    ],
+    "themes": [
+     {
+      "id": 6,
+      "count": 7
+     },
+     {
+      "id": 10,
+      "count": 3
+     },
+     {
+      "id": 12,
+      "count": 1
+     },
+     {
+      "id": 7,
+      "count": 1
+     }
+    ],
+    "latency_s": 4.62,
+    "diagnostics": {
+     "invalid_refs": 0,
+     "quotes": 12,
+     "quotes_rejected": 0
+    },
+    "prepared": true
+   }
+  },
+  {
+   "q": "How should hiring change when AI writes much of the code?",
+   "lens": "director",
+   "answer": {
+    "type": "answer",
+    "kind": "landscape",
+    "question": "How should hiring change when AI writes much of the code?",
+    "conference": null,
+    "lens": "director",
+    "covered": true,
+    "takeaway": "Hiring should shift from coding skill to verification, judgment, and AI-use literacy, since review and production safety now bind; the junior pipeline needs deliberate protection.",
+    "headline": "Hiring should shift from coding skill to verification, judgment, and AI-use literacy, since review and production safety now bind; the junior pipeline needs deliberate protection.",
+    "approaches": [
+     {
+      "name": "Redesign hiring signals for AI",
+      "summary": "Treat hiring as a measurement problem and rework each funnel stage for AI-distorted signals.",
+      "detail": "Nunn argues CVs, screening, tech tests, and system design answers are all polishable with AI, so teams should ask what each stage measures and what good AI use looks like there, accepting speed-versus-rigour trade-offs [2]. Bell describes leaders at AI-forward companies asking what makes a good agentic engineer and how to attract and vet them [12].",
+      "sessions": [
+       "london2026/presentation/rethinking-your-engineering-hiring-process-signals-ai-era",
+       "newyork2026/presentation/future-engineering-org"
+      ],
+      "quotes": [
+       {
+        "session": "london2026/presentation/rethinking-your-engineering-hiring-process-signals-ai-era",
+        "quote": "AI has distorted the signals we rely on to hire engineers."
+       },
+       {
+        "session": "newyork2026/presentation/future-engineering-org",
+        "quote": "What makes a good agentic engineer, how do we attract and vet the best of them"
+       }
+      ]
+     },
+     {
+      "name": "Hire for verification and judgment",
+      "summary": "As authoring shrinks, value moves to reviewing, verifying, and operating what agents produce.",
+      "detail": "Voss describes review as the bottleneck at roughly 400 lines an hour and says the change reshapes hiring and the junior pipeline [1]. The Sonar survey describes 76% generating AI code faster than they can verify it, with the edge going to teams that guide agents and verify changes [4][7]. Van Kloeten argues reviewing code you did not write is harder than writing it, pushing review toward runnable behaviour tests [5], and Singh describes the bottleneck shifting from writing code to operating it safely [8].",
+      "sessions": [
+       "sf2026/presentation/product-engineering-when-code-costs-nothing-whats-next",
+       "newyork2026/presentation/code-abundant-confidence-scarce-what-1k-devs-say-about-coding-agents",
+       "sf2026/presentation/you-cant-read-code-anymore-verifying-software-age-ai",
+       "sf2026/presentation/code-abundant-confidence-scarce-what-1k-devs-say-about-coding-agents",
+       "sf2026/presentation/when-everyone-can-code-who-owns-production"
+      ],
+      "quotes": [
+       {
+        "session": "sf2026/presentation/product-engineering-when-code-costs-nothing-whats-next",
+        "quote": "what the change does to hiring and to the junior pipeline"
+       },
+       {
+        "session": "sf2026/presentation/you-cant-read-code-anymore-verifying-software-age-ai",
+        "quote": "reviewing code you didn't write is much harder than writing it yourself"
+       },
+       {
+        "session": "sf2026/presentation/when-everyone-can-code-who-owns-production",
+        "quote": "the bottleneck increasingly shifts from writing code to operating it safely"
+       }
+      ]
+     },
+     {
+      "name": "Protect and rebuild the junior pipeline",
+      "summary": "Juniors are harder to hire and arrive weaker at debugging, so entry-level hiring needs rethinking.",
+      "detail": "Voss flags the junior pipeline as a hiring question leaders must decide on [1]. The frontend panel describes juniors as harder to hire and measurably worse at debugging, and asks what happens to expertise when AI can scaffold an app [6]. Bell describes the future of junior developers as an open question for orgs going agent-first [12].",
+      "sessions": [
+       "sf2026/presentation/product-engineering-when-code-costs-nothing-whats-next",
+       "london2026/presentation/panel-who-builds-frontend-now-and-what-breaks-when-they-do",
+       "newyork2026/presentation/future-engineering-org"
+      ],
+      "quotes": [
+       {
+        "session": "london2026/presentation/panel-who-builds-frontend-now-and-what-breaks-when-they-do",
+        "quote": "Your juniors are getting harder to hire and the ones you do hire are measurably worse at debugging."
+       },
+       {
+        "session": "newyork2026/presentation/future-engineering-org",
+        "quote": "what’s the future for junior developers?"
+       }
+      ]
+     },
+     {
+      "name": "Grow AI literacy before autonomy",
+      "summary": "Deliberate education and shared norms are groundwork for trusting engineers with high-stakes AI workflows.",
+      "detail": "Deitke describes scaling AI usage across 300+ engineers through dogfooding, training, office hours, and observability dashboards, building literacy and shared norms before introducing autonomous review [10]. That suggests hiring and onboarding should assess and teach AI-use norms, not just tool access.",
+      "sessions": [
+       "london2026/presentation/teaching-engineers-trusting-ai-how-education-enabled-autonomous-code-review"
+      ],
+      "quotes": [
+       {
+        "session": "london2026/presentation/teaching-engineers-trusting-ai-how-education-enabled-autonomous-code-review",
+        "quote": "successful AI adoption would require deliberate learning — not just access to tools"
+       }
+      ]
+     }
+    ],
+    "blind_spot": {
+     "question": "Do you need fewer engineers, or the same headcount redeployed to review and operations?",
+     "why": "Voss describes 741% more code but only 30% more software shipping, with review as the constraint [1]; Singh describes operations as the new bottleneck [8].",
+     "sessions": [
+      "sf2026/presentation/product-engineering-when-code-costs-nothing-whats-next",
+      "sf2026/presentation/when-everyone-can-code-who-owns-production"
+     ]
+    },
+    "follow_ups": [
+     {
+      "lens": "staff",
+      "question": "How do we assess verification and debugging skill in interviews without relying on polishable take-homes?"
+     },
+     {
+      "lens": "architect",
+      "question": "What repo-specific rules and guardrails must new hires learn before they can review agent output?"
+     }
+    ],
+    "evidence": [
+     "sf2026/presentation/product-engineering-when-code-costs-nothing-whats-next",
+     "london2026/presentation/rethinking-your-engineering-hiring-process-signals-ai-era",
+     "london2026/presentation/refreshing-stale-code-intelligence",
+     "newyork2026/presentation/code-abundant-confidence-scarce-what-1k-devs-say-about-coding-agents",
+     "sf2026/presentation/you-cant-read-code-anymore-verifying-software-age-ai",
+     "london2026/presentation/panel-who-builds-frontend-now-and-what-breaks-when-they-do",
+     "sf2026/presentation/code-abundant-confidence-scarce-what-1k-devs-say-about-coding-agents",
+     "sf2026/presentation/when-everyone-can-code-who-owns-production",
+     "newyork2026/presentation/high-signal-ai-code-review-adapts-your-codebase-scale",
+     "london2026/presentation/teaching-engineers-trusting-ai-how-education-enabled-autonomous-code-review",
+     "sf2026/presentation/no-more-small-systems-how-ai-may-bring-large-system-problems-everyone",
+     "newyork2026/presentation/future-engineering-org"
+    ],
+    "themes": [
+     {
+      "id": 6,
+      "count": 5
+     },
+     {
+      "id": 12,
+      "count": 4
+     },
+     {
+      "id": 11,
+      "count": 1
+     },
+     {
+      "id": 28,
+      "count": 1
+     },
+     {
+      "id": 19,
+      "count": 1
+     }
+    ],
+    "latency_s": 4.48,
+    "diagnostics": {
+     "invalid_refs": 0,
+     "quotes": 8,
+     "quotes_rejected": 0
+    },
+    "prepared": true
+   }
+  },
+  {
+   "q": "Any speakers from OpenAI?",
+   "lens": "staff",
+   "answer": {
+    "type": "answer",
+    "kind": "lookup",
+    "question": "Any speakers from OpenAI?",
+    "conference": null,
+    "text": "**6 speakers from OpenAI** across the four programs, in 6 talks.\n\n- **Martin Spier**, ChatGPT Performance @OpenAI, Engineering Leader, AI and Cloud Infrastructure, Platform Engineering, Performance and Reliability, Ex-Netflix.\n  - \"Keeping ChatGPT Fast as AI Development Accelerates\" (QCon AI Boston)\n- **Vinoth Govindarajan**, Member of Technical Staff @OpenAI, Co-Author of \"Engineering Lakehouses with Open Table Formats\" and Writes The Agent Stack\n  - \"The Agent Harness: Control Planes, Invariants, and Approval Boundaries for Production AI Agents\" (QCon AI Boston)\n- **Mouli Mukherjee**, Engineering Manager @OpenAI\n  - \"Building a Data Platform with AI\" (QCon San Francisco)\n- **Brian Yang**, Member of Technical Staff @OpenAI\n  - \"Lessons from Building a $100M Product in Six Weeks at OpenAI\" (QCon San Francisco)\n- **Nancy Wang**, Cyber Products @OpenAI, Founded and Scaled AWS Data Protection, Previously @1Password, @Rubrik and @Google\n  - \"When Software Becomes a User: Identity and Authorization for Agents in Production\" (QCon AI New York)\n- **Jason Zhou**, Digital Natives GTM @OpenAI, Previously GM & Chief Customer Officer @Pryon\n  - \"How AI Reshapes Organizations: Lessons from Enterprise Adoption\" (QCon AI New York)",
+    "sessions": [
+     "boston2026/keynote/keeping-chatgpt-fast-ai-development-accelerates",
+     "boston2026/presentation/agent-harness-control-planes-invariants-and-approval-boundaries-production",
+     "sf2026/presentation/building-data-platform-ai",
+     "sf2026/presentation/lessons-building-100m-product-six-weeks-openai",
+     "newyork2026/keynote/when-software-becomes-user-identity-and-authorization-agents-production",
+     "newyork2026/presentation/how-ai-reshapes-organizations-lessons-enterprise-adoption"
+    ],
+    "mentions": {},
+    "tool_calls": [
+     {
+      "name": "find_company_speakers",
+      "args": {
+       "company": "OpenAI",
+       "conference": ""
+      }
+     }
+    ],
+    "latency_s": 0.02,
+    "prepared": true
+   }
+  },
+  {
+   "q": "Which companies have the most speakers?",
+   "lens": "staff",
+   "answer": {
+    "type": "answer",
+    "kind": "lookup",
+    "question": "Which companies have the most speakers?",
+    "conference": null,
+    "text": "Speakers come from **172 companies and other organizations** across the four programs. This counts people, not talks: someone who spoke twice counts once.\n\n- **Netflix** — 15 speakers (London 3, San Francisco 11, New York 2)\n- **Google** — 12 speakers (London 1, San Francisco 3, New York 8)\n- **Databricks** — 7 speakers (San Francisco 5, New York 2)\n- **LinkedIn** — 7 speakers (London 1, Boston 2, San Francisco 3, New York 2)\n- **DoorDash** — 6 speakers (Boston 4, New York 2)\n- **OpenAI** — 6 speakers (Boston 2, San Francisco 2, New York 2)\n- **Spotify** — 5 speakers (London 4, Boston 1)\n- **Datadog** — 4 speakers (San Francisco 2, New York 2)\n- **Lucidic AI** — 4 speakers (San Francisco 4)\n- **Antithesis** — 3 speakers (London 1, San Francisco 2)\n- **Baseten** — 3 speakers (New York 3)\n- **BBC** — 3 speakers (London 3)\n- **BlackRock** — 3 speakers (San Francisco 2, New York 1)\n- **Freshworks** — 3 speakers (San Francisco 2, New York 1)\n- **Intuit** — 3 speakers (New York 3)\n- **JPMorganChase** — 3 speakers (London 2, Boston 1)\n- **Klaviyo** — 3 speakers (Boston 3)\n- **Microsoft** — 3 speakers (Boston 1, New York 2)\n- **Nubank** — 3 speakers (London 1, San Francisco 2)\n- **Pinterest** — 3 speakers (San Francisco 1, New York 2)\n- **Roblox** — 3 speakers (Boston 1, San Francisco 2)\n- **Sonar** — 3 speakers (San Francisco 3, New York 1)\n- **Tessl** — 3 speakers (London 2, New York 1)\n\n**2 speakers each (26):** Airbnb, Anthropic, Apollo GraphQL, Apple, Booking.com, Cisco, Columbia University, Dynatrace, Equal Experts, Form3, Forter, Gearset, Graphwise, Honeycomb, IBM, Imprint, Meta, monday.com, Morgan Stanley, Parasail, Spritely Institute, Thoughtworks, TuxCare, Walmart, Yugabyte, Zoox\n\n**1 speaker each (123):** 3T Software Labs, Adobe, Aletyx, Amazon, Arize AI, Arklex.ai, ASOS.com, Atomic, Aviator, Azul Systems, Barndoor AI, Barndoor Automations, BBVA, Blackbaud, Bravely, Braze, Broadcom, Capital Group, Carta, CAST Software, CCP Games, Cerebras, CERN, Clay, CloudZero, Confluent, Conflux, ControlPlane, Crunchyroll, CWI, Dataiku, Dell, Doubleword, DuckDuckGo, Duolingo, eBay, Edera, Elastic, Endor Labs, Enova, ETH Zürich, Evaro, Fresha, GitKraken, Grafana Labs, Groundcover, Harness, Harvey, Headroom Labs, Hud, Imperial College London, ING, Islo, Isovalent, Juspay, Just Eat Takeaway, Kilo Code, King's College London, Kong, LangChain, LaunchDarkly, Level 250, Linvest21, Luciq, Mad Labs, Momento, MongoDB, Monzo, Negroni Venture Studios, Neo4j, Neoteny AI, Netlify, Nile, Nivenly Foundation, NovioQ, Nutrient, OpenHands, Orkes, Paper Compute Co, Parallax, Personio, Photon, Pleo, Polar Signals, Polars, Qodo, Quotient, Red Hat, Reddit, Redis, RelationalAI, Render, Ro, Runpod, SCI Semiconductor, SeatGeek, SecurEnds, SemiAnalysis, Snapchat, Snowflake, SoftServe, SpiralDB, Sword Health, Tacnode, tansu.io, Tesco, Thetaris GmbH, Together AI, TOTVS, TrueLayer, Twilio, Uber, Unblocked, Unikraft, University of Victoria, Valkey, Ververica, Vijil.ai, WaveMaker, Wise, Zillow, zipline.ai, Zocdoc\n\nEmployers come from speakers' job titles; 18 speakers name none.",
+    "sessions": [],
+    "mentions": {},
+    "tool_calls": [
+     {
+      "name": "rank_companies",
+      "args": {
+       "conference": ""
+      }
+     }
+    ],
+    "latency_s": 0.01,
+    "prepared": true
+   }
+  },
+  {
+   "q": "Any speakers from OpenAI?",
+   "lens": "architect",
+   "answer": {
+    "type": "answer",
+    "kind": "lookup",
+    "question": "Any speakers from OpenAI?",
+    "conference": null,
+    "text": "**6 speakers from OpenAI** across the four programs, in 6 talks.\n\n- **Martin Spier**, ChatGPT Performance @OpenAI, Engineering Leader, AI and Cloud Infrastructure, Platform Engineering, Performance and Reliability, Ex-Netflix.\n  - \"Keeping ChatGPT Fast as AI Development Accelerates\" (QCon AI Boston)\n- **Vinoth Govindarajan**, Member of Technical Staff @OpenAI, Co-Author of \"Engineering Lakehouses with Open Table Formats\" and Writes The Agent Stack\n  - \"The Agent Harness: Control Planes, Invariants, and Approval Boundaries for Production AI Agents\" (QCon AI Boston)\n- **Mouli Mukherjee**, Engineering Manager @OpenAI\n  - \"Building a Data Platform with AI\" (QCon San Francisco)\n- **Brian Yang**, Member of Technical Staff @OpenAI\n  - \"Lessons from Building a $100M Product in Six Weeks at OpenAI\" (QCon San Francisco)\n- **Nancy Wang**, Cyber Products @OpenAI, Founded and Scaled AWS Data Protection, Previously @1Password, @Rubrik and @Google\n  - \"When Software Becomes a User: Identity and Authorization for Agents in Production\" (QCon AI New York)\n- **Jason Zhou**, Digital Natives GTM @OpenAI, Previously GM & Chief Customer Officer @Pryon\n  - \"How AI Reshapes Organizations: Lessons from Enterprise Adoption\" (QCon AI New York)",
+    "sessions": [
+     "boston2026/keynote/keeping-chatgpt-fast-ai-development-accelerates",
+     "boston2026/presentation/agent-harness-control-planes-invariants-and-approval-boundaries-production",
+     "sf2026/presentation/building-data-platform-ai",
+     "sf2026/presentation/lessons-building-100m-product-six-weeks-openai",
+     "newyork2026/keynote/when-software-becomes-user-identity-and-authorization-agents-production",
+     "newyork2026/presentation/how-ai-reshapes-organizations-lessons-enterprise-adoption"
+    ],
+    "mentions": {},
+    "tool_calls": [
+     {
+      "name": "find_company_speakers",
+      "args": {
+       "company": "OpenAI",
+       "conference": ""
+      }
+     }
+    ],
+    "latency_s": 0.02,
+    "prepared": true
+   }
+  },
+  {
+   "q": "Which companies have the most speakers?",
+   "lens": "architect",
+   "answer": {
+    "type": "answer",
+    "kind": "lookup",
+    "question": "Which companies have the most speakers?",
+    "conference": null,
+    "text": "Speakers come from **172 companies and other organizations** across the four programs. This counts people, not talks: someone who spoke twice counts once.\n\n- **Netflix** — 15 speakers (London 3, San Francisco 11, New York 2)\n- **Google** — 12 speakers (London 1, San Francisco 3, New York 8)\n- **Databricks** — 7 speakers (San Francisco 5, New York 2)\n- **LinkedIn** — 7 speakers (London 1, Boston 2, San Francisco 3, New York 2)\n- **DoorDash** — 6 speakers (Boston 4, New York 2)\n- **OpenAI** — 6 speakers (Boston 2, San Francisco 2, New York 2)\n- **Spotify** — 5 speakers (London 4, Boston 1)\n- **Datadog** — 4 speakers (San Francisco 2, New York 2)\n- **Lucidic AI** — 4 speakers (San Francisco 4)\n- **Antithesis** — 3 speakers (London 1, San Francisco 2)\n- **Baseten** — 3 speakers (New York 3)\n- **BBC** — 3 speakers (London 3)\n- **BlackRock** — 3 speakers (San Francisco 2, New York 1)\n- **Freshworks** — 3 speakers (San Francisco 2, New York 1)\n- **Intuit** — 3 speakers (New York 3)\n- **JPMorganChase** — 3 speakers (London 2, Boston 1)\n- **Klaviyo** — 3 speakers (Boston 3)\n- **Microsoft** — 3 speakers (Boston 1, New York 2)\n- **Nubank** — 3 speakers (London 1, San Francisco 2)\n- **Pinterest** — 3 speakers (San Francisco 1, New York 2)\n- **Roblox** — 3 speakers (Boston 1, San Francisco 2)\n- **Sonar** — 3 speakers (San Francisco 3, New York 1)\n- **Tessl** — 3 speakers (London 2, New York 1)\n\n**2 speakers each (26):** Airbnb, Anthropic, Apollo GraphQL, Apple, Booking.com, Cisco, Columbia University, Dynatrace, Equal Experts, Form3, Forter, Gearset, Graphwise, Honeycomb, IBM, Imprint, Meta, monday.com, Morgan Stanley, Parasail, Spritely Institute, Thoughtworks, TuxCare, Walmart, Yugabyte, Zoox\n\n**1 speaker each (123):** 3T Software Labs, Adobe, Aletyx, Amazon, Arize AI, Arklex.ai, ASOS.com, Atomic, Aviator, Azul Systems, Barndoor AI, Barndoor Automations, BBVA, Blackbaud, Bravely, Braze, Broadcom, Capital Group, Carta, CAST Software, CCP Games, Cerebras, CERN, Clay, CloudZero, Confluent, Conflux, ControlPlane, Crunchyroll, CWI, Dataiku, Dell, Doubleword, DuckDuckGo, Duolingo, eBay, Edera, Elastic, Endor Labs, Enova, ETH Zürich, Evaro, Fresha, GitKraken, Grafana Labs, Groundcover, Harness, Harvey, Headroom Labs, Hud, Imperial College London, ING, Islo, Isovalent, Juspay, Just Eat Takeaway, Kilo Code, King's College London, Kong, LangChain, LaunchDarkly, Level 250, Linvest21, Luciq, Mad Labs, Momento, MongoDB, Monzo, Negroni Venture Studios, Neo4j, Neoteny AI, Netlify, Nile, Nivenly Foundation, NovioQ, Nutrient, OpenHands, Orkes, Paper Compute Co, Parallax, Personio, Photon, Pleo, Polar Signals, Polars, Qodo, Quotient, Red Hat, Reddit, Redis, RelationalAI, Render, Ro, Runpod, SCI Semiconductor, SeatGeek, SecurEnds, SemiAnalysis, Snapchat, Snowflake, SoftServe, SpiralDB, Sword Health, Tacnode, tansu.io, Tesco, Thetaris GmbH, Together AI, TOTVS, TrueLayer, Twilio, Uber, Unblocked, Unikraft, University of Victoria, Valkey, Ververica, Vijil.ai, WaveMaker, Wise, Zillow, zipline.ai, Zocdoc\n\nEmployers come from speakers' job titles; 18 speakers name none.",
+    "sessions": [],
+    "mentions": {},
+    "tool_calls": [
+     {
+      "name": "rank_companies",
+      "args": {
+       "conference": ""
+      }
+     }
+    ],
+    "latency_s": 0.01,
+    "prepared": true
+   }
+  },
+  {
+   "q": "Any speakers from OpenAI?",
+   "lens": "director",
+   "answer": {
+    "type": "answer",
+    "kind": "lookup",
+    "question": "Any speakers from OpenAI?",
+    "conference": null,
+    "text": "**6 speakers from OpenAI** across the four programs, in 6 talks.\n\n- **Martin Spier**, ChatGPT Performance @OpenAI, Engineering Leader, AI and Cloud Infrastructure, Platform Engineering, Performance and Reliability, Ex-Netflix.\n  - \"Keeping ChatGPT Fast as AI Development Accelerates\" (QCon AI Boston)\n- **Vinoth Govindarajan**, Member of Technical Staff @OpenAI, Co-Author of \"Engineering Lakehouses with Open Table Formats\" and Writes The Agent Stack\n  - \"The Agent Harness: Control Planes, Invariants, and Approval Boundaries for Production AI Agents\" (QCon AI Boston)\n- **Mouli Mukherjee**, Engineering Manager @OpenAI\n  - \"Building a Data Platform with AI\" (QCon San Francisco)\n- **Brian Yang**, Member of Technical Staff @OpenAI\n  - \"Lessons from Building a $100M Product in Six Weeks at OpenAI\" (QCon San Francisco)\n- **Nancy Wang**, Cyber Products @OpenAI, Founded and Scaled AWS Data Protection, Previously @1Password, @Rubrik and @Google\n  - \"When Software Becomes a User: Identity and Authorization for Agents in Production\" (QCon AI New York)\n- **Jason Zhou**, Digital Natives GTM @OpenAI, Previously GM & Chief Customer Officer @Pryon\n  - \"How AI Reshapes Organizations: Lessons from Enterprise Adoption\" (QCon AI New York)",
+    "sessions": [
+     "boston2026/keynote/keeping-chatgpt-fast-ai-development-accelerates",
+     "boston2026/presentation/agent-harness-control-planes-invariants-and-approval-boundaries-production",
+     "sf2026/presentation/building-data-platform-ai",
+     "sf2026/presentation/lessons-building-100m-product-six-weeks-openai",
+     "newyork2026/keynote/when-software-becomes-user-identity-and-authorization-agents-production",
+     "newyork2026/presentation/how-ai-reshapes-organizations-lessons-enterprise-adoption"
+    ],
+    "mentions": {},
+    "tool_calls": [
+     {
+      "name": "find_company_speakers",
+      "args": {
+       "company": "OpenAI",
+       "conference": ""
+      }
+     }
+    ],
+    "latency_s": 0.02,
+    "prepared": true
+   }
+  },
+  {
+   "q": "Which companies have the most speakers?",
+   "lens": "director",
+   "answer": {
+    "type": "answer",
+    "kind": "lookup",
+    "question": "Which companies have the most speakers?",
+    "conference": null,
+    "text": "Speakers come from **172 companies and other organizations** across the four programs. This counts people, not talks: someone who spoke twice counts once.\n\n- **Netflix** — 15 speakers (London 3, San Francisco 11, New York 2)\n- **Google** — 12 speakers (London 1, San Francisco 3, New York 8)\n- **Databricks** — 7 speakers (San Francisco 5, New York 2)\n- **LinkedIn** — 7 speakers (London 1, Boston 2, San Francisco 3, New York 2)\n- **DoorDash** — 6 speakers (Boston 4, New York 2)\n- **OpenAI** — 6 speakers (Boston 2, San Francisco 2, New York 2)\n- **Spotify** — 5 speakers (London 4, Boston 1)\n- **Datadog** — 4 speakers (San Francisco 2, New York 2)\n- **Lucidic AI** — 4 speakers (San Francisco 4)\n- **Antithesis** — 3 speakers (London 1, San Francisco 2)\n- **Baseten** — 3 speakers (New York 3)\n- **BBC** — 3 speakers (London 3)\n- **BlackRock** — 3 speakers (San Francisco 2, New York 1)\n- **Freshworks** — 3 speakers (San Francisco 2, New York 1)\n- **Intuit** — 3 speakers (New York 3)\n- **JPMorganChase** — 3 speakers (London 2, Boston 1)\n- **Klaviyo** — 3 speakers (Boston 3)\n- **Microsoft** — 3 speakers (Boston 1, New York 2)\n- **Nubank** — 3 speakers (London 1, San Francisco 2)\n- **Pinterest** — 3 speakers (San Francisco 1, New York 2)\n- **Roblox** — 3 speakers (Boston 1, San Francisco 2)\n- **Sonar** — 3 speakers (San Francisco 3, New York 1)\n- **Tessl** — 3 speakers (London 2, New York 1)\n\n**2 speakers each (26):** Airbnb, Anthropic, Apollo GraphQL, Apple, Booking.com, Cisco, Columbia University, Dynatrace, Equal Experts, Form3, Forter, Gearset, Graphwise, Honeycomb, IBM, Imprint, Meta, monday.com, Morgan Stanley, Parasail, Spritely Institute, Thoughtworks, TuxCare, Walmart, Yugabyte, Zoox\n\n**1 speaker each (123):** 3T Software Labs, Adobe, Aletyx, Amazon, Arize AI, Arklex.ai, ASOS.com, Atomic, Aviator, Azul Systems, Barndoor AI, Barndoor Automations, BBVA, Blackbaud, Bravely, Braze, Broadcom, Capital Group, Carta, CAST Software, CCP Games, Cerebras, CERN, Clay, CloudZero, Confluent, Conflux, ControlPlane, Crunchyroll, CWI, Dataiku, Dell, Doubleword, DuckDuckGo, Duolingo, eBay, Edera, Elastic, Endor Labs, Enova, ETH Zürich, Evaro, Fresha, GitKraken, Grafana Labs, Groundcover, Harness, Harvey, Headroom Labs, Hud, Imperial College London, ING, Islo, Isovalent, Juspay, Just Eat Takeaway, Kilo Code, King's College London, Kong, LangChain, LaunchDarkly, Level 250, Linvest21, Luciq, Mad Labs, Momento, MongoDB, Monzo, Negroni Venture Studios, Neo4j, Neoteny AI, Netlify, Nile, Nivenly Foundation, NovioQ, Nutrient, OpenHands, Orkes, Paper Compute Co, Parallax, Personio, Photon, Pleo, Polar Signals, Polars, Qodo, Quotient, Red Hat, Reddit, Redis, RelationalAI, Render, Ro, Runpod, SCI Semiconductor, SeatGeek, SecurEnds, SemiAnalysis, Snapchat, Snowflake, SoftServe, SpiralDB, Sword Health, Tacnode, tansu.io, Tesco, Thetaris GmbH, Together AI, TOTVS, TrueLayer, Twilio, Uber, Unblocked, Unikraft, University of Victoria, Valkey, Ververica, Vijil.ai, WaveMaker, Wise, Zillow, zipline.ai, Zocdoc\n\nEmployers come from speakers' job titles; 18 speakers name none.",
+    "sessions": [],
+    "mentions": {},
+    "tool_calls": [
+     {
+      "name": "rank_companies",
+      "args": {
+       "conference": ""
+      }
+     }
+    ],
+    "latency_s": 0.01,
+    "prepared": true
+   }
+  },
+  {
+   "q": "How many talks mention Kubernetes?",
+   "lens": "staff",
+   "answer": {
+    "type": "answer",
+    "kind": "lookup",
+    "question": "How many talks mention Kubernetes?",
+    "conference": null,
+    "text": "11 talks mention Kubernetes across the programs:\n\n- **QCon London (4):** \"Enchant Your AI and APIs with eBPF Magic 🪄\", \"Exploding GPUs\", \"How To Run on Three Clouds at Once, and When Not To\", \"Shielding the Core: Architecting Resilience with Multi-Layer Defenses\"\n- **QCon SF (4):** \"Building Ultrafast LLM Inference at Scale: Disaggregated Inference across GPUs and Cerebras WSEs\", \"Efficient GPU Agents: Infra for Autonomous LLM Perf Optimization\", \"How LinkedIn Runs Compute: Self-Managed Kubernetes on 500,000+ Bare-Metal Servers\", \"Notes From 300 Installs Inside Someone Else's Cloud\"\n- **QCon AI New York (3):** \"Building Pinterest's VLM Serving Stack on NVIDIA Dynamo\", \"Inside LinkedIn's Kubernetes Ops Agent: Skills, Tools, and Guardrails\", \"Session-Tenant Compute & Sandbox Density with AX & Substrate\"\n\nThe QCon AI Boston program has no sessions mentioning Kubernetes.",
+    "sessions": [
+     "sf2026/presentation/building-ultrafast-llm-inference-scale-disaggregated-inference-across-gpus-and",
+     "sf2026/presentation/efficient-gpu-agents-infra-autonomous-llm-perf-optimization",
+     "sf2026/presentation/how-linkedin-runs-compute-self-managed-kubernetes-500000-bare-metal-servers",
+     "sf2026/presentation/notes-300-installs-inside-someone-elses-cloud",
+     "london2026/presentation/enchant-your-ai-and-apis-ebpf-magic",
+     "london2026/presentation/exploding-gpus",
+     "london2026/presentation/how-run-three-clouds-once-and-when-not",
+     "london2026/presentation/shielding-core-architecting-resilience-multi-layer-defenses",
+     "newyork2026/presentation/building-pinterests-vlm-serving-stack-nvidia-dynamo",
+     "newyork2026/presentation/inside-linkedins-kubernetes-ops-agent-skills-tools-and-guardrails",
+     "newyork2026/presentation/session-tenant-compute-sandbox-density-ax-substrate"
+    ],
+    "mentions": {
+     "sf2026/presentation/building-ultrafast-llm-inference-scale-disaggregated-inference-across-gpus-and": {
+      "where": "abstract",
+      "strength": 1,
+      "match": null,
+      "quote": [
+       "For engineers who build ",
+       "Kubernetes",
+       " platforms, schedulers, control planes, and distributed services, this is a practical look at how those skills…"
+      ],
+      "topic": null
+     },
+     "sf2026/presentation/efficient-gpu-agents-infra-autonomous-llm-perf-optimization": {
+      "where": "abstract",
+      "strength": 1,
+      "match": null,
+      "quote": [
+       "Parasail serves open-weight LLMs on distributed clusters of GPUs managed by ",
+       "Kubernetes",
+       "."
+      ],
+      "topic": null
+     },
+     "sf2026/presentation/how-linkedin-runs-compute-self-managed-kubernetes-500000-bare-metal-servers": {
+      "where": "title",
+      "strength": 3,
+      "match": "Kubernetes",
+      "quote": null,
+      "topic": null
+     },
+     "sf2026/presentation/notes-300-installs-inside-someone-elses-cloud": {
+      "where": "abstract",
+      "strength": 1,
+      "match": null,
+      "quote": [
+       "…it, so I've watched this architecture meet a few hundred different production ",
+       "Kubernetes",
+       " environments and I've kept notes on what went wrong."
+      ],
+      "topic": null
+     },
+     "london2026/presentation/enchant-your-ai-and-apis-ebpf-magic": {
+      "where": "abstract",
+      "strength": 1,
+      "match": null,
+      "quote": [
+       "…utilise the power of Open Source, eBPF and some of the powers of ",
+       "Kubernetes",
+       ", to demonstrate that we can now add features to existing application…"
+      ],
+      "topic": null
+     },
+     "london2026/presentation/exploding-gpus": {
+      "where": "abstract",
+      "strength": 2,
+      "match": null,
+      "quote": [
+       "AI workloads on ",
+       "Kubernetes",
+       " inherit every cloud native vulnerability."
+      ],
+      "topic": null
+     },
+     "london2026/presentation/how-run-three-clouds-once-and-when-not": {
+      "where": "topic",
+      "strength": 1,
+      "match": null,
+      "quote": null,
+      "topic": "Kubernetes"
+     },
+     "london2026/presentation/shielding-core-architecting-resilience-multi-layer-defenses": {
+      "where": "abstract",
+      "strength": 1,
+      "match": null,
+      "quote": [
+       "Deeper in the stack, ",
+       "Kubernetes",
+       "-native networking policies and platform controls help contain failures and protect service boundaries."
+      ],
+      "topic": null
+     },
+     "newyork2026/presentation/building-pinterests-vlm-serving-stack-nvidia-dynamo": {
+      "where": "abstract",
+      "strength": 1,
+      "match": null,
+      "quote": [
+       "…Grove , which can leverage Volcano for consolidated, topology-aware ",
+       "Kubernetes",
+       " scheduling; and the AI Configurator , an evaluation platform that…"
+      ],
+      "topic": null
+     },
+     "newyork2026/presentation/inside-linkedins-kubernetes-ops-agent-skills-tools-and-guardrails": {
+      "where": "title",
+      "strength": 3,
+      "match": "Kubernetes",
+      "quote": null,
+      "topic": null
+     },
+     "newyork2026/presentation/session-tenant-compute-sandbox-density-ax-substrate": {
+      "where": "abstract",
+      "strength": 2,
+      "match": null,
+      "quote": [
+       "When teams move those same harnesses into production on ",
+       "Kubernetes",
+       ", standard web and ML serving patterns break down."
+      ],
+      "topic": null
+     }
+    },
+    "tool_calls": [
+     {
+      "name": "aggregate_sessions",
+      "args": {
+       "group_by": "conference",
+       "text": "Kubernetes"
+      }
+     }
+    ],
+    "latency_s": 4.34,
+    "prepared": true
+   }
+  },
+  {
+   "q": "Who spoke at more than one conference?",
+   "lens": "staff",
+   "answer": {
+    "type": "answer",
+    "kind": "lookup",
+    "question": "Who spoke at more than one conference?",
+    "conference": null,
+    "text": "Fourteen speakers appear at more than one conference (296 distinct speakers in total across the four programs).\n\n- **Meryem Arik** — QCon London, QCon AI Boston, QCon AI New York (3 talks): \"Async Agents in Production: Failure Modes and Fixes\", \"A Few Predicted Talks From QConAI 2030\", \"The Software Factory: How a Swarm of Open Models Can Out-Code the Frontier\"\n- **Brandon Waselnuk** — QCon London, QCon AI Boston, QCon San Francisco (3 talks): \"Context Engineering: Building the Knowledge Engine AI Agents Need\", \"Building the Context Engine AI Agents Need\", \"Your Agents Lack Context: Here's How to Fix 'You're absolutely right!'\"\n- **Manju Rajashekhar** — QCon AI Boston, QCon San Francisco: \"The Harness Is the New Operating System\", \"Actors for Agents: Patterns for Production AI\"\n- **Mallika Rao** — QCon AI Boston, QCon San Francisco: \"Adaptive Recommenders in the Real World: Inference, Evals, and System Design\", \"Adaptive Systems in Production: What Recommendation Systems Can Teach Us About Agents\"\n- **Jatin Aneja** — QCon London, QCon AI Boston: \"Building an AI Gateway Without Frameworks: One Platform, Many Agents\", \"From Hype to Habit: Conquering AI Adoption at Zoox\"\n- **Laura Savino** — QCon London, QCon San Francisco: \"Learning Out Loud (Under Near-Existential Pressure)\" at both\n- **Anirban Chatterjee** — QCon San Francisco, QCon AI New York: \"Code is abundant, Confidence is Scarce: What 1K Devs Say about Coding with Agents\" at both\n- **Rajat Shah** — QCon San Francisco, QCon AI New York: \"Failing in Layers: Lessons from Rebuilding Netflix's ML Serving Platform\", \"One Infrastructure, Every Model: How Netflix Scales ML & GenAI\"\n- **Ronak Nathani** — QCon San Francisco, QCon AI New York: \"How LinkedIn Runs Compute: Self-Managed Kubernetes on 500,000+ Bare-Metal Servers\", \"Inside LinkedIn's Kubernetes Ops Agent: Skills, Tools, and Guardrails\"\n- **Liz Fong-Jones** — QCon San Francisco, QCon AI New York: \"Making Production Legible to Agents: Lessons From Building an Observability MCP\", \"Reflections on the 2x Initiative at Honeycomb\"\n- **Sarah Deitke** — QCon London, QCon San Francisco: \"Teaching Engineers, Trusting AI: How Education Enabled Autonomous Code Review\", \"No New Backend: The API Layer Behind 800+ Agent-Built Apps at Duolingo\"\n- **Joy Ebertz** — QCon London, QCon San Francisco: \"All Tech Debt is NOT Created Equal\", \"Transitioning From a Startup to a Mature Platform\"\n- **Lee Faus** — QCon San Francisco, QCon AI New York: \"Wait, You're Still Doing PRs?\" at both\n- **Nathen Harvey** — QCon London, QCon AI New York: \"AI is an Amplifier: Scale High Performance, Not Dysfunction\", \"Building in the AI-First World: Scale Brilliance, Not Bottlenecks\"",
+    "sessions": [
+     "boston2026/keynote/few-predicted-talks-qconai-2030",
+     "newyork2026/presentation/software-factory-how-swarm-open-models-can-out-code-frontier",
+     "london2026/presentation/async-agents-production-failure-modes-and-fixes",
+     "boston2026/presentation/building-context-engine-ai-agents-need",
+     "sf2026/presentation/your-agents-lack-context-heres-how-fix-youre-absolutely-right",
+     "london2026/presentation/context-engineering-building-knowledge-engine-ai-agents-need",
+     "boston2026/presentation/actors-agents-patterns-production-ai",
+     "sf2026/keynote/harness-new-operating-system",
+     "boston2026/presentation/adaptive-recommenders-real-world-inference-evals-and-system-design",
+     "sf2026/presentation/adaptive-systems-production-what-recommendation-systems-can-teach-us-about",
+     "boston2026/presentation/hype-habit-conquering-ai-adoption-zoox",
+     "london2026/presentation/building-ai-gateway-without-frameworks-one-platform-many-agents",
+     "sf2026/keynote/learning-out-loud-under-near-existential-pressure",
+     "london2026/keynote/learning-out-loud-under-near-existential-pressure",
+     "sf2026/presentation/code-abundant-confidence-scarce-what-1k-devs-say-about-coding-agents",
+     "newyork2026/presentation/code-abundant-confidence-scarce-what-1k-devs-say-about-coding-agents",
+     "sf2026/presentation/failing-layers-lessons-rebuilding-netflixs-ml-serving-platform",
+     "newyork2026/presentation/one-infrastructure-every-model-how-netflix-scales-ml-genai",
+     "sf2026/presentation/how-linkedin-runs-compute-self-managed-kubernetes-500000-bare-metal-servers",
+     "newyork2026/presentation/inside-linkedins-kubernetes-ops-agent-skills-tools-and-guardrails",
+     "sf2026/presentation/making-production-legible-agents-lessons-building-observability-mcp",
+     "newyork2026/presentation/reflections-2x-initiative-honeycomb",
+     "sf2026/presentation/no-new-backend-api-layer-behind-800-agent-built-apps-duolingo",
+     "london2026/presentation/teaching-engineers-trusting-ai-how-education-enabled-autonomous-code-review",
+     "sf2026/presentation/transitioning-startup-mature-platform",
+     "london2026/presentation/all-tech-debt-not-created-equal",
+     "sf2026/presentation/wait-youre-still-doing-prs",
+     "newyork2026/presentation/wait-youre-still-doing-prs",
+     "newyork2026/presentation/building-ai-first-world-scale-brilliance-not-bottlenecks",
+     "london2026/presentation/ai-amplifier-scale-high-performance-not-dysfunction"
+    ],
+    "mentions": {},
+    "tool_calls": [
+     {
+      "name": "aggregate_sessions",
+      "args": {
+       "group_by": "speaker",
+       "min_conferences": 2
+      }
+     }
+    ],
+    "latency_s": 5.45,
+    "prepared": true
+   }
+  },
+  {
+   "q": "How many talks mention Kubernetes?",
+   "lens": "architect",
+   "answer": {
+    "type": "answer",
+    "kind": "lookup",
+    "question": "How many talks mention Kubernetes?",
+    "conference": null,
+    "text": "11 talks mention Kubernetes across the programs:\n\n- **QCon London (4):** \"Enchant Your AI and APIs with eBPF Magic 🪄\", \"Exploding GPUs\", \"How To Run on Three Clouds at Once, and When Not To\", \"Shielding the Core: Architecting Resilience with Multi-Layer Defenses\"\n- **QCon SF (4):** \"Building Ultrafast LLM Inference at Scale: Disaggregated Inference across GPUs and Cerebras WSEs\", \"Efficient GPU Agents: Infra for Autonomous LLM Perf Optimization\", \"How LinkedIn Runs Compute: Self-Managed Kubernetes on 500,000+ Bare-Metal Servers\", \"Notes From 300 Installs Inside Someone Else's Cloud\"\n- **QCon AI New York (3):** \"Building Pinterest's VLM Serving Stack on NVIDIA Dynamo\", \"Inside LinkedIn's Kubernetes Ops Agent: Skills, Tools, and Guardrails\", \"Session-Tenant Compute & Sandbox Density with AX & Substrate\"\n\nThe QCon AI Boston program has no sessions mentioning Kubernetes.",
+    "sessions": [
+     "sf2026/presentation/building-ultrafast-llm-inference-scale-disaggregated-inference-across-gpus-and",
+     "sf2026/presentation/efficient-gpu-agents-infra-autonomous-llm-perf-optimization",
+     "sf2026/presentation/how-linkedin-runs-compute-self-managed-kubernetes-500000-bare-metal-servers",
+     "sf2026/presentation/notes-300-installs-inside-someone-elses-cloud",
+     "london2026/presentation/enchant-your-ai-and-apis-ebpf-magic",
+     "london2026/presentation/exploding-gpus",
+     "london2026/presentation/how-run-three-clouds-once-and-when-not",
+     "london2026/presentation/shielding-core-architecting-resilience-multi-layer-defenses",
+     "newyork2026/presentation/building-pinterests-vlm-serving-stack-nvidia-dynamo",
+     "newyork2026/presentation/inside-linkedins-kubernetes-ops-agent-skills-tools-and-guardrails",
+     "newyork2026/presentation/session-tenant-compute-sandbox-density-ax-substrate"
+    ],
+    "mentions": {
+     "sf2026/presentation/building-ultrafast-llm-inference-scale-disaggregated-inference-across-gpus-and": {
+      "where": "abstract",
+      "strength": 1,
+      "match": null,
+      "quote": [
+       "For engineers who build ",
+       "Kubernetes",
+       " platforms, schedulers, control planes, and distributed services, this is a practical look at how those skills…"
+      ],
+      "topic": null
+     },
+     "sf2026/presentation/efficient-gpu-agents-infra-autonomous-llm-perf-optimization": {
+      "where": "abstract",
+      "strength": 1,
+      "match": null,
+      "quote": [
+       "Parasail serves open-weight LLMs on distributed clusters of GPUs managed by ",
+       "Kubernetes",
+       "."
+      ],
+      "topic": null
+     },
+     "sf2026/presentation/how-linkedin-runs-compute-self-managed-kubernetes-500000-bare-metal-servers": {
+      "where": "title",
+      "strength": 3,
+      "match": "Kubernetes",
+      "quote": null,
+      "topic": null
+     },
+     "sf2026/presentation/notes-300-installs-inside-someone-elses-cloud": {
+      "where": "abstract",
+      "strength": 1,
+      "match": null,
+      "quote": [
+       "…it, so I've watched this architecture meet a few hundred different production ",
+       "Kubernetes",
+       " environments and I've kept notes on what went wrong."
+      ],
+      "topic": null
+     },
+     "london2026/presentation/enchant-your-ai-and-apis-ebpf-magic": {
+      "where": "abstract",
+      "strength": 1,
+      "match": null,
+      "quote": [
+       "…utilise the power of Open Source, eBPF and some of the powers of ",
+       "Kubernetes",
+       ", to demonstrate that we can now add features to existing application…"
+      ],
+      "topic": null
+     },
+     "london2026/presentation/exploding-gpus": {
+      "where": "abstract",
+      "strength": 2,
+      "match": null,
+      "quote": [
+       "AI workloads on ",
+       "Kubernetes",
+       " inherit every cloud native vulnerability."
+      ],
+      "topic": null
+     },
+     "london2026/presentation/how-run-three-clouds-once-and-when-not": {
+      "where": "topic",
+      "strength": 1,
+      "match": null,
+      "quote": null,
+      "topic": "Kubernetes"
+     },
+     "london2026/presentation/shielding-core-architecting-resilience-multi-layer-defenses": {
+      "where": "abstract",
+      "strength": 1,
+      "match": null,
+      "quote": [
+       "Deeper in the stack, ",
+       "Kubernetes",
+       "-native networking policies and platform controls help contain failures and protect service boundaries."
+      ],
+      "topic": null
+     },
+     "newyork2026/presentation/building-pinterests-vlm-serving-stack-nvidia-dynamo": {
+      "where": "abstract",
+      "strength": 1,
+      "match": null,
+      "quote": [
+       "…Grove , which can leverage Volcano for consolidated, topology-aware ",
+       "Kubernetes",
+       " scheduling; and the AI Configurator , an evaluation platform that…"
+      ],
+      "topic": null
+     },
+     "newyork2026/presentation/inside-linkedins-kubernetes-ops-agent-skills-tools-and-guardrails": {
+      "where": "title",
+      "strength": 3,
+      "match": "Kubernetes",
+      "quote": null,
+      "topic": null
+     },
+     "newyork2026/presentation/session-tenant-compute-sandbox-density-ax-substrate": {
+      "where": "abstract",
+      "strength": 2,
+      "match": null,
+      "quote": [
+       "When teams move those same harnesses into production on ",
+       "Kubernetes",
+       ", standard web and ML serving patterns break down."
+      ],
+      "topic": null
+     }
+    },
+    "tool_calls": [
+     {
+      "name": "aggregate_sessions",
+      "args": {
+       "group_by": "conference",
+       "text": "Kubernetes"
+      }
+     }
+    ],
+    "latency_s": 4.34,
+    "prepared": true
+   }
+  },
+  {
+   "q": "Who spoke at more than one conference?",
+   "lens": "architect",
+   "answer": {
+    "type": "answer",
+    "kind": "lookup",
+    "question": "Who spoke at more than one conference?",
+    "conference": null,
+    "text": "Fourteen speakers appear at more than one conference (296 distinct speakers in total across the four programs).\n\n- **Meryem Arik** — QCon London, QCon AI Boston, QCon AI New York (3 talks): \"Async Agents in Production: Failure Modes and Fixes\", \"A Few Predicted Talks From QConAI 2030\", \"The Software Factory: How a Swarm of Open Models Can Out-Code the Frontier\"\n- **Brandon Waselnuk** — QCon London, QCon AI Boston, QCon San Francisco (3 talks): \"Context Engineering: Building the Knowledge Engine AI Agents Need\", \"Building the Context Engine AI Agents Need\", \"Your Agents Lack Context: Here's How to Fix 'You're absolutely right!'\"\n- **Manju Rajashekhar** — QCon AI Boston, QCon San Francisco: \"The Harness Is the New Operating System\", \"Actors for Agents: Patterns for Production AI\"\n- **Mallika Rao** — QCon AI Boston, QCon San Francisco: \"Adaptive Recommenders in the Real World: Inference, Evals, and System Design\", \"Adaptive Systems in Production: What Recommendation Systems Can Teach Us About Agents\"\n- **Jatin Aneja** — QCon London, QCon AI Boston: \"Building an AI Gateway Without Frameworks: One Platform, Many Agents\", \"From Hype to Habit: Conquering AI Adoption at Zoox\"\n- **Laura Savino** — QCon London, QCon San Francisco: \"Learning Out Loud (Under Near-Existential Pressure)\" at both\n- **Anirban Chatterjee** — QCon San Francisco, QCon AI New York: \"Code is abundant, Confidence is Scarce: What 1K Devs Say about Coding with Agents\" at both\n- **Rajat Shah** — QCon San Francisco, QCon AI New York: \"Failing in Layers: Lessons from Rebuilding Netflix's ML Serving Platform\", \"One Infrastructure, Every Model: How Netflix Scales ML & GenAI\"\n- **Ronak Nathani** — QCon San Francisco, QCon AI New York: \"How LinkedIn Runs Compute: Self-Managed Kubernetes on 500,000+ Bare-Metal Servers\", \"Inside LinkedIn's Kubernetes Ops Agent: Skills, Tools, and Guardrails\"\n- **Liz Fong-Jones** — QCon San Francisco, QCon AI New York: \"Making Production Legible to Agents: Lessons From Building an Observability MCP\", \"Reflections on the 2x Initiative at Honeycomb\"\n- **Sarah Deitke** — QCon London, QCon San Francisco: \"Teaching Engineers, Trusting AI: How Education Enabled Autonomous Code Review\", \"No New Backend: The API Layer Behind 800+ Agent-Built Apps at Duolingo\"\n- **Joy Ebertz** — QCon London, QCon San Francisco: \"All Tech Debt is NOT Created Equal\", \"Transitioning From a Startup to a Mature Platform\"\n- **Lee Faus** — QCon San Francisco, QCon AI New York: \"Wait, You're Still Doing PRs?\" at both\n- **Nathen Harvey** — QCon London, QCon AI New York: \"AI is an Amplifier: Scale High Performance, Not Dysfunction\", \"Building in the AI-First World: Scale Brilliance, Not Bottlenecks\"",
+    "sessions": [
+     "boston2026/keynote/few-predicted-talks-qconai-2030",
+     "newyork2026/presentation/software-factory-how-swarm-open-models-can-out-code-frontier",
+     "london2026/presentation/async-agents-production-failure-modes-and-fixes",
+     "boston2026/presentation/building-context-engine-ai-agents-need",
+     "sf2026/presentation/your-agents-lack-context-heres-how-fix-youre-absolutely-right",
+     "london2026/presentation/context-engineering-building-knowledge-engine-ai-agents-need",
+     "boston2026/presentation/actors-agents-patterns-production-ai",
+     "sf2026/keynote/harness-new-operating-system",
+     "boston2026/presentation/adaptive-recommenders-real-world-inference-evals-and-system-design",
+     "sf2026/presentation/adaptive-systems-production-what-recommendation-systems-can-teach-us-about",
+     "boston2026/presentation/hype-habit-conquering-ai-adoption-zoox",
+     "london2026/presentation/building-ai-gateway-without-frameworks-one-platform-many-agents",
+     "sf2026/keynote/learning-out-loud-under-near-existential-pressure",
+     "london2026/keynote/learning-out-loud-under-near-existential-pressure",
+     "sf2026/presentation/code-abundant-confidence-scarce-what-1k-devs-say-about-coding-agents",
+     "newyork2026/presentation/code-abundant-confidence-scarce-what-1k-devs-say-about-coding-agents",
+     "sf2026/presentation/failing-layers-lessons-rebuilding-netflixs-ml-serving-platform",
+     "newyork2026/presentation/one-infrastructure-every-model-how-netflix-scales-ml-genai",
+     "sf2026/presentation/how-linkedin-runs-compute-self-managed-kubernetes-500000-bare-metal-servers",
+     "newyork2026/presentation/inside-linkedins-kubernetes-ops-agent-skills-tools-and-guardrails",
+     "sf2026/presentation/making-production-legible-agents-lessons-building-observability-mcp",
+     "newyork2026/presentation/reflections-2x-initiative-honeycomb",
+     "sf2026/presentation/no-new-backend-api-layer-behind-800-agent-built-apps-duolingo",
+     "london2026/presentation/teaching-engineers-trusting-ai-how-education-enabled-autonomous-code-review",
+     "sf2026/presentation/transitioning-startup-mature-platform",
+     "london2026/presentation/all-tech-debt-not-created-equal",
+     "sf2026/presentation/wait-youre-still-doing-prs",
+     "newyork2026/presentation/wait-youre-still-doing-prs",
+     "newyork2026/presentation/building-ai-first-world-scale-brilliance-not-bottlenecks",
+     "london2026/presentation/ai-amplifier-scale-high-performance-not-dysfunction"
+    ],
+    "mentions": {},
+    "tool_calls": [
+     {
+      "name": "aggregate_sessions",
+      "args": {
+       "group_by": "speaker",
+       "min_conferences": 2
+      }
+     }
+    ],
+    "latency_s": 5.45,
+    "prepared": true
+   }
+  },
+  {
+   "q": "How many talks mention Kubernetes?",
+   "lens": "director",
+   "answer": {
+    "type": "answer",
+    "kind": "lookup",
+    "question": "How many talks mention Kubernetes?",
+    "conference": null,
+    "text": "11 talks mention Kubernetes across the programs:\n\n- **QCon London (4):** \"Enchant Your AI and APIs with eBPF Magic 🪄\", \"Exploding GPUs\", \"How To Run on Three Clouds at Once, and When Not To\", \"Shielding the Core: Architecting Resilience with Multi-Layer Defenses\"\n- **QCon SF (4):** \"Building Ultrafast LLM Inference at Scale: Disaggregated Inference across GPUs and Cerebras WSEs\", \"Efficient GPU Agents: Infra for Autonomous LLM Perf Optimization\", \"How LinkedIn Runs Compute: Self-Managed Kubernetes on 500,000+ Bare-Metal Servers\", \"Notes From 300 Installs Inside Someone Else's Cloud\"\n- **QCon AI New York (3):** \"Building Pinterest's VLM Serving Stack on NVIDIA Dynamo\", \"Inside LinkedIn's Kubernetes Ops Agent: Skills, Tools, and Guardrails\", \"Session-Tenant Compute & Sandbox Density with AX & Substrate\"\n\nThe QCon AI Boston program has no sessions mentioning Kubernetes.",
+    "sessions": [
+     "sf2026/presentation/building-ultrafast-llm-inference-scale-disaggregated-inference-across-gpus-and",
+     "sf2026/presentation/efficient-gpu-agents-infra-autonomous-llm-perf-optimization",
+     "sf2026/presentation/how-linkedin-runs-compute-self-managed-kubernetes-500000-bare-metal-servers",
+     "sf2026/presentation/notes-300-installs-inside-someone-elses-cloud",
+     "london2026/presentation/enchant-your-ai-and-apis-ebpf-magic",
+     "london2026/presentation/exploding-gpus",
+     "london2026/presentation/how-run-three-clouds-once-and-when-not",
+     "london2026/presentation/shielding-core-architecting-resilience-multi-layer-defenses",
+     "newyork2026/presentation/building-pinterests-vlm-serving-stack-nvidia-dynamo",
+     "newyork2026/presentation/inside-linkedins-kubernetes-ops-agent-skills-tools-and-guardrails",
+     "newyork2026/presentation/session-tenant-compute-sandbox-density-ax-substrate"
+    ],
+    "mentions": {
+     "sf2026/presentation/building-ultrafast-llm-inference-scale-disaggregated-inference-across-gpus-and": {
+      "where": "abstract",
+      "strength": 1,
+      "match": null,
+      "quote": [
+       "For engineers who build ",
+       "Kubernetes",
+       " platforms, schedulers, control planes, and distributed services, this is a practical look at how those skills…"
+      ],
+      "topic": null
+     },
+     "sf2026/presentation/efficient-gpu-agents-infra-autonomous-llm-perf-optimization": {
+      "where": "abstract",
+      "strength": 1,
+      "match": null,
+      "quote": [
+       "Parasail serves open-weight LLMs on distributed clusters of GPUs managed by ",
+       "Kubernetes",
+       "."
+      ],
+      "topic": null
+     },
+     "sf2026/presentation/how-linkedin-runs-compute-self-managed-kubernetes-500000-bare-metal-servers": {
+      "where": "title",
+      "strength": 3,
+      "match": "Kubernetes",
+      "quote": null,
+      "topic": null
+     },
+     "sf2026/presentation/notes-300-installs-inside-someone-elses-cloud": {
+      "where": "abstract",
+      "strength": 1,
+      "match": null,
+      "quote": [
+       "…it, so I've watched this architecture meet a few hundred different production ",
+       "Kubernetes",
+       " environments and I've kept notes on what went wrong."
+      ],
+      "topic": null
+     },
+     "london2026/presentation/enchant-your-ai-and-apis-ebpf-magic": {
+      "where": "abstract",
+      "strength": 1,
+      "match": null,
+      "quote": [
+       "…utilise the power of Open Source, eBPF and some of the powers of ",
+       "Kubernetes",
+       ", to demonstrate that we can now add features to existing application…"
+      ],
+      "topic": null
+     },
+     "london2026/presentation/exploding-gpus": {
+      "where": "abstract",
+      "strength": 2,
+      "match": null,
+      "quote": [
+       "AI workloads on ",
+       "Kubernetes",
+       " inherit every cloud native vulnerability."
+      ],
+      "topic": null
+     },
+     "london2026/presentation/how-run-three-clouds-once-and-when-not": {
+      "where": "topic",
+      "strength": 1,
+      "match": null,
+      "quote": null,
+      "topic": "Kubernetes"
+     },
+     "london2026/presentation/shielding-core-architecting-resilience-multi-layer-defenses": {
+      "where": "abstract",
+      "strength": 1,
+      "match": null,
+      "quote": [
+       "Deeper in the stack, ",
+       "Kubernetes",
+       "-native networking policies and platform controls help contain failures and protect service boundaries."
+      ],
+      "topic": null
+     },
+     "newyork2026/presentation/building-pinterests-vlm-serving-stack-nvidia-dynamo": {
+      "where": "abstract",
+      "strength": 1,
+      "match": null,
+      "quote": [
+       "…Grove , which can leverage Volcano for consolidated, topology-aware ",
+       "Kubernetes",
+       " scheduling; and the AI Configurator , an evaluation platform that…"
+      ],
+      "topic": null
+     },
+     "newyork2026/presentation/inside-linkedins-kubernetes-ops-agent-skills-tools-and-guardrails": {
+      "where": "title",
+      "strength": 3,
+      "match": "Kubernetes",
+      "quote": null,
+      "topic": null
+     },
+     "newyork2026/presentation/session-tenant-compute-sandbox-density-ax-substrate": {
+      "where": "abstract",
+      "strength": 2,
+      "match": null,
+      "quote": [
+       "When teams move those same harnesses into production on ",
+       "Kubernetes",
+       ", standard web and ML serving patterns break down."
+      ],
+      "topic": null
+     }
+    },
+    "tool_calls": [
+     {
+      "name": "aggregate_sessions",
+      "args": {
+       "group_by": "conference",
+       "text": "Kubernetes"
+      }
+     }
+    ],
+    "latency_s": 4.34,
+    "prepared": true
+   }
+  },
+  {
+   "q": "Who spoke at more than one conference?",
+   "lens": "director",
+   "answer": {
+    "type": "answer",
+    "kind": "lookup",
+    "question": "Who spoke at more than one conference?",
+    "conference": null,
+    "text": "Fourteen speakers appear at more than one conference (296 distinct speakers in total across the four programs).\n\n- **Meryem Arik** — QCon London, QCon AI Boston, QCon AI New York (3 talks): \"Async Agents in Production: Failure Modes and Fixes\", \"A Few Predicted Talks From QConAI 2030\", \"The Software Factory: How a Swarm of Open Models Can Out-Code the Frontier\"\n- **Brandon Waselnuk** — QCon London, QCon AI Boston, QCon San Francisco (3 talks): \"Context Engineering: Building the Knowledge Engine AI Agents Need\", \"Building the Context Engine AI Agents Need\", \"Your Agents Lack Context: Here's How to Fix 'You're absolutely right!'\"\n- **Manju Rajashekhar** — QCon AI Boston, QCon San Francisco: \"The Harness Is the New Operating System\", \"Actors for Agents: Patterns for Production AI\"\n- **Mallika Rao** — QCon AI Boston, QCon San Francisco: \"Adaptive Recommenders in the Real World: Inference, Evals, and System Design\", \"Adaptive Systems in Production: What Recommendation Systems Can Teach Us About Agents\"\n- **Jatin Aneja** — QCon London, QCon AI Boston: \"Building an AI Gateway Without Frameworks: One Platform, Many Agents\", \"From Hype to Habit: Conquering AI Adoption at Zoox\"\n- **Laura Savino** — QCon London, QCon San Francisco: \"Learning Out Loud (Under Near-Existential Pressure)\" at both\n- **Anirban Chatterjee** — QCon San Francisco, QCon AI New York: \"Code is abundant, Confidence is Scarce: What 1K Devs Say about Coding with Agents\" at both\n- **Rajat Shah** — QCon San Francisco, QCon AI New York: \"Failing in Layers: Lessons from Rebuilding Netflix's ML Serving Platform\", \"One Infrastructure, Every Model: How Netflix Scales ML & GenAI\"\n- **Ronak Nathani** — QCon San Francisco, QCon AI New York: \"How LinkedIn Runs Compute: Self-Managed Kubernetes on 500,000+ Bare-Metal Servers\", \"Inside LinkedIn's Kubernetes Ops Agent: Skills, Tools, and Guardrails\"\n- **Liz Fong-Jones** — QCon San Francisco, QCon AI New York: \"Making Production Legible to Agents: Lessons From Building an Observability MCP\", \"Reflections on the 2x Initiative at Honeycomb\"\n- **Sarah Deitke** — QCon London, QCon San Francisco: \"Teaching Engineers, Trusting AI: How Education Enabled Autonomous Code Review\", \"No New Backend: The API Layer Behind 800+ Agent-Built Apps at Duolingo\"\n- **Joy Ebertz** — QCon London, QCon San Francisco: \"All Tech Debt is NOT Created Equal\", \"Transitioning From a Startup to a Mature Platform\"\n- **Lee Faus** — QCon San Francisco, QCon AI New York: \"Wait, You're Still Doing PRs?\" at both\n- **Nathen Harvey** — QCon London, QCon AI New York: \"AI is an Amplifier: Scale High Performance, Not Dysfunction\", \"Building in the AI-First World: Scale Brilliance, Not Bottlenecks\"",
+    "sessions": [
+     "boston2026/keynote/few-predicted-talks-qconai-2030",
+     "newyork2026/presentation/software-factory-how-swarm-open-models-can-out-code-frontier",
+     "london2026/presentation/async-agents-production-failure-modes-and-fixes",
+     "boston2026/presentation/building-context-engine-ai-agents-need",
+     "sf2026/presentation/your-agents-lack-context-heres-how-fix-youre-absolutely-right",
+     "london2026/presentation/context-engineering-building-knowledge-engine-ai-agents-need",
+     "boston2026/presentation/actors-agents-patterns-production-ai",
+     "sf2026/keynote/harness-new-operating-system",
+     "boston2026/presentation/adaptive-recommenders-real-world-inference-evals-and-system-design",
+     "sf2026/presentation/adaptive-systems-production-what-recommendation-systems-can-teach-us-about",
+     "boston2026/presentation/hype-habit-conquering-ai-adoption-zoox",
+     "london2026/presentation/building-ai-gateway-without-frameworks-one-platform-many-agents",
+     "sf2026/keynote/learning-out-loud-under-near-existential-pressure",
+     "london2026/keynote/learning-out-loud-under-near-existential-pressure",
+     "sf2026/presentation/code-abundant-confidence-scarce-what-1k-devs-say-about-coding-agents",
+     "newyork2026/presentation/code-abundant-confidence-scarce-what-1k-devs-say-about-coding-agents",
+     "sf2026/presentation/failing-layers-lessons-rebuilding-netflixs-ml-serving-platform",
+     "newyork2026/presentation/one-infrastructure-every-model-how-netflix-scales-ml-genai",
+     "sf2026/presentation/how-linkedin-runs-compute-self-managed-kubernetes-500000-bare-metal-servers",
+     "newyork2026/presentation/inside-linkedins-kubernetes-ops-agent-skills-tools-and-guardrails",
+     "sf2026/presentation/making-production-legible-agents-lessons-building-observability-mcp",
+     "newyork2026/presentation/reflections-2x-initiative-honeycomb",
+     "sf2026/presentation/no-new-backend-api-layer-behind-800-agent-built-apps-duolingo",
+     "london2026/presentation/teaching-engineers-trusting-ai-how-education-enabled-autonomous-code-review",
+     "sf2026/presentation/transitioning-startup-mature-platform",
+     "london2026/presentation/all-tech-debt-not-created-equal",
+     "sf2026/presentation/wait-youre-still-doing-prs",
+     "newyork2026/presentation/wait-youre-still-doing-prs",
+     "newyork2026/presentation/building-ai-first-world-scale-brilliance-not-bottlenecks",
+     "london2026/presentation/ai-amplifier-scale-high-performance-not-dysfunction"
+    ],
+    "mentions": {},
+    "tool_calls": [
+     {
+      "name": "aggregate_sessions",
+      "args": {
+       "group_by": "speaker",
+       "min_conferences": 2
+      }
+     }
+    ],
+    "latency_s": 5.45,
+    "prepared": true
+   }
+  }
+ ]
+}

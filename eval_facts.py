@@ -20,7 +20,7 @@ ROOT = pathlib.Path(__file__).parent
 
 
 def ask(url: str, row: dict) -> dict:
-    p = {"q": row["question"], "lens": "architect"}
+    p = {"q": row["question"], "lens": "architect", "fresh": "1"}
     if row.get("conference"):
         p["conference"] = row["conference"]
     last: dict = {}

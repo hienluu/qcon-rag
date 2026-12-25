@@ -282,12 +282,12 @@ class Asker:
 
     # ------------------------------------------------------------- entry
     def ask(self, question: str, conference: str | None = None,
-            lens: str = "architect") -> Iterator[dict]:
+            lens: str = "architect", fresh: bool = False) -> Iterator[dict]:
         """Yields progress events, then one {"type": "answer"} event.
         Identical questions replay from memory: answers are not free."""
         lens = lens if lens in LENSES else "architect"
         key = (question.strip().lower(), conference, lens)
-        if key in self._cache:
+        if key in self._cache and not fresh:
             yield from self._cache[key]
             return
         events: list[dict] = []

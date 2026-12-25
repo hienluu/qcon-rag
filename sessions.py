@@ -370,8 +370,9 @@ def aggregate_sessions(group_by: str | None = None, date: str | None = None,
 
     groups = [{"key": label[k], "count": n, "conferences": dict(where[k]), "sessions": members[k]}
               for k, n in counts.most_common() if n >= min_count and len(where[k]) >= min_conferences]
-    return {"total": len(rows), "group_by": group_by, "groups": groups,
-            "n_groups": len(groups), "ungrouped": ungrouped}
+    # "total" is sessions whatever the grouping: say so, or it gets read as "295 speakers"
+    return {"total": len(rows), "total_counts": "sessions", "group_by": group_by, "groups": groups,
+            "n_groups": len(groups), f"distinct_{group_by}s": len(counts), "ungrouped": ungrouped}
 
 
 # ------------------------------------------------------------------ companies

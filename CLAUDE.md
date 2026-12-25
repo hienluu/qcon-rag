@@ -107,6 +107,10 @@ hidden until quote-verified (`SHOW_TENSIONS_AND_LESSONS`). Reviewer edits live i
 it re-describes only the themes touched. Theme ids are stable only for the same data — adding a
 conference re-clusters, and overrides are anchor-checked for that reason.
 
+The front page's suggested questions are in `insights/starters.json`; their answers are
+prepared by `make starters` and served without a model. A re-crawl, theme move or rebuild
+makes them stale and the server stops using them: run it again and read the answers.
+
 The UI is `static/atlas.html` at `/` (themes + asking, via `ask.py`) and the
 glass-box `static/index.html` at `/explorer`. `ask.py` routes count/schedule
 questions to the ADK agent (exact tools) and everything else to one structured

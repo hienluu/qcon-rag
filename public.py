@@ -89,12 +89,15 @@ class AnswerCache:
 
     def __init__(self, size: int = 300):
         self.size, self.data, self.lock = size, collections.OrderedDict(), threading.Lock()
+        self.prepared: dict[str, dict] = {}      # starters.py: reviewed answers, never evicted or replaced
 
     @staticmethod
     def key(q: str, conference: str | None, lens: str) -> str:
         return f"{' '.join(q.lower().split())}|{conference or ''}|{lens}"
 
     def get(self, k: str) -> dict | None:
+        if k in self.prepared:
+            return self.prepared[k]
         with self.lock:
             if k in self.data:
                 self.data.move_to_end(k)

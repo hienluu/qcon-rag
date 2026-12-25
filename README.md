@@ -165,6 +165,7 @@ engine.py                  RagEngine: retrieval with full introspection (UI back
 sessions.py                exact structured queries (filter / aggregate) — no model
 app/agent.py               ADK router agent: picks structured vs semantic path
 app/tools.py               the six tools the router chooses between
+starters.py                front page suggestions (insights/starters.json) and their prepared answers: make starters
 company_answers.py         company questions answered from the data, with no model
 agent_runner.py            runs the agent in-process for the Atlas and the eval
 build_insights.py          clusters talks into themes -> insights/

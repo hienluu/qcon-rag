@@ -53,6 +53,9 @@ def _warm() -> None:
     else:
         print(f"[tracing] LangSmith DISABLED: {tracing.reason()}")
     get_engine()          # build indexes once, not on first request
+    import starters
+    answer_cache.prepared = {answer_cache.key(q, None, lens): a for q, lens, a in starters.load()}
+    print(f"[starters] {len(answer_cache.prepared)} prepared answers")
 
 
 class RetrieveIn(BaseModel):
@@ -170,6 +173,8 @@ def insights() -> dict:
                                for cid, c in conferences.CONFERENCES.items()}
     ov = INSIGHTS / "overrides.json"
     data["overrides"] = json.loads(ov.read_text()) if ov.exists() else {}
+    import starters
+    data["starters"] = starters.groups()
     data["public"] = PUBLIC          # the page hides local-only links when deployed
     return data
 
@@ -184,10 +189,12 @@ def get_asker():
 
 @app.get("/api/ask")
 def ask(request: Request, q: str, conference: str | None = None,
-        lens: str = "architect") -> StreamingResponse:
+        lens: str = "architect", fresh: bool = False) -> StreamingResponse:
     """Server-sent events: progress stages, then one answer (or an error).
     GET so the browser's EventSource can consume it directly. Errors and limits
-    are sent as events, not HTTP codes: EventSource can't read an error body."""
+    are sent as events, not HTTP codes: EventSource can't read an error body.
+    `fresh` skips saved answers, for the evals; ignored when public."""
+    fresh = fresh and not PUBLIC
     q = q.strip()[:500]
     if not q:
         raise HTTPException(status_code=400, detail="empty question")
@@ -202,7 +209,7 @@ def ask(request: Request, q: str, conference: str | None = None,
     key = answer_cache.key(q, conference, lens)
 
     def stream():
-        hit = answer_cache.get(key)
+        hit = None if fresh else answer_cache.get(key)
         if hit:                                   # same question already answered: free
             yield sse(hit)
             return
@@ -211,7 +218,7 @@ def ask(request: Request, q: str, conference: str | None = None,
             yield sse({"type": "error", "limit": True, "detail": refused})
             return
         try:
-            for ev in get_asker().ask(q, conference or None, lens):
+            for ev in get_asker().ask(q, conference or None, lens, fresh=fresh):
                 if ev.get("type") == "answer":
                     answer_cache.put(key, ev)
                 yield sse(ev)

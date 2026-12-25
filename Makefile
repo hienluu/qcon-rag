@@ -39,6 +39,9 @@ eval:         ## full evaluation, exact + RAGAS-judged metrics
 eval-fast:    ## exact retrieval metrics only — no judge, no API cost beyond retrieval
 	$(PY) -W ignore eval_ragas.py --no-ragas
 
+starters:     ## prepare the answers behind the front page's suggested questions, then read them
+	$(PY) starters.py
+
 eval-facts:   ## questions about the program itself, checked against known facts (needs make serve)
 	$(PY) eval_facts.py
 
