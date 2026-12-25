@@ -1,5 +1,5 @@
 {"question": "Which companies have the most speakers?", "conference": null, "must_include": ["Netflix", "15", "Google", "12"]}
-{"question": "What companies are represented at QCon SF?", "conference": "sf-2026", "must_include": ["Netflix", "66"]}
+{"question": "What companies are represented at QCon SF?", "conference": "sf-2026", "must_include": ["Netflix", "62|63"]}
 {"question": "What are people from Google presenting?", "conference": null, "must_include": ["Nathen Harvey", "Tara Sainath", "Amanda Walker", "Alan Blount"]}
 {"question": "Any speakers from OpenAI?", "conference": null, "must_include": ["Martin Spier", "Vinoth Govindarajan", "Mouli Mukherjee", "Brian Yang", "Nancy Wang", "Jason Zhou"]}
 {"question": "Are there any CTOs speaking?", "conference": null, "must_include": ["14", "Erik Peterson", "Alex Zenla", "Peter Bell", "May Walter"]}
@@ -11,7 +11,7 @@
 {"question": "Which speakers spoke at more than one conference?", "conference": null, "must_include": ["Laura Savino", "Meryem Arik", "Joy Ebertz", "Mallika Rao", "Nathen Harvey", "Liz Fong-Jones"]}
 {"question": "Which talks were repeated across conferences?", "conference": null, "must_include": ["Learning Out Loud", "Code is abundant", "Still Doing PRs"]}
 {"question": "Which speakers give more than one talk?", "conference": null, "must_include": ["Hugo Guerrero", "Danielle An", "Patrick Debois", "James Hall", "Ivan Zarea", "Laura Savino"]}
-{"question": "How many talks mention Kubernetes?", "conference": null, "must_include": ["11"]}
+{"question": "How many talks mention Kubernetes?", "conference": null, "must_include": ["11|eleven"]}
 {"question": "What is on in Ballroom A on Nov 17?", "conference": null, "must_include": ["Lessons from Building a $100M Product"]}
 {"question": "Which talks have two or more speakers?", "conference": null, "must_include": ["38"]}
 {"question": "Who are the speakers on AI security?", "conference": null, "must_include": ["Nancy Wang|Amanda Walker|Andres Guedez"]}
@@ -24,3 +24,7 @@
 {"question": "which talks have more than one speaker?", "conference": null, "must_include": ["38"]}
 {"question": "Which talks mention MCP?", "conference": null, "must_include": ["23"]}
 {"question": "What sessions in SF mention Kafka?", "conference": null, "must_include": ["StreamHouse"]}
+{"question": "any speakers from Baseten?", "conference": null, "must_include": ["Lei Pan", "Ian Carrasco", "Francisco Javier Arceo"]}
+{"question": "which companies have the most speakers overall?", "conference": null, "must_include": ["Baseten", "Doubleword", "Netflix"]}
+{"question": "who is Lei Pan?", "conference": null, "must_include": ["Baseten"]}
+{"question": "who is speaking about voice agents at QCon AI New York?", "conference": null, "must_include": ["Baseten"]}

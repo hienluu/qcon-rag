@@ -84,10 +84,45 @@ Rebuilt by the commands above: `.venv/`, `chunks.jsonl`, `chroma/`,
   over the 12 best-matching talks: a takeaway, the distinct approaches, a question
   you might not have asked, and follow-ups for other roles. A quote is shown only if
   its words appear in the cited abstract
-- **Counts and schedules** ("how many keynotes are there?") — sent to the router
-  agent, whose tools compute exact answers
+- **Lookup questions** ("how many keynotes are there?") — sent to the router
+  agent, whose tools compute exact answers from the whole program
 
 `ask.py` picks between the two with a regex, not a model call.
+
+### Lookup questions
+
+Questions about the program itself, rather than a topic, need every talk and not
+the 12 best matches. These are answered by exact lookup:
+
+| About | Examples |
+|---|---|
+| Companies | "Any speakers from OpenAI?" · "Which companies have the most speakers?" |
+| People | "Who is Salina Wu?" (a near miss like "Selina Wu" finds the closest name) |
+| Job titles | "Are there any CTOs speaking?" · "Any talks by founders?" |
+| Counts | "How many keynotes are there?" |
+| Schedule and rooms | "What is on in Ballroom A on Nov 17?" · "When and where is 'Actors for Agents'?" |
+| Tracks and formats | "What tracks are at QCon London?" · "Any panels?" |
+| Repeats | "Which speakers spoke at more than one conference?" · "Which talks were repeated across conferences?" |
+| Several speakers | "Which talks have more than one speaker?" |
+| Words mentioned | "How many talks mention Kubernetes?" · "Which talks mention MCP?" |
+
+Good to know:
+
+- **All four conferences are searched** unless the question names one or the reader
+  picks one.
+- **Employers come from speakers' job titles**, the only place the program lists them.
+  Common company questions are answered without a model, so names can't be altered.
+- **"Mention" means the title, topic tags or abstract.** Each row shows where the
+  word appears. Symbols are ignored, so "C++" is searched as "C".
+- **Some events publish less.** Boston and New York have no tracks, and New York has
+  no topic tags.
+- **If topic search finds nothing**, the exact lookups are tried before giving up.
+- **Comparing conferences** ("What's new in New York compared to Boston?") has no
+  exact tool yet. Atlas will answer, but treat claims that a subject is missing from
+  one program with caution.
+
+To support a new kind of question, extend `_LOOKUP` in `ask.py`, add a tool in
+`app/tools.py` if none fits, and add an example to `facts_evalset.jsonl`.
 
 ## What the explorer shows
 
@@ -130,6 +165,7 @@ engine.py                  RagEngine: retrieval with full introspection (UI back
 sessions.py                exact structured queries (filter / aggregate) — no model
 app/agent.py               ADK router agent: picks structured vs semantic path
 app/tools.py               the six tools the router chooses between
+company_answers.py         company questions answered from the data, with no model
 agent_runner.py            runs the agent in-process for the Atlas and the eval
 build_insights.py          clusters talks into themes -> insights/
 server.py                  FastAPI app
@@ -143,6 +179,8 @@ build_evalset.py           -> evalset.jsonl (33 questions, 8 categories)
 eval_ragas.py              -> eval_results.jsonl + per-category metrics
 atlas_evalset.jsonl        34 open Atlas questions with expected talks (3 outside the program)
 eval_atlas.py              Atlas answer eval: structure, retrieval, pairwise judge, human calibration
+facts_evalset.jsonl        30 lookup questions with facts the answer must include
+eval_facts.py              asks them of the running app and checks those facts
 bench_embeddings.py        compare embedding models on both eval sets
 ```
 
@@ -323,6 +361,12 @@ is picked both times. Before believing a result:
   `calibrate` reports how often the judge agrees with it.
 - **Mind the endpoint's concurrency limit.** `--workers` sets parallel judge calls
   (default 4). A deployed Atlas using the same account shares that limit.
+
+### Evaluating lookup answers
+
+`make eval-facts` asks the running app (`make serve`) the questions in
+`facts_evalset.jsonl` and checks that each answer contains the expected facts. No
+judge model is involved. Update the expected facts when a program changes.
 
 ## Tracing
 

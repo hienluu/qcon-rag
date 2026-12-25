@@ -78,3 +78,19 @@ def test_results_carry_job_titles():
     ("Is anyone speaking about evals?", "landscape")])
 def test_routing(q, want):
     assert ask.route(q) == want
+
+
+def test_one_company_under_several_names_counts_once():
+    names = {c["company"]: c["speakers"] for c in S.rank_companies()["companies"]}
+    assert names["Nubank"] == 3 and names["Walmart"] == 2 and names["Yugabyte"] == 2
+    assert not {"Nu", "YugabyteDB", "Tesco PLC", "KubeCon", 'Scale"', "Scale"} & set(names)
+    assert S.speakers_by_company("Nubank")["total"] == 3
+
+
+def test_conference_counts_follow_the_title_used_there():
+    for c in S.rank_companies()["companies"]:
+        n = {}
+        for p in S.speakers_by_company(c["company"])["speakers"]:
+            for conf in {s["conference"] for s in p["sessions"]}:
+                n[conf] = n.get(conf, 0) + 1
+        assert n == c["conferences"], c["company"]

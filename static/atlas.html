@@ -595,7 +595,7 @@ function focusCount(th){
 
 function speakersLine(s){
   return s.speakers.map(p => {
-    const co = (p.tagline || '').match(/@\s*([^,(]+)/);
+    const co = (p.tagline || '').match(/@\s*([^,(]+?)(?=[,(]|\s[-–—]\s|\s[A-Z][a-z]+ing\s|$)/);
     return esc(p.name) + (co ? ` <span style="color:var(--dimmer)">· ${esc(co[1].trim().replace(/[.,;:]+$/, ''))}</span>` : '');
   }).join(', ') || '<i>no speaker listed</i>';
 }

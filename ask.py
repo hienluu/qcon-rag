@@ -78,6 +78,7 @@ _LOOKUP = re.compile(r"""(
     \b(monday|tuesday|wednesday|thursday|friday)\b |
     \b(mar(ch)?|june?|nov(ember)?|dec(ember)?)\.?\ \d | \bfirst\ (talk|session)\b | \blast\ (talk|session)\b |
     \bwho(\ is|['’]s)\ (speaking|presenting|giving)\b | \b(which|what)\ speakers?\b |
+    ^(does|did|do)\ .{2,40}\ (have|send|bring)\ (any\ |a\ )?speakers?\b |
     \bwho\ works\ (at|for)\b | \bspeakers?\ (from|at)\b |
     \b(anyone|anybody|someone|somebody|who)(\ else)?(\ is|['’]s)?\ (here\ )?from\b |
     ^(is|are|was|were|will|does|did)\b(?!.*\b(about|on)\b).*\b(speak|speaking|present|presenting)\b |
@@ -171,7 +172,7 @@ EVIDENCE
 
 
 def _company(tagline: str | None) -> str:
-    m = re.search(r"@\s*([^,(]+)", tagline or "")
+    m = re.search(r"@\s*([^,(]+?)(?=[,(]|\s[-–—]\s|\s[A-Z][a-z]+ing\s|$)", tagline or "")
     return m.group(1).strip() if m else ""
 
 
@@ -315,6 +316,14 @@ class Asker:
     def _lookup(self, question: str, conference: str | None) -> Iterator[dict]:
         yield {"type": "stage", "stage": "lookup",
                "detail": "Exact lookup: counting and scheduling go through structured queries"}
+        import company_answers
+        t0 = time.perf_counter()
+        if direct := company_answers.answer(question, conference):      # no model: see that module
+            yield {"type": "answer", "kind": "lookup", "question": question, "conference": conference,
+                   "text": direct["text"], "sessions": direct["session_ids"][:40], "mentions": {},
+                   "tool_calls": direct["tool_calls"], "exact_match": True,
+                   "latency_s": round(time.perf_counter() - t0, 2)}
+            return
         if self._agent is None:
             from agent_runner import AgentRunner
             self._agent = AgentRunner(user_id="atlas")

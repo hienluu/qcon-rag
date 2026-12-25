@@ -98,6 +98,54 @@ class Result:
         return json.loads(self.text)
 
 
+# ------------------------------------------------------------ company names
+# Momento-hosted models replace these names with "momento" in whatever they
+# write, tool arguments included. So the model is sent an invented word for each
+# and the real name goes back into its reply. (Splitting the name, "Base ten",
+# is not enough: models tidy it to "Base10" or rejoin it.) Every call to an
+# OpenAI-compatible endpoint does this, the agent's too (app/agent.py).
+_STAND_INS = {"Baseten": "Quorvex", "Fireworks": "Zandrix", "OpenRouter": "Velmora"}
+_HIDE = [(re.compile(rf"\b{n}\b", re.I), s) for n, s in _STAND_INS.items()]
+_SHOW = [(re.compile(rf"\b{s}\b", re.I), n) for n, s in _STAND_INS.items()]
+
+
+def _each_string(x, subs):
+    if isinstance(x, str):
+        for rx, to in subs:
+            x = rx.sub(to, x)
+        return x
+    if isinstance(x, dict):
+        return {k: _each_string(v, subs) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_each_string(v, subs) for v in x]
+    return x
+
+
+def protect_names(x):
+    """Text (or nested dicts and lists of it) as it should be sent to the model."""
+    return _each_string(x, _HIDE)
+
+
+def restore_names(x):
+    """The model's text with the names put back."""
+    return _each_string(x, _SHOW)
+
+
+def _restore_stream(deltas):
+    """restore_names over streamed pieces: an ending that may be the start of a
+    stand-in waits for the next piece."""
+    held = ""
+    for d in deltas:
+        held += d
+        keep = max((k for s in _STAND_INS.values() for k in range(1, len(s) + 1)
+                    if held.lower().endswith(s[:k].lower())), default=0)
+        ready, held = held[:len(held) - keep], held[len(held) - keep:]
+        if ready:
+            yield restore_names(ready)
+    if held:
+        yield restore_names(held)
+
+
 # ------------------------------------------------------------------ clients
 _clients: dict[str, object] = {}
 
@@ -305,11 +353,9 @@ def _stream_openai(prompt, model, system, schema, temperature, http_client,
             last_err = e                     # rejected before any text: try the next mode
             continue
         parts = []
-        for chunk in resp:
-            d = chunk.choices[0].delta.content if chunk.choices else None
-            if d:
-                parts.append(d)
-                yield d
+        for d in _restore_stream(c.choices[0].delta.content or "" for c in resp if c.choices):
+            parts.append(d)
+            yield d
         text = "".join(parts).strip()
         if mode:
             text = extract_json(text)        # raises ValueError: nothing to retract, caller falls back
@@ -322,12 +368,12 @@ def _stream_openai(prompt, model, system, schema, temperature, http_client,
 
 def _messages(system, prompt):
     msgs = [{"role": "system", "content": system}] if system else []
-    return msgs + [{"role": "user", "content": prompt}]
+    return protect_names(msgs + [{"role": "user", "content": prompt}])
 
 
 def _result(resp, model, mode) -> Result:
     u = getattr(resp, "usage", None)
-    return Result(text=(resp.choices[0].message.content or "").strip(), model=model,
+    return Result(text=restore_names(resp.choices[0].message.content or "").strip(), model=model,
                   prompt_tokens=getattr(u, "prompt_tokens", None),
                   output_tokens=getattr(u, "completion_tokens", None),
                   json_mode=mode)

@@ -392,6 +392,22 @@ def _employers(text: str) -> list[str]:
     return [m[1].strip(" .") for m in _AT.finditer(text) if m[1].strip(" .")]
 
 
+# The same employer under several names, and spellings to show. Keys are `fold`ed.
+_COMPANY = {"nu": "Nubank", "yugabytedb": "Yugabyte", "tesco plc": "Tesco", "tesco technology": "Tesco",
+            "walmart global tech": "Walmart", "walmart in applied ai": "Walmart", "red hat ai": "Red Hat",
+            "adobe photoshop": "Adobe", "apollographql": "Apollo GraphQL", "blackrock": "BlackRock",
+            "jp morgan chase": "JPMorganChase", "jpmorganchase": "JPMorganChase", "totvs": "TOTVS",
+            "tessl ai": "Tessl",
+            "snowflake co founder of fight health insurance": "Snowflake",
+            "truelayer and co organiser of rust london": "TrueLayer"}
+# After an "@" in a title, but not an employer: a podcast, blog, event, community, or "... @ Scale".
+_NOT_EMPLOYERS = {"scale", "software misadventures", "surfingcomplexity blog", "kubecon", "ai native developer community"}
+
+
+def _company_name(employer: str) -> str:
+    return _COMPANY.get(fold(employer), employer.strip('" '))
+
+
 def _has_name(text: str, name: str) -> bool:
     """Whole words only, ignoring case, spaces and punctuation: "Open AI" is OpenAI
     and "Google" covers "Google Cloud", but "Meta" is not "Metaflow"."""
@@ -428,7 +444,7 @@ def speakers_by_company(company: str, conference: str | None = None) -> dict:
             untitled += not s.get("tagline")
             now, past = _split_title(s.get("tagline"))
             known.update(_employers(now) + _employers(past))
-            if any(_has_name(e, company) for e in _employers(now)):
+            if any(_has_name(e, company) or _has_name(_company_name(e), company) for e in _employers(now)):
                 kind = "speakers"
             elif _has_name(now, company):
                 kind = "title_mentions"
@@ -493,23 +509,27 @@ def rank_companies(conference: str | None = None) -> dict:
     under a longer name ("Google Cloud", "Google DeepMind") count for the company."""
     conference = conferences.resolve(conference)
     squash = lambda t: "".join(fold(t).split())
-    jobs: dict[str, tuple[list[str], set[str]]] = {}         # person -> employers now, conferences
+    jobs: dict[str, dict[str, set[str]]] = {}         # person -> employer -> conferences whose title names it
     for r in load():
         for s in r.get("speakers") or []:
             if s.get("name") and _in_conf(r, conference):
-                j = jobs.setdefault(s["name"], ([], set()))
-                j[0].extend(_employers(_split_title(s.get("tagline"))[0]))
-                j[1].add(r["conference_id"])
-    known = {squash(e): e for r in load() for s in r.get("speakers") or []
-             for e in _employers(_split_title(s.get("tagline"))[0])}
+                mine = jobs.setdefault(s["name"], {})
+                for e in _employers(_split_title(s.get("tagline"))[0]):
+                    if fold(e) not in _NOT_EMPLOYERS:
+                        mine.setdefault(_company_name(e), set()).add(r["conference_id"])
+    known = {squash(c): c for r in load() for s in r.get("speakers") or []
+             for e in _employers(_split_title(s.get("tagline"))[0]) if (c := _company_name(e))}
 
     def parent(e: str) -> str:
         w = fold(e).split()
         return next((known[k] for i in range(1, len(w)) if (k := "".join(w[:i])) in known), known.get(squash(e), e))
 
     out: dict[str, dict] = {}
-    for name, (employers, confs) in jobs.items():
-        for c in {parent(e) for e in employers}:
+    for name, employers in jobs.items():
+        mine: dict[str, set[str]] = {}
+        for e, confs in employers.items():
+            mine.setdefault(parent(e), set()).update(confs)
+        for c, confs in mine.items():
             d = out.setdefault(c, {"company": c, "speakers": 0, "conferences": collections.Counter(), "names": []})
             d["speakers"] += 1
             d["conferences"].update(confs)
@@ -520,7 +540,7 @@ def rank_companies(conference: str | None = None) -> dict:
         if i >= 15:
             del d["names"]                          # enough detail for a ranking; the rest is a list
     return {"total": len(rows), "companies": rows,
-            "speakers_with_no_company_in_title": sum(not e for e, _ in jobs.values())}
+            "speakers_with_no_company_in_title": sum(not e for e in jobs.values())}
 
 
 # --------------------------------------------------------------------------

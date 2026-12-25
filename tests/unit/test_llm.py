@@ -167,7 +167,7 @@ def test_agent_uses_litellm_for_openai_provider():
     import app.agent as agent_mod
     agent_mod = importlib.reload(agent_mod)
     m = agent_mod.root_agent.model
-    assert type(m).__name__ == "LiteLlm" and m.model == "openai/some-model"
+    assert "LiteLlm" in [c.__name__ for c in type(m).__mro__] and m.model == "openai/some-model"
 
 
 def test_reasoning_effort_override_per_call(monkeypatch):
@@ -244,3 +244,28 @@ def test_stream_plain_text():
     st = llm.stream("hi", _http_client=client)
     assert "".join(st) == "Hello, world" and st.result.text == "Hello, world"
     assert "response_format" not in seen[0]
+
+
+def test_company_names_survive_a_service_that_rewrites_them():
+    import re
+
+    import llm
+    from app.agent import _rewrite
+    from google.genai import types
+
+    def service(t):                     # what the hosted models do
+        return re.sub(r"baseten|fireworks|openrouter", "momento", t, flags=re.I)
+
+    said = "Lei Pan @Baseten, Fireworks and OpenRouter; Khawaja @Momento; a base tenant"
+    sent = llm._messages("about baseten", said)
+    assert service(str(sent)) == str(sent)
+    assert llm.restore_names(sent[1]["content"]) == said
+    masked = llm.protect_names(said)
+    for n in (1, 2, 3, 7, 200):         # however the stream is cut
+        assert "".join(llm._restore_stream(masked[i:i + n] for i in range(0, len(masked), n))) == said
+    c = types.Content(role="model", parts=[
+        types.Part(function_call=types.FunctionCall(name="f", args={"company": "Baseten"})),
+        types.Part(function_response=types.FunctionResponse(name="f", response={"result": {"names": ["@Baseten"], "total": 3}}))])
+    hidden = _rewrite(c, llm.protect_names)
+    assert "Baseten" not in str(hidden) and c.parts[0].function_call.args["company"] == "Baseten"
+    assert _rewrite(hidden, llm.restore_names) == c

@@ -21,6 +21,8 @@ to the 0.3 line. Relaxing any one bound breaks `import ragas` at import time.
   `.env` switches all generation (answers, Atlas, theme building, the agent via
   LiteLLM) to an OpenAI-compatible endpoint; `LLM_PROVIDER=gemini` forces
   Gemini. Don't call `generate_content` directly in new code.
+  `llm.py` also swaps company names the Momento models rewrite for stand-ins and back
+  (`protect_names`/`restore_names`); any new path to a model must do the same.
 - **Embeddings go through `embeddings.py`** (`CURRENT.embed_query`,
   `embed_documents`, `embed_for_clustering`). `EMBEDDING_BASE_URL` +
   `EMBEDDING_MODEL` in `.env` pick the model (now Qwen3-Embedding-8B at 1536);
@@ -43,7 +45,9 @@ to the 0.3 line. Relaxing any one bound breaks `import ragas` at import time.
   a coverage table; keep it that way rather than raising.
 - **Employers live only in speaker titles** (`tagline`: "GTM @OpenAI, Previously
   @Pryon"). "Anyone from X?" goes to `sessions.speakers_by_company`, never to
-  search, which is top-k and misses people. Anything shown to a model should carry
+  search, which is top-k and misses people. `company_answers.py` answers these and
+  company rankings with no model: Momento-hosted models rewrite some company names
+  (Baseten -> momento), even in tool arguments. Anything shown to a model should carry
   the title, not just the name.
 - **Search by meaning barely sees names.** `sessions.is_person_question` sends "who is
   X?" to the exact lookup; a topic question that names a speaker gets that speaker's

@@ -166,6 +166,20 @@ Do not explain how you searched or that the result is complete. Prefer a short l
 prose. State scheduling details explicitly when they are asked for.
 """
 
+
+def _rewrite(content, fn):
+    """A copy of an ADK message with `fn` applied to its text, tool arguments and tool results."""
+    content = content.model_copy(deep=True)
+    for p in content.parts or []:
+        if p.text:
+            p.text = fn(p.text)
+        if p.function_call and p.function_call.args:
+            p.function_call.args = fn(p.function_call.args)
+        if p.function_response and p.function_response.response:
+            p.function_response.response = fn(p.function_response.response)
+    return content
+
+
 def _model():
     """Gemini natively, or any OpenAI-compatible endpoint through LiteLLM —
     chosen by LLM_PROVIDER, like the rest of the project (see llm.py)."""
@@ -175,7 +189,19 @@ def _model():
         from google.adk.models.lite_llm import LiteLlm
         # "openai/<name>" routes LiteLLM to an OpenAI-style /chat/completions,
         # so the base URL can point at OpenAI, vLLM, Ollama, LM Studio, etc.
-        return LiteLlm(model=f"openai/{name}", api_base=llm.base_url(),
+
+        class NameSafeLlm(LiteLlm):
+            """Keeps company names intact both ways: see llm.protect_names."""
+
+            async def generate_content_async(self, llm_request, stream=False):
+                req = llm_request.model_copy(update={
+                    "contents": [_rewrite(c, llm.protect_names) for c in llm_request.contents]})
+                async for resp in super().generate_content_async(req, stream):
+                    if resp.content:
+                        resp.content = _rewrite(resp.content, llm.restore_names)
+                    yield resp
+
+        return NameSafeLlm(model=f"openai/{name}", api_base=llm.base_url(),
                        api_key=llm.api_key(), num_retries=2)
     return Gemini(model=name, retry_options=types.HttpRetryOptions(attempts=3))
 
