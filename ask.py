@@ -44,6 +44,8 @@ import time
 from collections import Counter
 from typing import Iterator
 
+import sessions
+
 ROOT = pathlib.Path(__file__).parent
 INSIGHTS = ROOT / "insights" / "insights.json"
 
@@ -84,7 +86,7 @@ _LOOKUP = re.compile(r"""(
 
 
 def route(question: str) -> str:
-    return "lookup" if _LOOKUP.search(question) else "landscape"
+    return "lookup" if _LOOKUP.search(question) or sessions.is_person_question(question) else "landscape"
 
 
 # --------------------------------------------------------------------- schema
@@ -305,7 +307,12 @@ class Asker:
                                  bm25_weight=BM25_WEIGHT)
         ranked = [s["session_id"] for s in r["selected"]]
         recs = self.engine.sessions
-        evidence = ranked[:EVIDENCE]
+        # Search by meaning barely sees names, so a speaker the question names is
+        # looked up, and their talks always make the list.
+        named = [] if not (who := sessions.names_in(question)) else [
+            s["id"] for n in who for s in sessions.filter_sessions(speaker=n, conference=conference)["sessions"]
+            if s["id"] in recs][:4]
+        evidence = list(dict.fromkeys(named + ranked))[:EVIDENCE]
         on_bio = {s["session_id"] for s in r["selected"] if s["chunk_type"] == "speaker"}
 
         themes = Counter(t for s in evidence if (t := self._theme_of(s)) is not None)

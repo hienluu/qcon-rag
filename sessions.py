@@ -14,6 +14,7 @@ from __future__ import annotations
 import collections
 import difflib
 import re
+import unicodedata
 
 from sitemaps import conferences
 
@@ -96,6 +97,70 @@ def _speakers(rec: dict) -> list[str]:
     return [s["name"] for s in rec.get("speakers") or [] if s.get("name")]
 
 
+# -------------------------------------------------------------- speaker names
+def fold(text: str) -> str:
+    """Lower case, no accents or punctuation: "Böckeler's" -> "bockeler"."""
+    t = re.sub(r"['’]s\b", "", text or "", flags=re.I).replace("'", "").replace("’", "")
+    t = "".join(c for c in unicodedata.normalize("NFKD", t) if not unicodedata.combining(c))
+    return " ".join(re.findall(r"[a-z0-9]+", t.lower()))
+
+
+def _forms(name: str) -> set[str]:
+    """How people write a name: in full, or without the middle part or "PhD"."""
+    w = [x for x in fold(name).split() if x != "phd"]
+    return {" ".join(w)} | ({f"{w[0]} {w[-1]}", f"{w[1]} {w[-1]}"} if len(w) > 2 else set())
+
+
+def _name_match(query: str, name: str) -> bool:
+    q = fold(query)
+    return bool(q) and (q in fold(name) or q in _forms(name))
+
+
+def _name_index() -> dict[str, str]:
+    return {f: n for r in load() for n in _speakers(r) for f in _forms(n) if " " in f}
+
+
+def names_in(text: str) -> list[str]:
+    """Speakers whose name appears in the text, in program spelling."""
+    t = f" {fold(text)} "
+    return list(dict.fromkeys(n for f, n in _name_index().items() if f" {f} " in t))
+
+
+def similar_names(name: str, n: int = 3) -> list[str]:
+    """Speakers with a name close to a misspelled one, best first."""
+    idx = _name_index()
+    return list(dict.fromkeys(idx[f] for f in difflib.get_close_matches(fold(name), idx, n=n, cutoff=0.75)))
+
+
+def is_person_question(question: str) -> bool:
+    """True when a question asks who someone is or what they speak about, and
+    nothing else: "who is Salina Wu?", "tell me about Salina Wu", "Salina Wu"."""
+    q = re.sub(r"['’]s\b", " is", question.strip(), count=1, flags=re.I) \
+        if re.match(r"who['’]s\b", question.strip(), re.I) else question
+    left = f" {fold(q)} "
+    named = names_in(q)                         # names first: "an" is filler, but not in "Danielle An"
+    for f in sorted({f for n in named for f in _forms(n)}, key=len, reverse=True):
+        left = left.replace(f" {f} ", " ")
+    words = [w for w in left.split() if w not in _PERSON_WORDS]
+    if named:
+        return not words                        # names and nothing else
+    if not words or len(words) > 5:
+        return False
+    # someone not in the program still deserves an exact "no": "Who is John Smithson?"
+    if re.fullmatch(r"\s*[Ww]ho(?:['’]s| is)(?: [A-Z][\w.'’-]*[a-z.]){2,4}\s*\??\s*", question):
+        return True
+    rest = " ".join(words)
+    parts = {w for r in load() for n in _speakers(r) for w in fold(n).split()}
+    asks_who = bool(re.match(r"\s*(who|tell me about)\b", question, re.I))
+    return (len(words) > 1 and bool(similar_names(rest, 1))) \
+        or (asks_who and len(words) == 1 and words[0] in parts and len(words[0]) > 2)
+
+
+_PERSON_WORDS = frozenset("""who is are was tell me more about what does do did talk talks talking speak
+speaks speaking session sessions presentation presentations present presents the a an of by from for and
+speaker speakers bio background profile s any at qcon phd""".split())
+
+
 def _matches(rec: dict, date, kind, location, speaker, topic, min_speakers=0,
              conference=None, track=None) -> bool:
     if not _in_conf(rec, conference):
@@ -108,7 +173,7 @@ def _matches(rec: dict, date, kind, location, speaker, topic, min_speakers=0,
         return False
     if location and location.lower() not in (rec.get("location") or "").lower():
         return False
-    if speaker and not any(speaker.lower() in n.lower() for n in _speakers(rec)):
+    if speaker and not any(_name_match(speaker, n) for n in _speakers(rec)):
         return False
     if topic:
         hay = " ".join(rec.get("topics") or []) + " " + (rec.get("title") or "")
@@ -163,8 +228,22 @@ def filter_sessions(date: str | None = None, kind: str | None = None,
     total = len(rows)
     if limit:
         rows = rows[:limit]
-    return {"total": total, "returned": len(rows),
-            "sessions": [summarize(r) for r in rows]}
+    out = {"total": total, "returned": len(rows),
+           "sessions": [summarize(r) for r in rows]}
+    if speaker:
+        if not total:
+            out["did_you_mean"] = similar_names(speaker)
+        if 0 < len(rows) <= 6:          # about a person: say what they do and speak about
+            for r, s in zip(rows, out["sessions"]):
+                s["abstract"] = " ".join((r.get("abstract") or "").split())[:900]
+                s["speaker_bios"] = {p["name"]: " ".join(p["bio"].split()) for p in r["speakers"]
+                                     if p.get("bio") and _name_match(speaker, p.get("name") or "")}
+            # beside the data, where the model heeds it; the standing instruction alone was not enough
+            bios = " ".join(b for s in out["sessions"] for b in s["speaker_bios"].values())
+            if not re.search(r"\b(he|she|his|her|him)\b", bios, re.I):
+                out["note"] = ("Pronouns are not published for this speaker. Write their name or 'they'; "
+                               "do not write he, she, his or her. Do not mention that a bio is missing.")
+    return out
 
 
 def aggregate_sessions(group_by: str | None = None, date: str | None = None,

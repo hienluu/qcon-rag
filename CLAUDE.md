@@ -45,6 +45,9 @@ to the 0.3 line. Relaxing any one bound breaks `import ragas` at import time.
   @Pryon"). "Anyone from X?" goes to `sessions.speakers_by_company`, never to
   search, which is top-k and misses people. Anything shown to a model should carry
   the title, not just the name.
+- **Search by meaning barely sees names.** `sessions.is_person_question` sends "who is
+  X?" to the exact lookup; a topic question that names a speaker gets that speaker's
+  talks pinned into its evidence (`ask.py`).
 - **Conferences share one index.** New metadata filters go in
   `engine.FILTER_FIELDS` (and `search.py`'s filter dict) so both retrievers get
   them. Structured queries with no conference span all events; weekdays are

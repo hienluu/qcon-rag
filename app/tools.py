@@ -109,6 +109,7 @@ def filter_sessions(date: str = "", kind: str = "", location: str = "",
         kind: "presentation" or "keynote".
         location: Room name or part of one, e.g. "Metcalf" or "Ballroom".
         speaker: Speaker name or part of one. Not a company: use find_company_speakers.
+            Adds each talk's abstract and the speaker's bio, if published.
         topic: Topic or title keyword.
         sort: "time" (default), "title", or "location".
         limit: Max sessions to return; 0 means all.
@@ -122,6 +123,7 @@ def filter_sessions(date: str = "", kind: str = "", location: str = "",
     Returns:
         {"total": N, "returned": M, "sessions": [...]}. `total` is the count
         BEFORE any limit — report `total` when asked how many, never `returned`.
+        did_you_mean: speakers with a similar name, when `speaker` matched nobody.
     """
     try:
         return _sessions.filter_sessions(

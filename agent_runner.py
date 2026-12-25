@@ -59,6 +59,9 @@ def _context_from_result(name: str, args: dict, result) -> list[str]:
         who = "; ".join(s.get("speaker_titles") or s.get("speakers") or []) or "—"
         lines.append(f"  - {s.get('title')} | {who} | {s.get('date')} "
                      f"{s.get('start_time')} | {s.get('location')}")
+        lines += [f"    bio of {n}: {b}" for n, b in (s.get("speaker_bios") or {}).items()]
+        if s.get("abstract"):
+            lines.append(f"    abstract: {s['abstract']}")
     for g in (result.get("groups") or [])[:30]:
         lines.append(f"  - {g.get('key')}: {g.get('count')}")
     for label in ("speakers", "title_mentions", "former"):       # find_company_speakers
