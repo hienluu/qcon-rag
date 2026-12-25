@@ -287,6 +287,8 @@ theme.
 - Resolve every citation to a talk the reader can see and open.
 - Keep conference colors to provenance: badges, dots, mix bars, chip tints.
 - Put the shortest useful version first and let the reader expand.
+- Make every talk title in an answer open its abstract, including in the plain
+  text of count and schedule answers.
 - Keep counts honest and visible ("3 talks", "12 abstracts").
 - Test every change in both themes and at 375px.
 

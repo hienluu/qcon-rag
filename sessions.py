@@ -12,6 +12,7 @@ construction and cost nothing.
 from __future__ import annotations
 
 import collections
+import difflib
 import re
 
 from sitemaps import conferences
@@ -121,9 +122,16 @@ def _matches(rec: dict, date, kind, location, speaker, topic, min_speakers=0,
     return True
 
 
+def speaker_titles(rec: dict) -> list[str]:
+    """'Jason Zhou — Digital Natives GTM @OpenAI, ...': who someone is, not just their name."""
+    return [s["name"] + (f" — {s['tagline']}" if s.get("tagline") else "")
+            for s in rec.get("speakers") or [] if s.get("name")]
+
+
 def summarize(rec: dict) -> dict:
     out = {f: rec.get(f) for f in SUMMARY_FIELDS}
     out["speakers"] = _speakers(rec)
+    out["speaker_titles"] = speaker_titles(rec)
     out["topics"] = rec.get("topics") or []
     return out
 
@@ -206,6 +214,83 @@ def aggregate_sessions(group_by: str | None = None, date: str | None = None,
               for k, n in counts.most_common() if n >= min_count]
     return {"total": len(rows), "group_by": group_by, "groups": groups,
             "n_groups": len(groups), "ungrouped": ungrouped}
+
+
+# ------------------------------------------------------------------ companies
+# Employers are only in the speaker's title line: "GTM @OpenAI, Previously @Pryon".
+_PAST = re.compile(r"\b(?:previously|formerly|former|ex)\b[\s-]*"
+                   r"(.*?)(?=\s\|\s|\b(?:now|currently)\b|$)", re.I)
+_AT = re.compile(r"(?:@\s*|\bat (?=[A-Z]))"
+                 r"(.+?)(?=@|,|;|\(|\s[-–—|/]\s|\s(?:and|&)\s(?!Co\b)|\s[A-Z][a-z]+ing\s|$)")
+
+
+def _split_title(tagline: str | None) -> tuple[str, str]:
+    """(what the title says about now, what it says about earlier jobs)"""
+    t = tagline or ""
+    return _PAST.sub(" ", t), " | ".join(m[1] for m in _PAST.finditer(t))
+
+
+def _employers(text: str) -> list[str]:
+    return [m[1].strip(" .") for m in _AT.finditer(text) if m[1].strip(" .")]
+
+
+def _has_name(text: str, name: str) -> bool:
+    """Whole words only, ignoring case, spaces and punctuation: "Open AI" is OpenAI
+    and "Google" covers "Google Cloud", but "Meta" is not "Metaflow"."""
+    words = re.findall(r"\w+", text.lower())
+    want = "".join(re.findall(r"\w+", name.lower()))
+    return any("".join(words[i:j]) == want
+               for i in range(len(words)) for j in range(i + 1, len(words) + 1))
+
+
+def speakers_by_company(company: str, conference: str | None = None) -> dict:
+    """Every speaker whose title names `company`, split by what the title says.
+
+    `total` counts people in `speakers` (work there now). `title_mentions` name it
+    without an "@", so it may or may not be the employer; `former` left it."""
+    company = (company or "").strip().lstrip("@").strip()
+    if not re.search(r"\w", company):
+        raise ValueError("company is required, e.g. 'OpenAI'")
+    conference = conferences.resolve(conference)
+    found: dict[str, dict[str, dict]] = {"speakers": {}, "title_mentions": {}, "former": {}}
+    known: set[str] = set()
+    sessions, untitled = [], 0
+    rows = sorted((r for r in load() if _in_conf(r, conference)),
+                  key=lambda r: (r.get("date") or "", r.get("start_time") or ""))
+    for r in rows:
+        here = False
+        for s in r.get("speakers") or []:
+            if not s.get("name"):
+                continue
+            untitled += not s.get("tagline")
+            now, past = _split_title(s.get("tagline"))
+            known.update(_employers(now) + _employers(past))
+            if any(_has_name(e, company) for e in _employers(now)):
+                kind = "speakers"
+            elif _has_name(now, company):
+                kind = "title_mentions"
+            elif _has_name(past, company):
+                kind = "former"
+            else:
+                continue
+            here |= kind != "former"
+            p = found[kind].setdefault(s["name"], {"name": s["name"], "title": s["tagline"], "sessions": []})
+            p["sessions"].append({"title": r.get("title"), "conference": r.get("conference_id"),
+                                  "date": r.get("date"), "start_time": r.get("start_time"),
+                                  "location": r.get("location")})
+        if here:
+            sessions.append({"id": r["id"], "title": r.get("title")})
+    out = {"company": company, "conferences_checked": [conference] if conference else list(conferences.CONFERENCES),
+           "total": len(found["speakers"]), **{k: list(v.values()) for k, v in found.items()},
+           "sessions": sessions, "speakers_without_a_title": untitled}
+    # near misses: a longer spelling ("JPMorgan" / "JPMorganChase") always, typos only if nobody matched
+    by_key = {"".join(re.findall(r"\w+", k.lower())): k for k in sorted(known) if not _has_name(k, company)}
+    want = "".join(re.findall(r"\w+", company.lower()))
+    close = [k for k in by_key if len(want) > 3 and k.startswith(want)]
+    if not found["speakers"]:
+        close += [k for k in difflib.get_close_matches(want, by_key, n=3, cutoff=0.75) if k not in close]
+    out["did_you_mean"] = [by_key[k] for k in close[:3]]
+    return out
 
 
 # --------------------------------------------------------------------------

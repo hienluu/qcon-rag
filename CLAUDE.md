@@ -41,6 +41,10 @@ to the 0.3 line. Relaxing any one bound breaks `import ragas` at import time.
   London: same layout as SF; 39/102 no topics, 11 no speaker (unconference,
   sponsored and registration-only slots), no bios. NYC: no topics, durations, tracks or bios. `parse_sessions.py` prints
   a coverage table; keep it that way rather than raising.
+- **Employers live only in speaker titles** (`tagline`: "GTM @OpenAI, Previously
+  @Pryon"). "Anyone from X?" goes to `sessions.speakers_by_company`, never to
+  search, which is top-k and misses people. Anything shown to a model should carry
+  the title, not just the name.
 - **Conferences share one index.** New metadata filters go in
   `engine.FILTER_FIELDS` (and `search.py`'s filter dict) so both retrievers get
   them. Structured queries with no conference span all events; weekdays are

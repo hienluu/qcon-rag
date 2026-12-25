@@ -129,7 +129,7 @@ ask.py                     Atlas answers: routes a question to synthesis or to t
 engine.py                  RagEngine: retrieval with full introspection (UI backend)
 sessions.py                exact structured queries (filter / aggregate) — no model
 app/agent.py               ADK router agent: picks structured vs semantic path
-app/tools.py               the three tools the router chooses between
+app/tools.py               the four tools the router chooses between
 agent_runner.py            runs the agent in-process for the Atlas and the eval
 build_insights.py          clusters talks into themes -> insights/
 server.py                  FastAPI app

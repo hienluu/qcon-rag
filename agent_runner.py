@@ -55,12 +55,17 @@ def _context_from_result(name: str, args: dict, result) -> list[str]:
     lines = [f"{call} returned:"]
     if (total := result.get("total")) is not None:
         lines.append(f"  total = {total}")
-    for s in (result.get("sessions") or [])[:30]:
-        who = ", ".join(s.get("speakers") or []) or "—"
+    for s in (result.get("sessions") or [])[:30] if name != "find_company_speakers" else []:
+        who = "; ".join(s.get("speaker_titles") or s.get("speakers") or []) or "—"
         lines.append(f"  - {s.get('title')} | {who} | {s.get('date')} "
                      f"{s.get('start_time')} | {s.get('location')}")
     for g in (result.get("groups") or [])[:30]:
         lines.append(f"  - {g.get('key')}: {g.get('count')}")
+    for label in ("speakers", "title_mentions", "former"):       # find_company_speakers
+        for p in result.get(label) or []:
+            talks = "; ".join(f"{t['title']} ({t['conference']}, {t['date']} {t['start_time']}, "
+                              f"{t['location']})" for t in p["sessions"])
+            lines.append(f"  - {label}: {p['name']} — {p['title']} | {talks}")
     if (u := result.get("ungrouped")):
         lines.append(f"  ({u} sessions have no value for that field)")
     return ["\n".join(lines)]

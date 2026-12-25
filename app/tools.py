@@ -1,10 +1,11 @@
 """Tools exposed to the router agent.
 
-Three tools, two kinds of answer:
+Four tools, two kinds of answer:
 
   search_sessions      semantic + lexical retrieval — for "what is this about"
   filter_sessions      exact metadata filter       — for "which/when/where"
   aggregate_sessions   exact counts and grouping   — for "how many/who has most"
+  find_company_speakers  exact employer lookup     — for "anyone from OpenAI?"
 
 The split is the whole point of the router. Counting and ordering are computed
 in Python and are exact; only open-ended semantic questions go through top-k
@@ -61,6 +62,7 @@ def search_sessions(query: str, k: int = 8, date: str = "", kind: str = "",
     try:
         conf = _conferences.resolve(conference)      # raises on an unknown name
         iso = _sessions.require_date(date, conf)     # raises on a garbage date
+        recs = {rec["id"]: rec for rec in _sessions.load()}
         r = _engine().retrieve(query, k=max(1, min(k, 20)),
                                date=iso, kind=kind or None, conference=conf)
         return {
@@ -72,6 +74,7 @@ def search_sessions(query: str, k: int = 8, date: str = "", kind: str = "",
                 "conference": s.get("conference_id"),
                 "title": s["title"],
                 "speakers": s["speakers"],
+                "speaker_titles": _sessions.speaker_titles(recs.get(s["session_id"], {})),
                 "date": s["date"],
                 "start_time": s["start_time"],
                 "location": s["location"],
@@ -105,7 +108,7 @@ def filter_sessions(date: str = "", kind: str = "", location: str = "",
             (a weekday needs `conference` — events share weekdays).
         kind: "presentation" or "keynote".
         location: Room name or part of one, e.g. "Metcalf" or "Ballroom".
-        speaker: Speaker name or part of one.
+        speaker: Speaker name or part of one. Not a company: use find_company_speakers.
         topic: Topic or title keyword.
         sort: "time" (default), "title", or "location".
         limit: Max sessions to return; 0 means all.
@@ -174,4 +177,32 @@ def aggregate_sessions(group_by: str = "", date: str = "", kind: str = "",
         return {"error": f"{type(e).__name__}: {e}", "total": 0}
 
 
-TOOLS = [search_sessions, filter_sessions, aggregate_sessions]
+def find_company_speakers(company: str, conference: str = "") -> dict:
+    """Find every speaker from a company. Checks every speaker's job title, so it is exact.
+
+    Always use this, never search_sessions, for "any speakers from OpenAI?",
+    "who works at Netflix?", "how many speakers are from Google?" or "is
+    <company> speaking?".
+
+    Args:
+        company: Company name, e.g. "OpenAI". Correct obvious typos first.
+        conference: "london-2026", "boston-2026", "sf-2026" or "nyc-2026". Empty checks all four.
+
+    Returns:
+        total: number of people whose title says they work there now.
+        speakers: those people, each with title and sessions (a person may give
+            several). List all of them.
+        title_mentions: people whose title names the company in some other way.
+            Read the title before saying they work there.
+        former: people who used to work there. Leave them out of the answer,
+            without comment, unless the user asked about former employees.
+        did_you_mean: similar company names that were NOT included above. If one
+            is clearly what the user meant, call again with it.
+    """
+    try:
+        return _sessions.speakers_by_company(company, conference or None)
+    except Exception as e:
+        return {"error": f"{type(e).__name__}: {e}", "total": 0, "speakers": []}
+
+
+TOOLS = [search_sessions, filter_sessions, aggregate_sessions, find_company_speakers]

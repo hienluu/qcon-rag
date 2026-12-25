@@ -76,7 +76,10 @@ _LOOKUP = re.compile(r"""(
     \b(monday|tuesday|wednesday|thursday|friday)\b |
     \b(june|november|december)\ \d | \bfirst\ (talk|session)\b | \blast\ (talk|session)\b |
     \bwho(\ is|['’]s)\ (speaking|presenting|giving)\b | \b(which|what)\ speakers?\b |
-    \bwho\ works\ (at|for)\b | \bspeakers?\ (from|at)\b | \bwhat\ is\ \w+(\ \w+)?\ (presenting|talking\ about)\b
+    \bwho\ works\ (at|for)\b | \bspeakers?\ (from|at)\b |
+    \b(anyone|anybody|someone|somebody|who)(\ else)?(\ is|['’]s)?\ (here\ )?from\b |
+    ^(is|are|was|were|will|does|did)\b(?!.*\b(about|on)\b).*\b(speak|speaking|present|presenting)\b |
+    ^(any|are\ there\ any|which|what|show\ me|list)\ (talks?|sessions?)\ (by|from)\b | \bwhat\ is\ \w+(\ \w+)?\ (presenting|talking\ about)\b
 )""", re.I | re.X)
 
 
