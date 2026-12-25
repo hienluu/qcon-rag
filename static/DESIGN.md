@@ -287,6 +287,12 @@ theme.
 - Resolve every citation to a talk the reader can see and open.
 - Keep conference colors to provenance: badges, dots, mix bars, chip tints.
 - Put the shortest useful version first and let the reader expand.
+- Show a list of talks or speakers as rows (badge, name, company, day and time),
+  grouped by conference, never as a paragraph of links. Rows are drawn from the
+  program data; the model only decides what is listed.
+- When the question is which talks mention a word, each row says why it is there: the
+  word marked in the title, a short quote from the abstract, or the topic tag.
+  Strongest mentions first.
 - Make every talk title in an answer open its abstract, including in the plain
   text of count and schedule answers.
 - Keep counts honest and visible ("3 talks", "12 abstracts").

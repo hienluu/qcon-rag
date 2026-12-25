@@ -171,6 +171,56 @@ def _mentions(rec: dict, text: str) -> bool:
     return any(f" {w} " in hay for w in (want, stem, stem + "s"))
 
 
+def mention(rec: dict, text: str, width: int = 150) -> dict | None:
+    """Where a session mentions the words, copied from its record: why it matched.
+
+    strength: 3 in the title, 2 more than once in the abstract, 1 once or only as a
+    topic tag. `quote` is [before, match, after], or None if there is nothing to quote."""
+    if not _mentions(rec, text):
+        return None
+    words = fold(text).split()
+    if len(" ".join(words)) > 3 and words[-1].endswith("s"):
+        words[-1] = words[-1][:-1]
+    rx = re.compile(r"(?<![^\W_])" + r"[\W_]+".join(map(re.escape, words)) + r"s?(?![^\W_])", re.I)
+    body = " ".join((rec.get("abstract") or "").split())
+    hits = list(rx.finditer(body))
+    title = rx.search(rec.get("title") or "")
+    out = {"where": "title" if title else "abstract" if hits else "topic",
+           "strength": 3 if title else 2 if len(hits) > 1 else 1,
+           "match": title.group() if title else None, "quote": None, "topic": None}
+    if title:                            # the title is on show already
+        return out
+    if not hits:
+        out["topic"] = next((t for t in rec.get("topics") or [] if rx.search(t)), None)
+        return out
+    m = hits[0]
+    # the sentence around it, cut at a word when long
+    start = max((e.end() for e in re.finditer(r"[.!?]\s+", body[:m.start()])), default=0)
+    stop = re.search(r"[.!?](?=\s|$)", body[m.end():])
+    end = m.end() + stop.end() if stop else len(body)
+    room = max(40, (width - len(m.group())) // 2)
+    before, after = body[start:m.start()], body[m.end():end]
+    # room one side doesn't need goes to the other
+    left, right = max(room, 2 * room - len(after)), max(room, 2 * room - len(before))
+    if len(before) > left:
+        before = "…" + before[-left:].partition(" ")[2]
+    if len(after) > right:
+        after = after[:right].rpartition(" ")[0].rstrip(" ,;:—–-") + "…"
+    out["quote"] = [before, m.group(), after]
+    return out
+
+
+def mentions(ids: list[str], texts: list[str]) -> dict[str, dict]:
+    """{session id: its strongest `mention` of any of the texts}."""
+    recs = {r["id"]: r for r in load()}
+    out = {}
+    for i in ids:
+        found = [m for t in texts if i in recs and (m := mention(recs[i], t))]
+        if found:
+            out[i] = max(found, key=lambda m: m["strength"])
+    return out
+
+
 def _matches(rec: dict, date, kind, location, speaker, topic, min_speakers=0,
              conference=None, track=None, text=None) -> bool:
     if not _in_conf(rec, conference):

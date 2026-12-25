@@ -90,6 +90,7 @@ _LOOKUP = re.compile(r"""(
     \b(any|which|what|are\ there|list|show\ me|all)\ (the\ )?(panels?|workshops?|unconferences?|sponsored)\b |
     ^(who|which|what|any|are|is|did|does|list|show)\b.*\b(more\ than\ one|multiple|several|both|two|2)\ (or\ more\ )?(conferences|conference|events|event|talks?|sessions?|speakers?|qcons?)\b |
     \b(talks?|sessions?|speakers?)\b.*\brepeat(ed|s)?\b | \brepeat(ed)?\ (talks?|sessions?|speakers?)\b |
+    \b(talks?|sessions?|abstracts?|speakers?|titles?)\b(\ \w+){0,4}\ mention(s|ed|ing)?\b | \bmentioned\ in\ .*\b(talks?|sessions?|abstracts?|titles?)\b |
     \bspeakers\ (on|about|covering)\b | \bwho\ (are|were)\ the\ speakers\b |
     ^(any|are\ there\ any|which|what|show\ me|list)\ (talks?|sessions?)\ (by|from)\b | \bwhat\ is\ \w+(\ \w+)?\ (presenting|talking\ about)\b
 )""", re.I | re.X)
@@ -318,8 +319,12 @@ class Asker:
             from agent_runner import AgentRunner
             self._agent = AgentRunner(user_id="atlas")
         out = self._agent.ask(question, conference)
-        yield {"type": "answer", "kind": "lookup", "question": question,
-               "text": out["text"], "sessions": out["session_ids"][:40],
+        ids = out["session_ids"]
+        # "Which talks mention X?": say where each one does, from the data
+        texts = list(dict.fromkeys(t for c in out["tool_calls"] if (t := c["args"].get("text"))))
+        yield {"type": "answer", "kind": "lookup", "question": question, "conference": conference,
+               "text": out["text"], "sessions": ids[:40],
+               "mentions": sessions.mentions(ids, texts) if texts else {},
                "tool_calls": out["tool_calls"], "exact_match": out["exact_match"],
                "latency_s": round(out["latency_s"], 2)}
 

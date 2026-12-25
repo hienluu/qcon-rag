@@ -98,3 +98,21 @@ def test_search_hits_do_not_count_as_an_exact_match():
     assert not agent_runner._found("aggregate_sessions", {}, {"total": 295, "groups": []})
     assert not agent_runner._found("aggregate_sessions", {"text": "space"}, {"total": 4})
     assert agent_runner._found("rank_companies", {}, {"total": 3})
+
+
+def test_mentions_say_where_and_quote_the_abstract():
+    out = S.aggregate_sessions(text="Kubernetes")
+    recs = [r for r in S.load() if S._mentions(r, "Kubernetes")]
+    found = S.mentions([r["id"] for r in recs], ["Kubernetes"])
+    assert len(found) == out["total"]
+    for r in recs:
+        m = found[r["id"]]
+        if m["quote"]:
+            assert "".join(m["quote"]).strip("…") in " ".join(r["abstract"].split())
+            assert m["quote"][1].lower() == "kubernetes" and len("".join(m["quote"])) < 175
+        else:
+            assert m["where"] == "title" or m["topic"]
+    by_title = {r["title"]: found[r["id"]] for r in recs}
+    assert by_title["How To Run on Three Clouds at Once, and When Not To"]["where"] == "topic"
+    assert by_title["Exploding GPUs"]["strength"] == 2
+    assert S.mentions([recs[0]["id"]], ["zzzz"]) == {}

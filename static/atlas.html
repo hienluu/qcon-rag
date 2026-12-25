@@ -310,6 +310,15 @@
   .follow .who{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--dimmer);font-weight:700;margin-bottom:2px}
   .prose{font-size:16px;max-width:70ch}
   .prose p{margin:0 0 10px}
+  .talks .when{font-size:13px;color:var(--dim);margin-top:2px}
+  .talks .role{font-size:13px;color:var(--dim)}
+  .talks .whymatch{font-size:14px;line-height:1.45;margin-top:5px;max-width:72ch}
+  .talks mark{background:var(--accent-soft);color:inherit;font-weight:600;border-radius:3px;padding:0 2px}
+  .answerlist .order{font-size:13px;color:var(--dim);margin:6px 0 0}
+  .answerlist .badges{min-width:38px;text-align:center}
+  .confgroup{font-size:15px;font-weight:600;margin:22px 0 6px}
+  .confgroup small{font-weight:400;color:var(--dim);font-size:13px;margin-left:6px}
+  .answerlist .none{font-size:14px;color:var(--dim);margin:14px 0 0}
   .tlink{color:var(--accent);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
   .tlink:hover{text-decoration-thickness:2px}
   .tlink:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
@@ -987,9 +996,9 @@ function confBefore(text, at){                    // the conference named last b
   CONF_WORDS.forEach(([c, re]) => { for(const m of text.slice(0, at).matchAll(re)) if(m.index > pos){ pos = m.index; best = c; } });
   return best;
 }
-function lookupProse(text, ids){
+function findTitles(text, ids){                    // [{i, end, id}] for every talk title in the text
   const byTitle = new Map();
-  Object.keys(D.session_index).forEach(id => { const t = plainPunct(sess(id).title.trim());
+  Object.keys(D.session_index).forEach(id => { const t = plainPunct(sess(id).title.replace(/^[\s\u200B\uFEFF]+|[\s\u200B\uFEFF]+$/g, ''));
     if(t.length >= 12) (byTitle.get(t) || byTitle.set(t, []).get(t)).push(id); });
   // longest first, so a title inside a longer one doesn't split it
   const flat = plainPunct(text), taken = [], word = /[\p{L}\p{N}]/u;
@@ -1002,12 +1011,117 @@ function lookupProse(text, ids){
       taken.push({i, end, id: all.find(x => sess(x).conference_id === c) || all.find(x => ids.includes(x)) || all[0]});
     }
   });
-  taken.sort((a, b) => a.i - b.i);
+  return taken.sort((a, b) => a.i - b.i);
+}
+function lookupProse(text, ids){
+  const taken = findTitles(text, ids);
   let out = '', at = 0;                            // stand-ins survive escaping and markdown
   taken.forEach((x, n) => { out += text.slice(at, x.i) + `\uE000${n}\uE001`; at = x.end; });
   out = (out + text.slice(at)).replace(/[ \t]*\[\d+(?:\s*[,–-]\s*\d+)*\]/g, '');     // the agent's own [1] markers lead nowhere
   return mdLite(out).replace(/\uE000(\d+)\uE001/g, (_, n) =>
     `<a class="tlink" href="${esc(sess(taken[n].id).url)}" data-s="${esc(taken[n].id)}" title="Read the abstract">${esc(text.slice(taken[n].i, taken[n].end))}</a>`);
+}
+
+// An answer that is a list of talks or speakers reads better as rows than as a paragraph of
+// links. The agent decides WHAT is listed; everything shown in a row comes from the program data.
+// Returns null when the text isn't a plain list (say, it explains each talk): it then stays prose.
+function answerList(text, ids, conference, calls = []){
+  const titles = findTitles(text, ids), lines = [];
+  let at = 0;
+  text.split('\n').forEach(raw => { lines.push({raw, talks: titles.filter(t => t.i >= at && t.i < at + raw.length), at}); at += raw.length + 1; });
+  const speakers = new Map();                      // folded name -> {name, talks}
+  Object.keys(D.session_index).forEach(id => sess(id).speakers.forEach(p => { const k = plainPunct(p.name);
+    (speakers.get(k) || speakers.set(k, {name: p.name, talks: []}).get(k)).talks.push(id); }));
+  const byLength = [...speakers.keys()].sort((a, b) => b.length - a.length);
+  const bare = s => s.replace(/^[\s>]*(?:[-*•]\s+|\d+[.)]\s+|#+\s+)?/, '').replace(/^[*_"“'\s]+/, '');
+  // names a line opens with: "Joseph Lynch and Ayushi Singh — ..."
+  const opening = s => { const out = []; let rest = plainPunct(bare(s));
+    for(;;){ const k = byLength.find(n => rest.startsWith(n) && !/[\p{L}\p{N}]/u.test(rest[n.length] || '')); if(!k) return out;
+      out.push(k); rest = rest.slice(k.length).replace(/^[*_\s]*(?:,|&|and\b)?[*_\s]*/, ''); } };
+  const confLine = l => /^(?:q ?con|london|boston|san francisco|sf\b|new york|nyc)/i.test(bare(l.raw));
+  // "QCon AI Boston: 0 sessions", but not "Boston and New York publish no tracks"
+  const isNone = l => !l.talks.length && confLine(l) && /[:—–-][\s*]*(?:0|none|no (?:\S+ )?(?:talks?|sessions?|speakers?|panels?|keynotes?|one))\b/i.test(l.raw);
+  const noneAt = ls => ls.filter(isNone).forEach(l => CONF_WORDS.forEach(([c, re]) => { if(l.raw.match(re) && !none.includes(c)) none.push(c); }));
+  // a line that only labels or counts a conference; the opening sentence is never one
+  const heading = l => !l.item && !l.talks.length && l !== lead && (isNone(l) || /^\s*(?:#+\s|\*\*.+\*\*[^.!?]*$)/.test(l.raw)
+    || (confLine(l) && bare(l.raw).length < 110 && !/[.!?]\s*$/.test(l.raw)));
+  const prose = ls => ls.map(l => l.raw).join('\n').trim();
+  const none = [];
+  const isItem = l => /^\s*(?:[-*•]|\d+[.)])\s/.test(l.raw) || (l.talks.length && plainPunct(bare(l.raw)).startsWith(plainPunct(text.slice(l.talks[0].i, l.talks[0].end))));
+  const lead = lines.find(l => l.raw.trim() && !/^\s*(?:[-*•#]|\d+[.)])/.test(l.raw));
+  lines.forEach(l => { l.names = opening(l.raw); l.item = isItem(l) && (l.talks.length || l.names.length); });
+  // One exact lookup, and the answer states its total but gives only counts or "including ..."
+  // examples: show all of it, so the rows add up to the number. An answer that lists some of the
+  // talks without saying so chose them ("Tuesday afternoon" out of a whole day): show just those.
+  const known = ids.filter(sess), call = calls.length === 1 ? calls[0] : null;
+  const wholeSet = call && (call.name === 'filter_sessions' || (call.name === 'aggregate_sessions' && ['', 'conference', undefined].includes(call.args.group_by)))
+    && known.length > 1 && known.length < 40 && new RegExp(`\\b${known.length}\\b`).test(text) && titles.every(t => known.includes(t.id))
+    && ([0, known.length].includes(new Set(titles.map(t => t.id)).size) || /\b(?:including|such as|for example|e\.g\.)/i.test(text));
+  if(wholeSet && !lines.some(l => l.item && l.names.length)){
+    const at = lines.findIndex(l => l.item || l.talks.length || heading(l)), keep = l => !l.item && !l.talks.length && !heading(l) && !/:[\s*]*$/.test(l.raw);
+    noneAt(lines);
+    const [head, tail] = at < 0 ? [lines, []] : [lines.slice(0, at), lines.slice(at).filter(keep)];
+    return {people: false, entries: known.map(id => ({key: id, talks: [id], name: null})), none, before: prose(head), after: prose(tail)};
+  }
+  const first = lines.findIndex(l => l.item), last = lines.findLastIndex(l => l.item);
+  if(first < 0) return null;
+  const people = lines.some(l => l.item && l.names.length), entries = [];
+  const add = (key, talk) => { const e = entries.find(x => x.key === key) || entries[entries.push({key, talks: []}) - 1];
+    if(talk && !e.talks.includes(talk)) e.talks.push(talk); };
+  let who = [];
+  for(const l of lines.slice(first, last + 1)){
+    const said = l.talks.reduce((n, t) => n - (t.end - t.i), l.raw.length);
+    if(said > 220 * Math.max(1, l.talks.length) || (!l.item && said > 110)) return null;      // explains more than it lists
+    // everyone the line names who gives that talk, not only whoever comes first
+    if(l.names.length) who = [...new Set([...l.names, ...byLength.filter(k => l.talks.some(t => speakers.get(k).talks.includes(t.id)) && plainPunct(l.raw).includes(k))])];
+    if(!l.item){ if(l.talks.length) return null; continue; }          // a sub-heading: the rows carry it
+    if(people){
+      if(!who.length) return null;
+      who.forEach(k => { add(k); l.talks.forEach(t => add(k, t.id)); });
+    } else l.talks.forEach(t => { add(t.id, t.id);
+      // "Title — London and SF": the same talk at both
+      const at = CONF_WORDS.filter(([, re]) => l.raw.match(re)).map(([c]) => c);
+      if(l.talks.length === 1 && at.length > 1) Object.keys(D.session_index).filter(id => plainPunct(sess(id).title) === plainPunct(sess(t.id).title) && at.includes(sess(id).conference_id)).forEach(id => add(t.id, id)); });
+  }
+  if(entries.length < 2) return null;
+  if(people) entries.forEach(e => { if(!e.talks.length) e.talks = speakers.get(e.key).talks.filter(id => !conference || sess(id).conference_id === conference); });
+  // sub-headings next to the list go too; "QCon AI Boston: 0 sessions" becomes a line of its own
+  let from = first, to = last;
+  while(from > 0 && (!lines[from-1].raw.trim() || heading(lines[from-1]))) from--;
+  while(to < lines.length - 1 && (!lines[to+1].raw.trim() || heading(lines[to+1]))) to++;
+  noneAt(lines.slice(from, to + 1).filter(l => !l.item));
+  return {people, entries: entries.map(e => ({...e, name: people ? speakers.get(e.key).name : null})), none,
+    before: prose(lines.slice(0, from)), after: prose(lines.slice(to + 1))};
+}
+function answerListHtml(L, mentions = {}){
+  const confIds = Object.keys(CONF), confOf = e => [...new Set(e.talks.map(id => sess(id).conference_id))];
+  const time = id => `${confIds.indexOf(sess(id).conference_id)} ${sess(id).date} ${sess(id).start_time}`;
+  const when = s => [s.date && new Date(s.date + 'T12:00').toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric'}), s.start_time, s.location].filter(Boolean).map(esc).join(' · ');
+  // "Which talks mention X?": why each talk is here, quoted from its abstract by the server
+  const why = id => { const m = mentions[id]; if(!m || m.where === 'title') return '';
+    return `<div class="whymatch">${m.quote ? `“${esc(m.quote[0])}<mark>${esc(m.quote[1])}</mark>${esc(m.quote[2])}”` : m.topic ? `Topic tag: <mark>${esc(m.topic)}</mark>` : ''}</div>`; };
+  const titleOf = id => { const t = sess(id).title, w = mentions[id]?.where === 'title' && mentions[id].match, i = w ? t.indexOf(w) : -1;
+    return i < 0 ? esc(t) : `${esc(t.slice(0, i))}<mark>${esc(w)}</mark>${esc(t.slice(i + w.length))}`; };
+  const strength = e => Math.max(0, ...e.talks.map(id => mentions[id]?.strength || 0));
+  const order = (a, b) => strength(b) - strength(a) || time(a.talks[0]).localeCompare(time(b.talks[0]));
+  const badges = e => `<span class="badges">${confOf(e).map(confBadge).join('')}</span>`;
+  const row = e => { const s = sess(e.talks[0]);
+    if(!L.people) return `<li>${badges(e)}<div class="main"><button class="ttl" data-s="${esc(e.talks[0])}">${titleOf(e.talks[0])}</button>
+      <div class="who">${speakersLine(s)}${s.kind === 'keynote' ? ' · keynote' : ''}</div>${e.talks.map(id => `<div class="when">${e.talks.length > 1 ? CONF[sess(id).conference_id].short + ' · ' : ''}${when(sess(id))}</div>`).join('')}${why(e.talks[0])}</div></li>`;
+    const p = s.speakers.find(x => x.name === e.name);
+    return `<li>${badges(e)}<div class="main"><b>${esc(e.name)}</b>${p?.tagline ? `<div class="role">${esc(p.tagline)}</div>` : ''}
+      ${e.talks.map(id => `<div class="when"><a class="tlink" href="${esc(sess(id).url)}" data-s="${esc(id)}" title="Read the abstract">${titleOf(id)}</a><br>${when(sess(id))}</div>${why(id)}`).join('')}</div></li>`; };
+  const list = L.entries.filter(e => e.talks.length);
+  list.forEach(e => e.talks.sort((a, b) => time(a).localeCompare(time(b))));
+  const across = list.some(e => confOf(e).length > 1), used = confIds.filter(c => list.some(e => confOf(e).includes(c)));
+  const ranked = new Set(list.map(strength)).size > 1;
+  if(ranked && (across || used.length === 1)) list.sort(order);
+  const rows = es => `<ul class="talks">${es.map(row).join('')}</ul>`;
+  const noun = L.people ? 'speaker' : 'talk';
+  const body = across || (used.length === 1 && !L.none.length) ? rows(list) : used.map(c => { const es = list.filter(e => confOf(e)[0] === c).sort(order);
+    return `<h3 class="confgroup">${CONF[c].label}<small>${CONF[c].when} · ${plural(es.length, noun)}</small></h3>${rows(es)}`; }).join('');
+  const none = L.none.filter(c => !used.includes(c));
+  return `<div class="answerlist">${ranked ? `<p class="order">Strongest mentions first${used.length > 1 && !across ? ' within each conference' : ''}: in the title, then repeated in the abstract, then a single mention or topic tag.</p>` : ''}${body}${none.length ? `<p class="none">None at ${none.map(c => CONF[c].label).join(' or ')}.</p>` : ''}</div>`;
 }
 
 function mdLite(text){
@@ -1063,10 +1177,14 @@ function showAnswer(a){
   const lens = LENSES.find(l => l.id === (a.lens || S.lens));
 
   if(a.kind === 'lookup'){
+    const L = answerList(a.text, a.sessions, a.conference, a.tool_calls), listed = new Set(L ? L.entries.flatMap(e => e.talks) : []);
+    const more = L ? a.sessions.filter(id => sess(id) && !listed.has(id)) : [];
     art.innerHTML = crumbs + head + `
-      <div class="prose">${lookupProse(a.text, a.sessions)}</div>
+      ${L ? `${L.before ? `<div class="prose">${lookupProse(L.before, a.sessions)}</div>` : ''}${answerListHtml(L, a.mentions)}${L.after ? `<div class="prose" style="margin-top:16px">${lookupProse(L.after, a.sessions)}</div>` : ''}`
+        : `<div class="prose">${lookupProse(a.text, a.sessions)}</div>`}
       ${fbAnswer(a)}
-      ${a.sessions.length ? `<section class="blk" style="margin-top:24px"><h3>Talks this came from <small>exact lookup, ${a.sessions.length} talk${a.sessions.length===1?'':'s'}</small></h3>${talkList(a.sessions.slice(0,20))}</section>` : ''}
+      ${L ? (more.length ? `<details class="related"><summary>Also looked at <small>${plural(more.length, 'talk')} the lookup returned but the answer doesn't list</small></summary>${talkList(more.slice(0, 20))}</details>` : '')
+        : a.sessions.length ? `<section class="blk" style="margin-top:24px"><h3>Talks this came from <small>exact lookup, ${a.sessions.length} talk${a.sessions.length===1?'':'s'}</small></h3>${talkList(a.sessions.slice(0,20))}</section>` : ''}
       <p class="meta">Answered with exact schedule queries (${a.tool_calls.map(t => esc(t.name)).join(', ') || 'no tools'}) in ${a.latency_s}s.</p>`;
     const th = {};
     a.sessions.forEach(id => { const t = sess(id)?.theme; if(t != null) th[t] = (th[t]||0)+1; });

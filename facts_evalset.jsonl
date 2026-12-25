@@ -22,3 +22,5 @@
 {"question": "How many keynotes are there?", "conference": null, "must_include": ["13"]}
 {"question": "Where does each speaker work who comes from Etsy or Zillow?", "conference": null, "must_include": ["Terran Melconian"], "via_fallback": true}
 {"question": "which talks have more than one speaker?", "conference": null, "must_include": ["38"]}
+{"question": "Which talks mention MCP?", "conference": null, "must_include": ["23"]}
+{"question": "What sessions in SF mention Kafka?", "conference": null, "must_include": ["StreamHouse"]}
