@@ -129,7 +129,13 @@
   @media(max-width:960px){.theme{grid-template-columns:1fr}}
   .crumbs{font-size:13px;color:var(--dim);margin-bottom:6px}
   .crumbs a{color:var(--dim)}
+  .crumbs .copylink{border:1px solid var(--line2);background:var(--surface);color:var(--fg);border-radius:999px;padding:2px 10px;font-size:12px;margin-left:10px}
+  .crumbs .copylink:hover{border-color:var(--accent)}
+  .crumbs .copylink:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .theme h1{font-family:var(--serif);font-weight:600;font-size:34px;line-height:1.15;margin:0 0 8px;letter-spacing:-.015em}
+  /* the reader already knows the question; the takeaway should be what stands out */
+  #ans h1{font-size:26px;line-height:1.25;margin-bottom:6px}
+  @media(max-width:600px){#ans h1{font-size:22px}}
   .theme h1 input,.theme .lede input{font:inherit;color:inherit;width:100%;background:var(--surface);border:1px solid var(--warn);border-radius:6px;padding:2px 8px}
   .lede{font-size:18px;color:var(--dim);margin:0 0 14px;font-family:var(--serif);font-style:italic}
   .stats{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--dim);margin-bottom:20px}
@@ -192,7 +198,7 @@
   dialog::backdrop{background:rgba(20,18,14,.55)}
   .dlg{padding:22px 24px 24px;max-height:85vh;overflow:auto}
   /* testers' feedback: a rating under each answer, and a general dialog */
-  .fb{margin-top:28px;padding:14px 16px;background:var(--surface2);border:1px solid var(--line);border-radius:var(--radius)}
+  .fb{margin:28px 0;padding:14px 16px;background:var(--surface2);border:1px solid var(--line);border-radius:var(--radius)}
   .fb-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
   .fb-row>b{font-size:15px;font-weight:600;margin-right:4px}
   .fb button.rate{border:1px solid var(--line2);background:var(--surface);color:var(--fg);border-radius:999px;padding:6px 14px;font-size:14px}
@@ -208,6 +214,7 @@
     font-weight:600;border-radius:8px;padding:6px 16px;font-size:14px}
   .fb .send:hover,.fbdlg .send:hover{background:var(--accent-soft)}
   .fb-status{font-size:14px;color:var(--dim);margin:10px 0 0}
+  .fb-status:empty{margin:0}
   .fb-status.err{color:var(--warn)}
   .fbdlg{padding:22px 24px 24px}
   .fbdlg h2{margin:0 0 4px;font-family:var(--serif);font-weight:500;font-size:24px}
@@ -357,6 +364,12 @@
   .showall{margin-top:10px;border:1px solid var(--line2);background:var(--surface);color:var(--fg);border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600}
   .showall:hover{border-color:var(--accent)}
   .showall::after{content:" ▾";color:var(--accent)}
+  .talks .badges{display:flex;flex-direction:column;gap:4px;flex:none}
+  .related{margin-top:16px}
+  .related summary{cursor:pointer;font-size:14px;font-weight:600}
+  .related summary small{font-weight:400;color:var(--dim);font-size:13px}
+  .related summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+  .related .talks{margin-top:8px}
   .talks .why2{font-size:12px;color:var(--dimmer);margin-top:2px}
   .followup{margin:8px 0 0;max-width:720px}
   /* while grouping: placeholder cards shaped like the approach cards, with a staggered shimmer */
@@ -535,6 +548,16 @@ const areaName  = a  => S.edits.areas[a.id] ?? a.name;
 const confDot = cid => `<span class="dot" style="background:${CONF[cid]?.color}" aria-hidden="true"></span>`;
 const confBadge = cid => `<span class="badge" style="background:${CONF[cid]?.color}">${CONF[cid]?.short}</span>`;
 
+// A few talks were given at two conferences. Same title and speakers: one source, not two.
+// Slots with no speaker (unconference, sponsored) share stock titles, so they are never merged.
+const talkKey = id => { const s = sess(id); return s?.speakers.length ? s.title.trim().toLowerCase() + '|' + s.speakers.map(p => p.name).sort().join(',') : id; };
+function talkGroups(ids){                         // [[id, its repeats...], ...] in the order given
+  const g = new Map();
+  ids.filter(sess).forEach(id => { const k = talkKey(id), v = g.get(k) || g.set(k, []).get(k); if(!v.includes(id)) v.push(id); });
+  return [...g.values()];
+}
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
 function mixBar(mix){
   const tot = Object.values(mix).reduce((a,b)=>a+b, 0) || 1;
   const label = Object.entries(mix).map(([c,n]) => `${CONF[c].short} ${n}`).join(', ');
@@ -630,9 +653,15 @@ function renderLens(){
     `<button data-lens="${l.id}" aria-pressed="${S.lens===l.id}">${l.label}</button>`).join('');
 }
 $('#lens').addEventListener('click', e => {
-  const b = e.target.closest('button[data-lens]'); if(!b) return;
-  S.lens = b.dataset.lens; store.set('lens', S.lens); renderLens(); route();
+  const b = e.target.closest('button[data-lens]'); if(b) switchLens(b.dataset.lens);
 });
+// An answer's link carries its lens, so there the lens changes by changing the link.
+function switchLens(id){
+  S.lens = id; store.set('lens', id); renderLens();
+  if(!location.hash.startsWith('#/ask?')){ route(); return; }
+  const p = new URLSearchParams(location.hash.slice(6)); p.set('lens', id);
+  if('#/ask?' + p !== location.hash) location.hash = '#/ask?' + p;
+}
 
 // ---------------------------------------------------------------- map
 function renderMap(){
@@ -798,7 +827,7 @@ function startersHtml(){
 const heroScope = () => S.scope ?? (S.confs.size === 1 ? [...S.confs][0] : '');
 
 function askHref(q, c){
-  const p = new URLSearchParams({q}); if(c) p.set('c', c);
+  const p = new URLSearchParams({q}); if(c) p.set('c', c); p.set('lens', S.lens);
   return '#/ask?' + p.toString();
 }
 
@@ -843,7 +872,7 @@ function renderAsk(params){
   $('#view').innerHTML = `
     <div class="theme">
       <article id="ans">
-        <div class="crumbs"><a href="#/">Map</a> › Question · ${esc(scope)}</div>
+        <div class="crumbs"><a href="#/">Map</a> › Question · ${esc(scope)} <button class="copylink" aria-live="polite">Copy link</button></div>
         <h1>${esc(q)}</h1>
         <ul class="stages" id="stages"><li class="now">Starting…</li></ul>
       </article>
@@ -884,8 +913,7 @@ function renderAsk(params){
     } else if(ev.type === 'partial' && live && $('#reading')){
       if(ev.part === 'takeaway'){
         // the conclusion first: it replaces the progress list, above the cards still coming
-        const n = confsOf(live.ids).length;
-        $('#stages').outerHTML = `<p class="qmeta">${live.ids.length} supporting talks · ${n} program${n===1?'':'s'}</p>`
+        $('#stages').outerHTML = `<p class="qmeta">Reading ${plural(talkGroups(live.ids).length, 'talk')} from ${plural(confsOf(live.ids).length, 'conference')}…</p>`
           + takeawayHtml(ev.takeaway, ev.covered, live.ids, S.lens).replace('class="lens tk"', 'class="lens tk arrived"');
       } else if(ev.part === 'approach'){
         (ev.approach.quotes || []).forEach(q => { if(!QUOTE.has(q.session)) QUOTE.set(q.session, q.quote); });
@@ -918,6 +946,14 @@ function renderAsk(params){
   // in place of the progress list, or after the streamed takeaway if that already replaced it
   function notice(html){ const st = $('#stages'); if(st) st.outerHTML = html; else page.insertAdjacentHTML('beforeend', html); }
 }
+
+document.addEventListener('click', async e => {
+  if(!e.target.closest('.copylink')) return;
+  const say = t => document.querySelectorAll('.copylink').forEach(b => b.textContent = t);
+  try{ await navigator.clipboard.writeText(location.href); say('Link copied'); }
+  catch{ say('Copy it from the address bar'); }
+  setTimeout(() => say('Copy link'), 2000);
+});
 
 // Themes an answer's talks belong to. "3 of 15 talks": 3 of this answer's talks
 // are in a theme of 15. Up to four themes that hold 2+ of them are shown (the
@@ -960,9 +996,9 @@ const cosOf = ss => { const c = [...new Set(ss.flatMap(id => sess(id)?.companies
   return c.length ? esc(c.slice(0,3).join(', ')) + (c.length > 3 ? ` +${c.length-3}` : '') : ''; };
 function approachRow(x, i, ids){
   const cites = text => cited(text, ids);
-  const n = new Set(x.sessions).size;
+  const n = talkGroups(x.sessions).length;
   const kind = n > 1 ? `A pattern across ${n} talks` : 'One speaker’s account';
-  const qs = (x.quotes || []).filter((q, j, all) => all.findIndex(o => o.session === q.session) === j);
+  const qs = (x.quotes || []).filter((q, j, all) => all.findIndex(o => talkKey(o.session) === talkKey(q.session)) === j);
   const meta = `<span class="am"><span>${n} talk${n===1?'':'s'}</span>${confList(x.sessions)}${cosOf(x.sessions) ? `<span>${cosOf(x.sessions)}</span>` : ''}</span>`;
   return x.summary ? `
     <div class="arow" id="ap-${i}">
@@ -981,7 +1017,7 @@ function approachRow(x, i, ids){
 }
 function takeawayHtml(text, covered, ids, lensId){
   const lens = LENSES.find(l => l.id === lensId) || LENSES.find(l => l.id === S.lens);
-  return `<div class="lens tk"><div class="k">${esc(lens.label)} lens</div><p class="takeaway">${cited(text, ids, 1)}</p></div>
+  return `<div class="lens tk"><div class="k">Takeaway for ${esc(lens.short)}</div><p class="takeaway">${cited(text, ids, 1)}</p></div>
     ${covered ? '' : `<p class="notcovered">The programs don't cover this directly. The suggestions under “Explore further” are the closest things they do cover.</p>`}`;
 }
 
@@ -993,8 +1029,9 @@ function showAnswer(a){
   if(a.kind === 'lookup'){
     art.innerHTML = crumbs + head + `
       <div class="prose">${mdLite(a.text)}</div>
+      ${fbAnswer(a)}
       ${a.sessions.length ? `<section class="blk" style="margin-top:24px"><h3>Talks this came from <small>exact lookup, ${a.sessions.length} talk${a.sessions.length===1?'':'s'}</small></h3>${talkList(a.sessions.slice(0,20))}</section>` : ''}
-      <p class="meta">Answered with exact schedule queries (${a.tool_calls.map(t => esc(t.name)).join(', ') || 'no tools'}) in ${a.latency_s}s.</p>` + fbAnswer(a);
+      <p class="meta">Answered with exact schedule queries (${a.tool_calls.map(t => esc(t.name)).join(', ') || 'no tools'}) in ${a.latency_s}s.</p>`;
     const th = {};
     a.sessions.forEach(id => { const t = sess(id)?.theme; if(t != null) th[t] = (th[t]||0)+1; });
     const list = Object.entries(th).map(([id,count]) => ({id:+id, count})).sort((x,y) => y.count-x.count).slice(0,5);
@@ -1009,30 +1046,41 @@ function showAnswer(a){
   const cites = (text, keep) => cited(text, ids, keep);
   const usedFor = {};                               // talk -> approach names that cite it
   const others = (a.follow_ups || []).map(f => ({...f, l: LENSES.find(l => l.id === f.lens)})).filter(f => f.l);
-  a.approaches.forEach(x => x.sessions.forEach(s => (usedFor[s] ||= []).push(x.name)));
+  a.approaches.forEach(x => talkGroups(x.sessions).forEach(([s]) => (usedFor[talkKey(s)] ||= []).push(x.name)));
   QUOTE = new Map();
   a.approaches.forEach(x => (x.quotes || []).forEach(q => { if(!QUOTE.has(q.session)) QUOTE.set(q.session, q.quote); }));
 
   const rows = a.approaches.map((x, i) => approachRow(x, i, ids)).join('');
 
-  const nConf = confsOf(a.evidence).length;
+  // Only talks the answer cites support it. The rest were found by the search and are listed apart.
   // Most-relied-on first (cited by the most approaches; search rank breaks ties), and
   // only the first few shown: the list is reference, reached mostly through citations.
   // ids stay ev-<search rank> because citation chips and the popover link by rank.
-  const order = a.evidence.map((id, i) => [id, i]).filter(([id]) => sess(id))
-    .sort(([x, i], [y, j]) => (usedFor[y]?.length || 0) - (usedFor[x]?.length || 0) || i - j);
-  const shown = order.length - SHOWN_TALKS <= 2 ? order.length : SHOWN_TALKS;   // don't hide one or two
-  const talks = `<ul class="talks">${order.map(([id, i], pos) => { const s = sess(id); return `
-    <li id="ev-${i}"${pos >= shown ? ' hidden' : ''}>${confBadge(s.conference_id)}<div class="main"><button class="ttl" data-s="${esc(id)}">${esc(s.title)}</button>
+  const inText = new Set(a.covered ? refIds([takeaway, ...a.approaches.map(x => x.detail)].join(' '), ids).map(talkKey) : []);
+  const inBlind = new Set((a.blind_spot?.sessions || []).map(talkKey));
+  const uses = g => usedFor[talkKey(g[0])] || [];
+  const groups = talkGroups(a.evidence), rank = g => a.evidence.indexOf(g[0]);
+  const used = groups.filter(g => uses(g).length || inText.has(talkKey(g[0]))).sort((x, y) => uses(y).length - uses(x).length || rank(x) - rank(y));
+  const rest = groups.filter(g => !used.includes(g));
+  const why = g => uses(g).length ? 'Supports: ' + uses(g).join('; ') : used.includes(g) ? 'Cited in the text' : inBlind.has(talkKey(g[0])) ? 'Behind the blind spot question' : '';
+  const talkRows = (gs, shown) => `<ul class="talks">${gs.map((g, pos) => { const s = sess(g[0]); return `
+    <li id="ev-${rank(g)}"${pos >= shown ? ' hidden' : ''}><span class="badges">${g.map(id => confBadge(sess(id).conference_id)).join('')}</span><div class="main"><button class="ttl" data-s="${esc(g[0])}">${esc(s.title)}</button>
       <div class="who">${speakersLine(s)}${s.kind==='keynote' ? ' · keynote' : ''}</div>
-      <div class="why2">${usedFor[id] ? 'Supports: ' + esc(usedFor[id].join('; ')) : 'Retrieved for the question, not cited in the answer'}</div></div></li>`; }).join('')}</ul>`
-    + (shown < order.length ? `<button class="showall" id="ev-all" aria-controls="evidence">Show all ${order.length} talks (${order.length - shown} more)</button>` : '');
+      ${why(g) ? `<div class="why2">${esc(why(g))}</div>` : ''}</div></li>`; }).join('')}</ul>`;
+  const main = used.length ? used : rest;           // nothing cited: the closest talks are all there is
+  const shown = main.length - SHOWN_TALKS <= 2 ? main.length : SHOWN_TALKS;     // don't hide one or two
+  const talks = talkRows(main, shown)
+    + (shown < main.length ? `<button class="showall" id="ev-all" aria-controls="evidence">Show all ${main.length} talks (${main.length - shown} more)</button>` : '')
+    + (used.length && rest.length ? `<details class="related"><summary>Also related <small>${plural(rest.length, 'talk')} found for this question but not used in the answer</small></summary>${talkRows(rest, rest.length)}</details>` : '');
+  const basis = used.length ? `Based on ${plural(used.length, 'talk')} from ${plural(confsOf(used.flat()).length, 'conference')}`
+                            : `No talk answers this directly · ${plural(rest.length, 'closest talk')} below`;
 
   art.innerHTML = crumbs + head + `
-    <p class="qmeta">${a.evidence.length} supporting talks · ${nConf} program${nConf===1?'':'s'}</p>
+    <p class="qmeta">${basis}</p>
     ${takeawayHtml(takeaway, a.covered, ids, a.lens || S.lens)}
-    ${a.approaches.length ? `<section class="blk"><h3>What the talks describe <small>${a.approaches.length} approaches · ${new Set(a.approaches.flatMap(x => x.sessions)).size} talks${a.approaches.some(x => x.summary) ? ' · open one for detail and quotes' : ''}</small></h3>
+    ${a.approaches.length ? `<section class="blk"><h3>What the talks describe <small>${plural(a.approaches.length, 'approach').replace('approachs', 'approaches')}${a.approaches.some(x => x.summary) ? ' · open one for detail and quotes' : ''}</small></h3>
       <div class="arows">${rows}</div></section>` : ''}
+    ${fbAnswer(a)}
     <section class="blk"><h3>Ask a follow-up</h3>
       ${others.length ? `<p class="why" style="margin:0 0 10px">How the other lenses would follow up:</p><div class="suggest">${others.map(f => `<div class="xrow"><div class="seat">${esc(f.l.label)} lens</div><button class="xq" data-ask="${esc(noRefs(f.question))}" data-ask-lens="${f.lens}">${esc(noRefs(f.question))}</button></div>`).join('')}</div>` : ''}
       <form class="askbox followup" id="follow-ask" role="search">
@@ -1040,8 +1088,8 @@ function showAnswer(a){
         <select name="c" aria-label="Which conference">${scopeOptions(a.conference || '')}</select>
         <button type="submit">Ask</button>
       </form></section>
-    <section class="blk" id="evidence"><h3>Supporting talks &amp; evidence <small>the ${a.evidence.length} most relevant abstracts, most cited first</small></h3>${talks}</section>
-    <p class="meta">Summarised by a model from talk abstracts in ${a.latency_s}s. Abstracts describe what a talk promises, not what it showed; open a talk to read it in full.</p>` + fbAnswer(a);
+    <section class="blk" id="evidence"><h3>${used.length ? `Supporting talks &amp; evidence <small>${plural(used.length, 'talk')} cited in the answer, most cited first</small>` : 'Closest talks <small>most relevant first</small>'}</h3>${talks}</section>
+    <p class="meta">Summarised by a model from talk abstracts in ${a.latency_s}s. Abstracts describe what a talk promises, not what it showed; open a talk to read it in full.</p>`;
 
   rail.innerHTML = railHtml(a.blind_spot?.question ? a.blind_spot : false, a.themes, cites);
 }
@@ -1075,7 +1123,7 @@ function fbAnswer(a){
     <div class="fb-row"><b>Was this answer useful?</b>
       <button class="rate" data-rate="up" aria-pressed="false">Yes, useful</button>
       <button class="rate" data-rate="down" aria-pressed="false">Not really</button></div>
-    <form hidden><label><span class="fb-ask">Anything to add?</span> <small>optional: what was missing, wrong or surprising</small>
+    <form hidden><label><span class="fb-ask">Anything to add?</span> <small>optional</small>
       <textarea name="comment" rows="3" maxlength="2000"></textarea></label>
       <button class="send" type="submit">Send comment</button></form>
     <p class="fb-status" role="status" aria-live="polite"></p></section>`;
@@ -1119,17 +1167,22 @@ $('#fb-general').addEventListener('submit', async e => {
 let CUR = null, QUOTE = new Map(), pop = null;
 const noRefs = s => String(s || '').replace(/\s*\[[\d,\s\-–]+\]/g, '').replace(/\s+([,.?;:])/g, '$1');
 
-// "[3]", "[10,8]", "[2-4]" -> chips naming the talk; numbers that resolve to nothing are dropped
+// the talks a "[3]", "[10,8]" or "[2-4]" in the text points at; numbers that resolve to nothing are dropped
+function refIds(text, ids){
+  const out = [];
+  (String(text || '').match(/\[[\d,\s\-–]+\]/g) || []).forEach(b => b.slice(1, -1).split(',').filter(p => p.trim()).forEach(p => {
+    const [x, y] = p.split(/[-–]/).map(v => +v.trim());
+    for(let i = x; i <= (y || x) && i - x < 20; i++) out.push(ids[i-1]); }));
+  return out.filter(id => id && sess(id));
+}
+// citations -> chips naming the talk, one per talk even if it was given twice
 function cited(text, ids, keep = 3){   // keep: chips shown per group before "+n"
   // adjacent brackets ("[3][7] [9]") are one group
   return esc(text || '').replace(/(?:\s*\[[\d,\s\-–]+\])+/g, run => {
-    const inner = run.match(/[\d,\s\-–]+(?=\])/g).join(','), ns = [];
-    inner.split(',').filter(p => p.trim()).forEach(p => { const [x, y] = p.split(/[-–]/).map(v => +v.trim());
-      for(let i = x; i <= (y || x) && i - x < 20; i++) ns.push(i); });
-    const chips = ns.map(n => ids[n-1]).filter(id => id && sess(id)).map(id => {
-      const s = sess(id), lb = s.companies?.[0] || s.title.split(/[:—–]/)[0].split(/\s+/).slice(0,3).join(' ');
+    const chips = talkGroups(refIds(run, ids)).map(g => {
+      const id = g[0], s = sess(id), lb = s.companies?.[0] || s.title.split(/[:—–]/)[0].split(/\s+/).slice(0,3).join(' ');
       const col = CONF[s.conference_id]?.color || 'var(--line2)';
-      return `<button class="cite" data-cite="${esc(id)}" aria-expanded="false" aria-label="Source: ${esc(s.title)}" style="background:color-mix(in srgb, ${col} 14%, transparent);border-color:color-mix(in srgb, ${col} 50%, transparent)">${confDot(s.conference_id)}<span class="lb">${esc(lb)}</span></button>`;
+      return `<button class="cite" data-cite="${esc(id)}" aria-expanded="false" aria-label="Source: ${esc(s.title)}" style="background:color-mix(in srgb, ${col} 14%, transparent);border-color:color-mix(in srgb, ${col} 50%, transparent)">${g.map(x => confDot(sess(x).conference_id)).join('')}<span class="lb">${esc(lb)}</span></button>`;
     });
     if(!chips.length) return '';
     if(chips.length <= keep) return ' ' + chips.join('');
@@ -1148,10 +1201,12 @@ function closePop(returnFocus){
 }
 function openPop(chip){
   const id = chip.dataset.cite, s = sess(id); if(!s) return;
-  const ev = CUR ? CUR.evidence.indexOf(id) : -1, q = QUOTE.get(id);
+  // a talk given twice has one entry in the list, under its first copy
+  const same = CUR ? CUR.evidence.filter(x => talkKey(x) === talkKey(id)) : [], at = same.length ? same : [id];
+  const ev = CUR && $('#evidence') ? CUR.evidence.indexOf(same[0]) : -1, q = at.map(x => QUOTE.get(x)).find(Boolean);
   const el = document.createElement('div');
   el.className = 'pop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Source: ' + s.title);
-  el.innerHTML = `${confBadge(s.conference_id)} <span class="pw">${CONF[s.conference_id].label}${s.kind==='keynote'?' · keynote':''}</span>
+  el.innerHTML = `${at.map(x => confBadge(sess(x).conference_id)).join(' ')} <span class="pw">${at.map(x => CONF[sess(x).conference_id].label).join(' and ')}${s.kind==='keynote'?' · keynote':''}</span>
     <div class="pt">${esc(s.title)}</div><div class="pw">${speakersLine(s)}</div>
     ${q ? `<div class="from">From the abstract</div><blockquote>${esc(q)}</blockquote>`
         : `<div class="from">Source: the talk's abstract</div>`}
@@ -1179,6 +1234,7 @@ document.addEventListener('click', e => {
 function jumpTo(i){
   const li = $('#ev-' + i); if(!li) return;
   if(li.hidden) showAllTalks();
+  const d = li.closest('details'); if(d) d.open = true;
   li.scrollIntoView({block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
   li.classList.add('flash'); setTimeout(() => li.classList.remove('flash'), 1600);
   li.querySelector('.ttl')?.focus({preventScroll: true});
@@ -1322,7 +1378,7 @@ document.addEventListener('click', e => {
     ask(q.dataset.ask, c); return;
   }
   const p = e.target.closest('[data-lens-peek]');
-  if(p){ S.lens = p.dataset.lensPeek; store.set('lens', S.lens); renderLens(); route(); }
+  if(p) switchLens(p.dataset.lensPeek);
 });
 
 function route(){
@@ -1333,7 +1389,10 @@ function route(){
   const hq = $('#head-ask').q; hq.value = ''; fitAsk(hq);
   if(document.activeElement === hq) hq.blur();
   if(isAsk){
-    const params = new URLSearchParams(location.hash.slice(6));
+    const params = new URLSearchParams(location.hash.slice(6)), l = params.get('lens');
+    // a shared link shows the sender's lens without replacing this reader's saved one
+    if(LENSES.some(x => x.id === l)){ if(l !== S.lens){ S.lens = l; renderLens(); } }
+    else { params.set('lens', S.lens); history.replaceState(null, '', '#/ask?' + params); }   // older links
     renderAsk(params);
   }
   else if(m) renderTheme(+m[1]);

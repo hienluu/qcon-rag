@@ -89,8 +89,9 @@ Three moves define it:
 
 | Role | Family | Size / line | Weight | Used for |
 |---|---|---|---|---|
-| page-title | serif | 30 / 1.2 | 500 | map intro sentence |
-| question | serif | 30 / 1.2, 24 on mobile | 500 | the asked question, theme name |
+| page-title | serif | 24 / 1.25, 21 on mobile | 500 | map intro sentence |
+| theme-title | serif | 34 / 1.15 | 600 | theme name |
+| question | serif | 26 / 1.25, 22 on mobile | 600 | the asked question; kept near the takeaway's size because the reader already knows it |
 | takeaway | serif | 20 / 1.45 | 400 | the answer's takeaway (30 words max), theme tagline |
 | section | sans | 19 / 1.3 | 600 | section headings, sentence case ("What the talks describe") |
 | row-title | sans | 16 / 1.35 | 600 | approach names, talk titles in lists |
@@ -193,9 +194,12 @@ second (targets: the conclusion in 5 seconds, the approaches in 30). Order,
 top to bottom:
 
 1. **Question** (serif) with a crumb line above it giving scope, and a meta
-   line with the real counts: "12 supporting talks · 3 programs".
+   line with the real count of talks the answer cites: "Based on 8 talks from
+   4 conferences". A talk given at two conferences counts once and carries both
+   badges. The crumb line has "Copy link"; the link includes the lens, so the
+   person who opens it sees the same view.
 2. **Takeaway**: in the tinted lens panel, an `accent` eyebrow with the lens
-   ("Architect lens"), then the takeaway in serif, citations resolved.
+   ("Takeaway for architects"), then the takeaway in serif, citations resolved.
 3. **Not covered** notice, if any, in `warn-soft`, before everything else.
 4. **What the talks describe**: the approaches, as rows. (Was "How teams approach it", renamed 2026-12-09: the source is abstracts, not what teams in general do.) At rest each row shows the approach
    name, its one-sentence summary in full (never clipped), and
@@ -203,12 +207,14 @@ top to bottom:
    the whole row toggle it; several rows can be open. Open, it shows the
    detail with citations and the verified quotes, each labelled with its
    talk. Counts are unique talks.
+   "Was this answer useful?" comes right after them, while the answer is fresh.
 5. **Ask a follow-up**: the other two lenses' next questions as clickable
    suggestions (each labelled with its lens; clicking switches lens), then an
    ask box that keeps the lens and scope. It comes before the sources so a
    reader finds it without scrolling past them.
-6. **Supporting talks & evidence**: talk rows with stable anchors that
-   citations link to, most-cited first. Four are shown, then "Show all 12
+6. **Supporting talks & evidence**: only talks the answer cites; the others the
+   search found sit folded under "Also related". Talk rows with stable anchors that
+   citations link to, most-cited first. Four are shown, then "Show all 8
    talks"; following a citation to a hidden row expands the list.
 7. **Explore further** in the rail, two sections only: "Blind spot worth
    exploring" (the question as a working link, one short line of why) and
@@ -259,7 +265,7 @@ the scroll position and any card the reader opened.
 ## The theme page
 
 Order: crumb (area), theme name and tagline, size and conference mix, the
-lens panel ("Architect lens", same label as the answer page), the overview,
+lens panel ("Architect lens"), the overview,
 "What the talks describe" (approach cards), "Talks in this theme" (most
 representative first). Rail: "Related themes" (the three nearest, as cards
 with taglines), "Also in <area>" (the rest of the area as compact name chips,
