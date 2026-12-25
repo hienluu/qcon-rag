@@ -166,6 +166,8 @@ sessions.py                exact structured queries (filter / aggregate) — no 
 app/agent.py               ADK router agent: picks structured vs semantic path
 app/tools.py               the six tools the router chooses between
 starters.py                front page suggestions (insights/starters.json) and their prepared answers: make starters
+router.py                  lookup or topic? DECISION_MODEL, with the rules in ask.py as fallback
+eval_router.py             compares the rules and the decision models on router_evalset.jsonl
 company_answers.py         company questions answered from the data, with no model
 agent_runner.py            runs the agent in-process for the Atlas and the eval
 build_insights.py          clusters talks into themes -> insights/
@@ -422,7 +424,7 @@ make deploy                  # build on Cloud Build, deploy, print the URL
 make feedback FROM=firestore # read what testers sent
 ```
 
-**`make deploy` ships the model settings in your `.env`** (`LLM_*`, `EMBEDDING_*`),
+**`make deploy` ships the model settings in your `.env`** (`LLM_*`, `EMBEDDING_*`, `DECISION_*`),
 so a model you are only trying out locally goes live too. Check `LLM_MODEL` first.
 API keys are different: they live in Secret Manager and change only when you run
 `make deploy-setup`.

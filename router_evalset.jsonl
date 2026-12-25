@@ -1,0 +1,90 @@
+{"question": "Netflix speakers", "route": "lookup"}
+{"question": "is anyone from stripe on the program", "route": "lookup"}
+{"question": "people from Google", "route": "lookup"}
+{"question": "who came from JPMorgan", "route": "lookup"}
+{"question": "Spotify talks", "route": "lookup"}
+{"question": "did Uber send anybody", "route": "lookup"}
+{"question": "which banks have speakers", "route": "lookup"}
+{"question": "what universities are represented", "route": "lookup"}
+{"question": "top 5 companies by speaker count", "route": "lookup"}
+{"question": "does Datadog have a session", "route": "lookup"}
+{"question": "Lei Pan", "route": "lookup"}
+{"question": "tell me about Meryem Arik", "route": "lookup"}
+{"question": "what's Liz Fong-Jones talking about", "route": "lookup"}
+{"question": "Nathen Harvey's sessions", "route": "lookup"}
+{"question": "which talk is Holden Karau giving", "route": "lookup"}
+{"question": "when does Adam Bender speak", "route": "lookup"}
+{"question": "what room is the Pinterest talk in", "route": "lookup"}
+{"question": "how many sessions were there in London", "route": "lookup"}
+{"question": "total number of speakers", "route": "lookup"}
+{"question": "how many talks at each conference", "route": "lookup"}
+{"question": "what's on day two in Boston", "route": "lookup"}
+{"question": "sessions on June 2", "route": "lookup"}
+{"question": "what happens first thing on Monday in SF", "route": "lookup"}
+{"question": "schedule for December 15", "route": "lookup"}
+{"question": "what are the keynotes", "route": "lookup"}
+{"question": "who gave the opening keynote in London", "route": "lookup"}
+{"question": "any panels at QCon AI Boston", "route": "lookup"}
+{"question": "is there a workshop on the program", "route": "lookup"}
+{"question": "list the unconference sessions", "route": "lookup"}
+{"question": "which tracks does SF have", "route": "lookup"}
+{"question": "what's in the staff+ track", "route": "lookup"}
+{"question": "who spoke twice", "route": "lookup"}
+{"question": "which speakers appear at both London and SF", "route": "lookup"}
+{"question": "were any talks given more than once", "route": "lookup"}
+{"question": "how many abstracts mention Rust", "route": "lookup"}
+{"question": "which talks mention Postgres", "route": "lookup"}
+{"question": "number of talks about Kafka", "route": "lookup"}
+{"question": "how many women founders are speaking", "route": "lookup"}
+{"question": "any CTOs speaking", "route": "lookup"}
+{"question": "which speakers are founders", "route": "lookup"}
+{"question": "who are the staff engineers speaking", "route": "lookup"}
+{"question": "who's speaking about voice agents", "route": "lookup"}
+{"question": "who talks about observability at QCon London", "route": "lookup"}
+{"question": "how long is the DoorDash talk", "route": "lookup"}
+{"question": "which day is the evaluation talk by DoorDash", "route": "lookup"}
+{"question": "How many teams are using agents in production?", "route": "topic"}
+{"question": "how many agents is too many", "route": "topic"}
+{"question": "what companies do to keep LLM costs down", "route": "topic"}
+{"question": "how do companies like Netflix scale ML serving", "route": "topic"}
+{"question": "what does Netflix do about resilience", "route": "topic"}
+{"question": "what did LinkedIn learn from running Kubernetes at scale", "route": "topic"}
+{"question": "how does OpenAI build products so quickly", "route": "topic"}
+{"question": "which companies are building their own agent platforms", "route": "topic"}
+{"question": "who should own AI governance in an engineering org", "route": "topic"}
+{"question": "who reviews the code when agents write it", "route": "topic"}
+{"question": "when does it make sense to fine-tune", "route": "topic"}
+{"question": "when is RAG the wrong choice", "route": "topic"}
+{"question": "where is the bottleneck in LLM serving", "route": "topic"}
+{"question": "which day-to-day tasks are engineers handing to agents", "route": "topic"}
+{"question": "what is the first thing to get right when building agents", "route": "topic"}
+{"question": "what is the schedule risk of adopting AI tools", "route": "topic"}
+{"question": "how should a CTO think about AI spend", "route": "topic"}
+{"question": "should founders let agents ship code", "route": "topic"}
+{"question": "what do speakers say about technical debt", "route": "topic"}
+{"question": "what are the talks saying about MCP", "route": "topic"}
+{"question": "is Rust worth it", "route": "topic"}
+{"question": "does anyone regret moving to microservices", "route": "topic"}
+{"question": "do small models beat big ones", "route": "topic"}
+{"question": "are vector databases still needed", "route": "topic"}
+{"question": "is prompt engineering dead", "route": "topic"}
+{"question": "agent memory", "route": "topic"}
+{"question": "evals", "route": "topic"}
+{"question": "cutting GPU cost", "route": "topic"}
+{"question": "guardrails for agents", "route": "topic"}
+{"question": "context engineering best practices", "route": "topic"}
+{"question": "observability for LLM apps", "route": "topic"}
+{"question": "how to keep junior engineers learning", "route": "topic"}
+{"question": "compare kafka and streamhouse approaches", "route": "topic"}
+{"question": "pros and cons of multi-agent systems", "route": "topic"}
+{"question": "lessons from big migrations", "route": "topic"}
+{"question": "what breaks at a million requests per second", "route": "topic"}
+{"question": "why do AI projects fail", "route": "topic"}
+{"question": "what is a harness", "route": "topic"}
+{"question": "tell me about durable execution", "route": "topic"}
+{"question": "tell me about context engineering", "route": "topic"}
+{"question": "explain agent control planes", "route": "topic"}
+{"question": "what is new in lakehouse formats", "route": "topic"}
+{"question": "number one mistake teams make with agents", "route": "topic"}
+{"question": "how do you count tokens and control spend", "route": "topic"}
+{"question": "what does a good on-call rotation look like with AI", "route": "topic"}

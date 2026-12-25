@@ -67,6 +67,8 @@ def _warm_lookup() -> None:
     t0 = time.perf_counter()
     try:
         get_asker().warm_lookup()
+        import router
+        router.warm()
         print(f"[warm] lookup agent ready in {time.perf_counter() - t0:.1f}s", flush=True)
     except Exception as e:           # noqa: BLE001 - the first lookup tries again and reports it
         print(f"[warm] lookup agent not loaded ({type(e).__name__}: {e})", flush=True)
@@ -299,7 +301,7 @@ def feedback(body: FeedbackIn, request: Request) -> dict:
             rec["answer"] = {"takeaway": a.get("takeaway") or a.get("headline"),
                              "approaches": [x.get("name") for x in a.get("approaches", [])],
                              "covered": a.get("covered"), "latency_s": a.get("latency_s"),
-                             "route": a.get("kind")}
+                             "route": a.get("kind"), "routed_by": a.get("routed_by")}
     save_feedback(rec)
     return {"status": "saved"}
 

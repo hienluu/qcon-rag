@@ -29,9 +29,9 @@ typographic quotes normalized), so the UI can show a reader the exact words
 behind a claim. Disagreements and failure stories are still dropped until they
 get the same check; as generated they were the model's unverified inference.
 
-The router is a keyword heuristic, not a model call: it is free, instant and
-inspectable, and a miss is cheap (a lookup sent to synthesis still cites real
-talks; synthesis sent to the agent still answers).
+router.py chooses: a small decision model if DECISION_MODEL is set, else (or if
+it fails) the keyword rules in route() below, which are free and instant but
+only know the wordings someone thought of.
 
   .venv/bin/python ask.py "how are teams testing agents?" --lens director
 """
@@ -293,7 +293,8 @@ class Asker:
             yield from self._cache[key]
             return
         events: list[dict] = []
-        kind = route(question)
+        import router
+        kind, routed_by = router.route(question)
         gen = self._lookup(question, conference) if kind == "lookup" \
             else self._landscape(question, conference, lens)
         for ev in gen:
@@ -309,6 +310,8 @@ class Asker:
                 if exact.pop("exact_match", False):
                     ev = exact
             ev.pop("exact_match", None)
+            if ev["type"] == "answer":
+                ev["routed_by"] = routed_by
             events.append(ev)
             yield ev
         if events and events[-1].get("type") == "answer":

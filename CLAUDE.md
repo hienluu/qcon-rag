@@ -114,7 +114,8 @@ makes them stale and the server stops using them: run it again and read the answ
 The UI is `static/atlas.html` at `/` (themes + asking, via `ask.py`) and the
 glass-box `static/index.html` at `/explorer`. `ask.py` routes count/schedule
 questions to the ADK agent (exact tools) and everything else to one structured
-synthesis call; the router is a regex, deliberately.
+synthesis call; `router.py` picks: `DECISION_MODEL` if set (called at `/decisions`, not chat), else the regex in
+`ask.route`, which is also the fallback when the model fails. Keep both working: `eval_router.py`.
 
 `search.py`/`answer.py` are the CLI path; `engine.py`/`server.py` are the UI path.
 They deliberately duplicate a little retrieval logic — `engine.py` additionally
