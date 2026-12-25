@@ -126,6 +126,13 @@ class AgentRunner:
             self._titles = _title_index()
         return self._runner
 
+    def load(self) -> None:
+        """Everything the first question would otherwise wait for."""
+        self._ensure()
+        import llm
+        if llm.provider() == "openai":
+            import litellm  # noqa: F401 - ADK imports it only when a question runs; it is the slowest part
+
     async def ask_async(self, question: str, conference: str | None = None) -> dict:
         """`conference` scopes the question the way a conference picker in a UI
         would: the agent is told which event the user is browsing. Without it,

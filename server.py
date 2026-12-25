@@ -6,6 +6,8 @@
 from __future__ import annotations
 
 import json
+import time
+import threading
 import os
 import pathlib
 
@@ -34,6 +36,7 @@ app = FastAPI(title="QCon RAG Explorer",
               description="A glass-box RAG pipeline over the QCon AI Boston 2026 program")
 engine: RagEngine | None = None
 asker = None
+_asker_lock = threading.Lock()
 
 
 def get_engine() -> RagEngine:
@@ -56,6 +59,17 @@ def _warm() -> None:
     import starters
     answer_cache.prepared = {answer_cache.key(q, None, lens): a for q, lens, a in starters.load()}
     print(f"[starters] {len(answer_cache.prepared)} prepared answers")
+    # In the background: it takes seconds, and the front page doesn't need it.
+    threading.Thread(target=_warm_lookup, daemon=True).start()
+
+
+def _warm_lookup() -> None:
+    t0 = time.perf_counter()
+    try:
+        get_asker().warm_lookup()
+        print(f"[warm] lookup agent ready in {time.perf_counter() - t0:.1f}s", flush=True)
+    except Exception as e:           # noqa: BLE001 - the first lookup tries again and reports it
+        print(f"[warm] lookup agent not loaded ({type(e).__name__}: {e})", flush=True)
 
 
 class RetrieveIn(BaseModel):
@@ -181,9 +195,10 @@ def insights() -> dict:
 
 def get_asker():
     global asker
-    if asker is None:
-        from ask import Asker
-        asker = Asker(get_engine())
+    with _asker_lock:                # the startup thread and a first question may both get here
+        if asker is None:
+            from ask import Asker
+            asker = Asker(get_engine())
     return asker
 
 

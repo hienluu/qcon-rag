@@ -40,6 +40,7 @@ from __future__ import annotations
 import json
 import pathlib
 import re
+import threading
 import time
 from collections import Counter
 from typing import Iterator
@@ -266,6 +267,7 @@ class Asker:
         self.engine = engine                     # shared RagEngine: one index, one client
         self.insights = json.loads(INSIGHTS.read_text()) if INSIGHTS.exists() else None
         self._agent = None
+        self._agent_lock = threading.Lock()
         self._cache: dict[tuple, list[dict]] = {}
 
     # ----------------------------------------------------------- helpers
@@ -313,6 +315,18 @@ class Asker:
             self._cache[key] = events
 
     # ----------------------------------------------------------- lookups
+    def warm_lookup(self):
+        """The lookup agent, loaded on first use. The server calls this in the
+        background at startup, so no visitor waits for the imports; a question that
+        arrives meanwhile waits here for the same load. Calls no model."""
+        with self._agent_lock:
+            if self._agent is None:
+                from agent_runner import AgentRunner
+                agent = AgentRunner(user_id="atlas")
+                agent.load()
+                self._agent = agent
+        return self._agent
+
     def _lookup(self, question: str, conference: str | None) -> Iterator[dict]:
         yield {"type": "stage", "stage": "lookup",
                "detail": "Exact lookup: counting and scheduling go through structured queries"}
@@ -324,10 +338,7 @@ class Asker:
                    "tool_calls": direct["tool_calls"], "exact_match": True,
                    "latency_s": round(time.perf_counter() - t0, 2)}
             return
-        if self._agent is None:
-            from agent_runner import AgentRunner
-            self._agent = AgentRunner(user_id="atlas")
-        out = self._agent.ask(question, conference)
+        out = self.warm_lookup().ask(question, conference)
         ids = out["session_ids"]
         # "Which talks mention X?": say where each one does, from the data
         texts = list(dict.fromkeys(t for c in out["tool_calls"] if (t := c["args"].get("text"))))

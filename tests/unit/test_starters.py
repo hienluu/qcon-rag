@@ -36,3 +36,17 @@ def test_grouped_counts_say_what_they_count():
     g = S.aggregate_sessions(group_by="speaker", min_conferences=2)
     assert g["total_counts"] == "sessions" and g["n_groups"] == 14
     assert g["distinct_speakers"] == len({n for r in S.load() for n in S._speakers(r)})
+
+
+def test_lookup_agent_loads_once_even_when_asked_for_twice_at_once(monkeypatch):
+    import threading
+    import time
+
+    import agent_runner
+    loads = []
+    monkeypatch.setattr(agent_runner.AgentRunner, "load", lambda self: (time.sleep(0.05), loads.append(1)))
+    a = ask.Asker(engine=None)
+    got = []
+    ts = [threading.Thread(target=lambda: got.append(a.warm_lookup())) for _ in range(4)]
+    [t.start() for t in ts], [t.join() for t in ts]
+    assert len(loads) == 1 and len({id(x) for x in got}) == 1
