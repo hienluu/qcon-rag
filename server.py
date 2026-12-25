@@ -313,7 +313,8 @@ def feedback(body: FeedbackIn, request: Request) -> dict:
 
 @app.get("/")
 def atlas() -> FileResponse:
-    return FileResponse(STATIC / "atlas.html")
+    # browsers must check for a newer page, or a deploy can go unseen for a while
+    return FileResponse(STATIC / "atlas.html", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/explorer")
