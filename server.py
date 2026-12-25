@@ -59,8 +59,13 @@ def _warm() -> None:
     import starters
     answer_cache.prepared = {answer_cache.key(q, None, lens): a for q, lens, a in starters.load()}
     print(f"[starters] {len(answer_cache.prepared)} prepared answers")
-    # In the background: it takes seconds, and the front page doesn't need it.
-    threading.Thread(target=_warm_lookup, daemon=True).start()
+    if PUBLIC:
+        # Cloud Run slows the processor between requests, so background work
+        # stalls there: finish before accepting visitors.
+        _warm_lookup()
+    else:
+        # In the background: it takes seconds, and the front page doesn't need it.
+        threading.Thread(target=_warm_lookup, daemon=True).start()
 
 
 def _warm_lookup() -> None:
