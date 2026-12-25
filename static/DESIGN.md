@@ -171,7 +171,20 @@ a hairline-topped footer.
 ### Segment and pill
 Lens switcher and filters are pills (`full` radius) on a `surface-2` track;
 the selected segment is `surface` with a 1px shadow. Chips that navigate
-(theme chips, example questions) are outlined pills.
+(theme chips) are outlined pills. Suggested and recent questions on the front
+page are plain `accent` links, so they don't read as filters.
+
+## The front page
+
+One question box, then the themes. The box holds the question on its own line
+and, under it, what shapes the answer: "Answer for" (the lens) and "Search"
+(the conference). The header shows neither; it gets the lens switch back on
+theme and answer pages, where the lens changes the text. Below the box: two
+suggestions (unasked ones first) and up to two recent questions, never the same
+question twice. Then the conference buttons, "All" first, which filter the
+themes; one selected conference also sets "Search". Typed text survives
+changing any of these. Mode and palette live in one place, the drawer behind
+the header's appearance button.
 
 ## The answer page
 
@@ -220,7 +233,7 @@ suggestions and blind spot are the Atlas's own synthesis and say so.
 On answer and theme pages the header has a small ask box. It starts empty
 ("Ask another question…"): the current question is already the page heading,
 and a squeezed copy of it was mostly cut off. It is a textarea: on focus it
-takes the whole header row on wide screens (the lens, mode and buttons return
+takes the whole header row on wide screens (the lens and buttons return
 on blur) and grows to four lines as the question does; Enter asks, Shift+Enter
 adds a line. At rest the lens label is hidden beside it so the header stays
 one row; at 1200px and below the box has its own full-width row.

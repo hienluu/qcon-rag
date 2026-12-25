@@ -73,6 +73,7 @@
   .seg button{border:0;background:transparent;padding:5px 12px;border-radius:999px;font-size:13px;color:var(--dim)}
   .seg button[aria-pressed="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12);font-weight:600}
   .ctl{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim)}
+  .ctl[hidden]{display:none}
   .seg.modes button{display:inline-flex;align-items:center;gap:6px;padding:5px 9px}
   .seg.modes svg{width:15px;height:15px;display:block}
   .seg.modes button:hover{color:var(--fg)}
@@ -81,6 +82,9 @@
   .seg.modes.wide{display:flex}.seg.modes.wide button{flex:1;justify-content:center;font-size:13px}
   .seg.modes.wide button[aria-pressed="true"] span{color:var(--fg)}
   .pill{border:1px solid var(--line2);background:transparent;border-radius:999px;padding:5px 11px;font-size:13px}
+  .pill:hover,.pill[aria-expanded="true"]{border-color:var(--accent)}
+  .pill.icon{padding:6px 8px;display:inline-flex}.pill.icon svg{width:17px;height:17px;display:block}
+  .pill:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .pill.on{background:var(--warn-soft);border-color:var(--warn);color:var(--warn);font-weight:600}
 
   /* ---------- intro */
@@ -88,9 +92,10 @@
   .intro h1{font-family:var(--serif);font-weight:500;font-size:24px;line-height:1.25;margin:0 0 4px;letter-spacing:-.015em;max-width:760px}
   .intro p{margin:0;color:var(--dim);max-width:720px}
   .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--dim)}
-  .legend button{border:1px solid transparent;background:none;padding:3px 8px;border-radius:6px;display:flex;align-items:center;gap:6px;color:var(--dim)}
-  .legend button[aria-pressed="true"]{border-color:var(--line2);background:var(--surface);color:var(--fg)}
-  .legend button[aria-pressed="false"].some{opacity:.45}
+  .legend button{border:1px solid var(--line2);background:var(--surface);padding:3px 10px;border-radius:6px;display:flex;align-items:center;gap:6px;color:var(--fg)}
+  .legend button:hover{border-color:var(--accent)}
+  .legend button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .legend button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
   .dot{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}
   @media(max-width:760px){.intro{grid-template-columns:minmax(0,1fr)}.intro h1{font-size:21px}}
 
@@ -247,7 +252,7 @@
   .askbox textarea:not(:focus){white-space:nowrap;text-overflow:ellipsis}
   /* wide screens: while the box has focus it takes the whole row; the lens, mode and buttons return on blur */
   @media(min-width:1201px){
-    .top:has(#head-ask:focus-within) :is(.spacer,.ctl,#mode-seg,#fb-open,#review-toggle){display:none}
+    .top:has(#head-ask:focus-within) :is(.spacer,.ctl,#pal-tab,#fb-open,#review-toggle){display:none}
     .top:has(#head-ask:focus-within) .askbox.small{flex:1 1 auto;max-width:none}
   }
   .askbox.small:has(textarea){align-items:flex-start}
@@ -260,11 +265,18 @@
   @media(max-width:1200px){.top .askbox.small{order:10;flex-basis:100%;max-width:none}}
   .askbox.small button{padding:0 12px;font-size:13px}
   @media(max-width:600px){.askbox select{display:none}}
-  .hero-ask{margin:18px 0 6px;max-width:820px}
-  .examples{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;max-width:900px}
-  .examples button{border:1px solid var(--line2);background:transparent;border-radius:999px;padding:5px 12px;font-size:13px;color:var(--dim);text-align:left}
-  .examples button:hover{border-color:var(--accent);color:var(--fg)}
-  .examples .lbl{font-size:12px;color:var(--dimmer);align-self:center;margin-right:2px}
+  /* front page: the question on its own line, what shapes the answer under it */
+  .hero-ask{margin:14px 0 0;max-width:820px;flex-direction:column;gap:4px}
+  .hero-ask .foot{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:0 0 0 10px}
+  .hero-ask .foot label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--dim)}
+  .hero-ask .foot select{display:block;height:32px;max-width:190px;color:var(--fg)}
+  .hero-ask .foot select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .hero-ask .foot button{margin-left:auto;height:36px;padding:0 20px}
+  .starters{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 14px;margin:12px 0 0;font-size:14px;max-width:820px}
+  .starters dt{color:var(--dim);font-size:13px;line-height:21px}
+  .starters dd{margin:0;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+  .starters a{color:var(--accent);text-decoration:none;line-height:21px}
+  .starters a:hover{text-decoration:underline;text-underline-offset:3px}
   .stages{list-style:none;padding:0;margin:8px 0 24px;display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--dim)}
   .stages li{display:flex;gap:8px;align-items:center}
   .stages li.done::before{content:"✓";color:var(--accent);font-weight:700;width:14px}
@@ -292,8 +304,6 @@
   .prose{font-size:16px;max-width:70ch}
   .prose p{margin:0 0 10px}
   .meta{font-size:12px;color:var(--dimmer);margin-top:18px}
-  .recent{font-size:13px;color:var(--dim);margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  .recent a{color:var(--dim)}
 
   /* ---------- answer page (static/DESIGN.md, "The answer page") */
   .qmeta{font-size:13px;color:var(--dim);margin:-2px 0 20px}
@@ -391,24 +401,12 @@
   @media(min-width:961px){details.explore>summary{display:none}}
 
   footer{border-top:1px solid var(--line);padding:18px 0 30px;font-size:12px;color:var(--dimmer)}
-  /* palette picker: a tab on the right window edge that slides a drawer out */
-  .pal-tab{position:fixed;right:0;top:96px;z-index:16;display:flex;flex-direction:column;align-items:center;gap:8px;
-    padding:10px 6px;background:var(--surface);color:var(--fg);border:1px solid var(--line2);border-right:0;
-    border-radius:10px 0 0 10px;box-shadow:-2px 2px 8px rgba(0,0,0,.08);transition:right .22s ease}
-  .pal-tab:hover,.pal-tab[aria-expanded="true"]{border-color:var(--accent)}
-  .pal-tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-  .pal-tab .sw{display:flex;flex-direction:column;gap:3px}
-  .pal-tab .sw i{width:12px;height:12px;border-radius:3px;border:1px solid var(--line2)}
-  .pal-tab .sw i:nth-child(1){background:var(--bg)}.pal-tab .sw i:nth-child(2){background:var(--fg)}.pal-tab .sw i:nth-child(3){background:var(--accent)}
-  .pal-tab .lbl{writing-mode:vertical-rl;font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--dim)}
+  /* palette picker: a drawer opened from the header */
   .pal-drawer{position:fixed;right:0;top:80px;z-index:17;width:min(300px,calc(100vw - 48px));max-height:calc(100vh - 96px);overflow:auto;
     background:var(--surface);border:1px solid var(--line2);border-right:0;border-radius:12px 0 0 12px;
     box-shadow:-8px 8px 28px rgba(0,0,0,.18);padding:14px 16px 16px;transform:translateX(105%);transition:transform .22s ease}
   .pal-drawer.open{transform:none}
-  body.pal-open .pal-tab{right:min(300px,calc(100vw - 48px))}
-  @media(prefers-reduced-motion:reduce){.pal-drawer,.pal-tab{transition:none}}
-  @media(max-width:600px){.pal-tab{padding:7px 3px;top:auto;bottom:24px}.pal-tab .lbl{display:none}
-    .pal-drawer{top:auto;bottom:16px}}
+  @media(prefers-reduced-motion:reduce){.pal-drawer{transition:none}}
   .pal-head{display:flex;justify-content:space-between;align-items:center}
   .pal-head h2{margin:0;font-size:16px;font-weight:600}
   .pal-x{border:1px solid var(--line2);background:none;border-radius:8px;width:30px;height:30px;font-size:18px;line-height:1;color:var(--dim)}
@@ -439,17 +437,15 @@
       <textarea name="q" rows="1" placeholder="Ask another question…" aria-label="Ask a question" autocomplete="off" enterkeyhint="search"></textarea>
       <button type="submit">Ask</button>
     </form>
-    <div class="ctl"><span id="lens-label">Engineering lens</span>
+    <div class="ctl" id="lens-ctl"><span id="lens-label">Engineering lens</span>
       <div class="seg" role="group" aria-labelledby="lens-label" id="lens"></div>
     </div>
-    <div class="seg modes" role="group" aria-label="Light or dark mode" id="mode-seg"></div>
     <button class="pill" id="fb-open">Feedback</button>
     <button class="pill" id="review-toggle" hidden>Review</button>
+    <button class="pill icon" id="pal-tab" aria-expanded="false" aria-controls="pal-drawer" aria-label="Appearance" title="Appearance: mode and color palette"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2a6 6 0 0 0 0 12z" fill="currentColor"/></svg></button>
   </div>
 </header>
 
-<button class="pal-tab" id="pal-tab" aria-expanded="false" aria-controls="pal-drawer" title="Appearance: mode and color palette">
-  <span class="sw" aria-hidden="true"><i></i><i></i><i></i></span><span class="lbl">Appearance</span></button>
 <aside class="pal-drawer" id="pal-drawer" aria-label="Appearance" hidden>
   <div class="pal-head"><h2>Appearance</h2><button class="pal-x" id="pal-close" aria-label="Close appearance settings">×</button></div>
   <p class="pal-note">Kept in this browser.</p>
@@ -524,6 +520,7 @@ const S = {
   lens: store.get('lens', 'architect'),
   confs: new Set(Object.keys(CONF)),              // conference focus on the map
   seen: new Set(store.get('seen', [])),
+  draft: '', scope: null,                          // front page box: typed text, picked conference (null: follow the buttons)
   review: false,
   edits: {themes:{}, areas:{}, moves:{}},
 };
@@ -583,7 +580,6 @@ const MODE_UI = {
   dark: ['Dark', 'Dark mode',
     '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 10.2A6 6 0 0 1 5.8 2.5a6 6 0 1 0 7.7 7.7z" fill="currentColor"/></svg>'],
 };
-$('#mode-seg').innerHTML = MODES.map(m => `<button data-mode="${m}" aria-pressed="false" title="${MODE_UI[m][1]}" aria-label="${MODE_UI[m][1]}">${MODE_UI[m][2]}</button>`).join('');
 $('#mode-seg2').innerHTML = MODES.map(m => `<button data-mode="${m}" aria-pressed="false">${MODE_UI[m][2]}<span>${MODE_UI[m][0]}</span></button>`).join('');
 function setMode(m){
   if(m === 'auto') document.documentElement.removeAttribute('data-theme');
@@ -641,10 +637,11 @@ $('#lens').addEventListener('click', e => {
 // ---------------------------------------------------------------- map
 function renderMap(){
   const total = Object.keys(D.sessions).filter(id => D.sessions[id].theme != null).length;
-  const legend = Object.entries(CONF).map(([cid,c]) => {
-    const on = S.confs.has(cid);
-    return `<button data-conf="${cid}" aria-pressed="${on}" class="${allConfs()?'':'some'}">${confDot(cid)}${c.label} <span style="color:var(--dimmer)">${c.when}</span></button>`;
-  }).join('') + (allConfs() ? '' : `<button data-conf-all>Show all ${N_CONF}</button>`);
+  const legend = `<button data-conf-all aria-pressed="${allConfs()}">All</button>` + Object.entries(CONF).map(([cid,c]) =>
+    `<button data-conf="${cid}" aria-pressed="${!allConfs() && S.confs.has(cid)}">${confDot(cid)}${c.label} <span style="color:var(--dim);font-weight:400">${c.when}</span></button>`).join('');
+  // re-rendering must not cost the reader their place: remember which control had focus
+  const f = document.activeElement?.closest?.('#view [data-conf],#view [data-conf-all],#hero-ask [name]');
+  const focused = !f ? '' : f.name ? `#hero-ask [name="${f.name}"]` : f.dataset.conf ? `[data-conf="${f.dataset.conf}"]` : '[data-conf-all]';
 
   const areas = [...D.areas].sort((a,b) =>
     b.themes.reduce((n,t)=>n+theme(t).sessions.length,0) - a.themes.reduce((n,t)=>n+theme(t).sessions.length,0));
@@ -653,19 +650,20 @@ function renderMap(){
     <div class="intro">
       <div>
         <h1>What ${total} QCon talks say engineering teams are working on</h1>
-        <p>Ask a question, or open a theme to see how teams approach it and who is presenting.</p>
         <form class="askbox hero-ask" id="hero-ask" role="search">
-          <input name="q" type="search" placeholder="How are other teams handling…" aria-label="Ask a question" autocomplete="off">
-          <select name="c" aria-label="Which conference">${scopeOptions()}</select>
-          <button type="submit">Ask</button>
+          <input name="q" type="search" placeholder="How are other teams handling…" aria-label="Ask a question" autocomplete="off" value="${esc(S.draft)}">
+          <div class="foot">
+            <label>Answer for <select name="lens">${LENSES.map(l => `<option value="${l.id}" ${l.id===S.lens?'selected':''}>${l.label}</option>`).join('')}</select></label>
+            <label>Search <select name="c">${scopeOptions(S.scope)}</select></label>
+            <button type="submit">Ask</button>
+          </div>
         </form>
-        <div class="examples"><span class="lbl">For ${LENSES.find(l=>l.id===S.lens).short}:</span>
-          ${EXAMPLES[S.lens].map(q => `<button data-ask="${esc(q)}">${esc(q)}</button>`).join('')}</div>
-        ${recentHtml()}
+        ${startersHtml()}
       </div>
-      <div class="legend" role="group" aria-label="Focus on conferences">${legend}</div>
+      <div class="legend" role="group" aria-label="Show themes from">${legend}</div>
     </div>
     <div class="map">${areas.map(renderArea).join('')}</div>`;
+  if(focused) $(focused)?.focus({preventScroll: true});
 }
 
 function renderArea(a){
@@ -785,12 +783,19 @@ function scopeOptions(sel){
     `<option value="${cid}" ${cur===cid?'selected':''}>${c.label}</option>`).join('');
 }
 
-function recentHtml(){
-  const r = store.get('recent', []);
-  if(!r.length) return '';
-  return `<div class="recent"><span>Recently asked:</span>${r.slice(0,4).map(x =>
-    `<a href="${askHref(x.q, x.c)}">${esc(x.q)}</a>`).join('<span aria-hidden="true">·</span>')}</div>`;
+// Two suggestions (ones not asked yet come first) and up to two recent questions, never the same one twice.
+function startersHtml(){
+  const recent = store.get('recent', []), asked = new Set(recent.map(x => x.q));
+  const tries = [...EXAMPLES[S.lens]].sort((a,b) => asked.has(a) - asked.has(b)).slice(0, 2);
+  const again = recent.filter(x => !tries.includes(x.q)).slice(0, 2);
+  const c = heroScope();
+  const row = (label, links) => links.length ? `<dt>${label}</dt><dd>${links.join('')}</dd>` : '';
+  return `<dl class="starters">${row('Try', tries.map(q => `<a href="${askHref(q, c)}" data-ask="${esc(q)}">${esc(q)}</a>`))}${
+    row('Recent', again.map(x => `<a href="${askHref(x.q, x.c)}">${esc(x.q)}</a>`))}</dl>`;
 }
+
+// what the front page box searches: the reader's pick, else the one conference in focus, else all
+const heroScope = () => S.scope ?? (S.confs.size === 1 ? [...S.confs][0] : '');
 
 function askHref(q, c){
   const p = new URLSearchParams({q}); if(c) p.set('c', c);
@@ -801,6 +806,7 @@ function ask(q, c){
   q = (q || '').replace(/\s+/g, ' ').trim(); if(!q) return;     // Shift+Enter newlines don't belong in the question
   const r = store.get('recent', []).filter(x => x.q !== q);
   r.unshift({q, c: c || ''}); store.set('recent', r.slice(0, 8));
+  S.draft = ''; S.scope = null;
   location.hash = askHref(q, c);
 }
 
@@ -818,7 +824,14 @@ document.addEventListener('submit', e => {
   if(!['hero-ask','head-ask','follow-ask'].includes(e.target.id)) return;
   e.preventDefault();
   const f = new FormData(e.target);
-  ask(f.get('q'), f.get('c') || (S.confs.size === 1 ? [...S.confs][0] : ''));
+  ask(f.get('q'), e.target.id === 'hero-ask' ? f.get('c') : f.get('c') || (S.confs.size === 1 ? [...S.confs][0] : ''));
+});
+
+// front page box: what is typed and picked survives switching lens, conference or page
+document.addEventListener('input', e => { if(e.target.matches('#hero-ask [name="q"]')) S.draft = e.target.value; });
+document.addEventListener('change', e => {
+  if(e.target.matches('#hero-ask [name="c"]')){ S.scope = e.target.value; renderMap(); }
+  if(e.target.matches('#hero-ask [name="lens"]')){ S.lens = e.target.value; store.set('lens', S.lens); renderLens(); renderMap(); }
 });
 
 let es = null;                                     // the in-flight EventSource
@@ -1288,7 +1301,7 @@ document.addEventListener('click', e => {
   const t = e.target.closest('[data-theme]:not(:root)');
   if(t && !(S.review && e.target.closest('input,select'))){ location.hash = `#/t/${t.dataset.theme}`; return; }
   const s = e.target.closest('[data-s]'); if(s){ openSession(s.dataset.s); return; }
-  if(e.target.closest('[data-conf-all]')){ S.confs = new Set(Object.keys(CONF)); renderMap(); return; }
+  if(e.target.closest('[data-conf-all]')){ S.scope = null; S.confs = new Set(Object.keys(CONF)); renderMap(); return; }
   const c = e.target.closest('[data-conf]');
   if(c){
     const cid = c.dataset.conf;
@@ -1296,10 +1309,14 @@ document.addEventListener('click', e => {
     if(allConfs()) S.confs = new Set([cid]);
     else if(S.confs.has(cid) && S.confs.size === 1) S.confs = new Set(Object.keys(CONF));
     else S.confs.has(cid) ? S.confs.delete(cid) : S.confs.add(cid);
-    renderMap(); return;
+    S.scope = null; renderMap(); return;
   }
   const q = e.target.closest('[data-ask]');
   if(q){
+    if(q.closest('.starters')){
+      if(e.metaKey || e.ctrlKey || e.shiftKey) return;            // a real link: let it open in a new tab
+      e.preventDefault(); ask(q.dataset.ask, heroScope()); return;
+    }
     if(q.dataset.askLens){ S.lens = q.dataset.askLens; store.set('lens', S.lens); renderLens(); }
     const c = (new URLSearchParams((location.hash.split('?')[1]) || '')).get('c') || '';
     ask(q.dataset.ask, c); return;
@@ -1311,7 +1328,7 @@ document.addEventListener('click', e => {
 function route(){
   const m = location.hash.match(/^#\/t\/(\d+)/);
   const isAsk = location.hash.startsWith('#/ask?');
-  $('#head-ask').hidden = !(m || isAsk);
+  $('#head-ask').hidden = $('#lens-ctl').hidden = !(m || isAsk);   // the front page has both in its own box
   // empty on every page: the current question is already the heading, and a squeezed copy of it was mostly cut off
   const hq = $('#head-ask').q; hq.value = ''; fitAsk(hq);
   if(document.activeElement === hq) hq.blur();
