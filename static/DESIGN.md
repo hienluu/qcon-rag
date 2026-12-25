@@ -73,7 +73,7 @@ Three moves define it:
    summaries, section headings, the rail, lists, controls, meta. Hierarchy
    comes from size and from switching family, not from heavy weights.
 2. **Cards for things you open, tints for things that matter.** Approaches,
-   rail items and map tiles are `surface` cards with a 1px `line` border that
+   and rail items are `surface` cards with a 1px `line` border that
    turns `accent` on hover or when open. The takeaway sits in the tinted lens
    panel (`accent-soft`, 3px `accent` left border), and so does the blind-spot
    card; quotes sit on a neutral `surface-2` panel. Never a card inside a card.
@@ -125,11 +125,15 @@ with text ("3 talks · NYC, BOS"), never shown alone. A mix bar (6–8px,
 segments in conference colors) shows a theme's spread across events on the
 map. These are the only places conference colors appear.
 
-### Map tile
-Tonal `surface-2` fill, 1px `line` border, radius `md`; hover turns the
-border `accent`. Serif name, sans tagline clamped to 3 lines, mix bar and
-count at the foot. Tiles grow with talk count; that is the map's one visual
-encoding of size.
+### Theme list (front page)
+One panel per area in an even two-column grid (one column below 960px), with
+an `accent-soft` header band: area name, "6 themes · 63 talks". Inside, one
+hairline row per theme, most talks first: serif name, one short sans line
+(about 60 characters, never clipped), mix bar, count. Every bar shares one
+scale across the page, so length means talks and any two can be compared.
+With conferences filtered, counts show only those and the other segments dim.
+Short lines live in `insights/overrides.json` (`short`), editable in Review
+mode; the full tagline is on the theme page.
 
 ### Ask box
 The one prominent control: `surface`, `line-2` border, radius 12px, focus
@@ -302,7 +306,8 @@ theme.
 
 - Don't nest cards: no bordered card inside a bordered section or tile.
 - Don't tint more than the key moments: the takeaway panel and the blind
-  spot. Section backgrounds stay plain.
+  spot, plus the header band of each front page area. Other section
+  backgrounds stay plain.
 - Don't use a conference color for anything but conference identity.
 - Don't show bare `[3]` references, model ids or internal scores to readers.
 - Don't clip a summary with an ellipsis; shorten it at the source instead.

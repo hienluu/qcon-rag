@@ -1,0 +1,148 @@
+{
+ "themes": {
+  "0": {
+   "short": "Runtimes, gateways and orchestration to run agents for real",
+   "anchor": "newyork2026/presentation/building-agents-production-lessons-langchain-sre-agent-production"
+  },
+  "1": {
+   "short": "Catching silent failures, drift and runaway token costs",
+   "anchor": "sf2026/presentation/skills-memory-or-fine-tuning-engineering-loop-behind-production-agents"
+  },
+  "2": {
+   "short": "Giving agents the right data, context and long-term memory",
+   "anchor": "boston2026/presentation/building-context-engine-ai-agents-need"
+  },
+  "3": {
+   "short": "Knowing whether an LLM product works before users find out",
+   "anchor": "london2026/presentation/beyond-benchmarks-how-evaluations-ensure-safety-scale-llm-applications"
+  },
+  "4": {
+   "short": "Search and recommendations that stay fast and affordable",
+   "anchor": "boston2026/presentation/scaling-llm-based-ranking-systems-latency-critical-search-recommendation"
+  },
+  "5": {
+   "short": "Running AI across a large company, governed and on budget",
+   "anchor": "sf2026/presentation/inside-asimov-blackrocks-platform-architecture-applied-ai-scale"
+  },
+  "6": {
+   "short": "Reviewing AI-written code and proving it's worth the spend",
+   "anchor": "newyork2026/presentation/high-signal-ai-code-review-adapts-your-codebase-scale"
+  },
+  "7": {
+   "short": "Gates, context and tests that keep coding agents on track",
+   "anchor": "sf2026/presentation/beyond-model-engineering-agent-harness-autonomous-software-delivery"
+  },
+  "8": {
+   "short": "Shipping AI-written code without more rework or burnout",
+   "anchor": "sf2026/presentation/fast-furious-and-fatigued"
+  },
+  "9": {
+   "short": "Do pull requests still make sense when AI writes the code?",
+   "anchor": "sf2026/presentation/wait-youre-still-doing-prs"
+  },
+  "10": {
+   "short": "Taking coding agents from one team to the whole company",
+   "anchor": "sf2026/presentation/lessons-building-100m-product-six-weeks-openai"
+  },
+  "11": {
+   "short": "Trusting code that no human has read line by line",
+   "anchor": "sf2026/presentation/building-safe-software-factory"
+  },
+  "12": {
+   "short": "How hiring, career growth and team structure are changing",
+   "anchor": "london2026/presentation/copilots-orchestrators-12-week-playbook-training-engineering-teams-using-ai"
+  },
+  "13": {
+   "short": "Fixing the costs, platforms and teams that AI will amplify",
+   "anchor": "london2026/presentation/ai-amplifier-scale-high-performance-not-dysfunction"
+  },
+  "14": {
+   "short": "Leading through trust, strategy and culture, not just code",
+   "anchor": "london2026/presentation/socio-technical-staff-engineer-architecture-culture-and-organisational-change"
+  },
+  "15": {
+   "short": "Keeping agents auditable when they touch real systems",
+   "anchor": "boston2026/presentation/agent-harness-control-planes-invariants-and-approval-boundaries-production"
+  },
+  "16": {
+   "short": "Designing APIs and platforms that agents will use",
+   "anchor": "sf2026/presentation/everything-i-knew-about-developer-experience-wrong-agents"
+  },
+  "17": {
+   "short": "Limiting what agents with real credentials can do",
+   "anchor": "boston2026/presentation/zero-trust-agent-systems-pass-audits-and-still-ship"
+  },
+  "18": {
+   "short": "Fast, affordable inference and hosting for agents",
+   "anchor": "sf2026/presentation/efficient-gpu-agents-infra-autonomous-llm-perf-optimization"
+  },
+  "19": {
+   "short": "Incident response and guardrails when change speeds up",
+   "anchor": "sf2026/presentation/when-everyone-can-code-who-owns-production"
+  },
+  "20": {
+   "short": "Huge clusters for GPUs and agents, without the complexity",
+   "anchor": "newyork2026/presentation/inside-linkedins-kubernetes-ops-agent-skills-tools-and-guardrails"
+  },
+  "21": {
+   "short": "Serving models at scale, from shared platforms to chip costs",
+   "anchor": "newyork2026/presentation/one-infrastructure-every-model-how-netflix-scales-ml-genai"
+  },
+  "22": {
+   "short": "Evolving systems as products, countries and traffic multiply",
+   "anchor": "london2026/presentation/one-many-products-one-many-countries-scaling-nubank-127-million-customers"
+  },
+  "23": {
+   "short": "Keeping small failures from becoming outages",
+   "anchor": "sf2026/presentation/critical-path-nine-reliability-patterns-processing-350-million-payments-day"
+  },
+  "24": {
+   "short": "Useful telemetry at a cost you can live with",
+   "anchor": "london2026/presentation/wrangling-telemetry-scale-guide-self-hosted-observability"
+  },
+  "25": {
+   "short": "Bringing batch, streaming and serving onto one platform",
+   "anchor": "sf2026/presentation/building-streamhouse-turning-kafka-streams-millisecond-query-layer"
+  },
+  "26": {
+   "short": "Resizing and shrinking live datastores safely",
+   "anchor": "sf2026/presentation/autoscaling-800-valkey-clusters-distributed-systems-lessons-scaling-stateful"
+  },
+  "27": {
+   "short": "Memory safety, supply chains and less central control",
+   "anchor": "london2026/presentation/building-bedrock-security-philosophy-bootloader-runtime"
+  },
+  "28": {
+   "short": "Staying skilled as AI changes who builds software",
+   "anchor": "london2026/presentation/panel-who-builds-frontend-now-and-what-breaks-when-they-do"
+  }
+ },
+ "areas": {},
+ "moves": {
+  "newyork2026/presentation/signal-impact-eval-loop-behind-doordashs-agentic-ordering-system": 3,
+  "newyork2026/presentation/agent-evals-your-whole-org-can-write-and-keep-running": 3,
+  "newyork2026/presentation/intent-enforcement-open-source-evaluation-and-governance-ai-agents": 3,
+  "boston2026/presentation/ai-agent-demo-production-automated-testing-and-evaluation": 3,
+  "newyork2026/keynote/audio-processing-large-language-models": 18,
+  "newyork2026/presentation/building-device-health-models-small-medium-and-massive-datasets": 5,
+  "london2026/presentation/right-300-tokens-beat-100k-noisy-ones-architecture-context-engineering": 2,
+  "sf2026/presentation/your-agents-lack-context-heres-how-fix-youre-absolutely-right": 2,
+  "boston2026/presentation/beyond-prompting-context-engineering-production-grade-ai": 2,
+  "sf2026/presentation/avoiding-prompt-debt-other-context-failures": 2,
+  "sf2026/presentation/context-gap-why-correct-agents-fail": 2,
+  "london2026/presentation/context-new-code": 2,
+  "sf2026/presentation/nobody-knows-everything-and-thats-ok-building-alignment-complex-rapidly": 14,
+  "sf2026/presentation/legacy-leverage-how-brownfield-work-builds-technical-judgment": 14,
+  "london2026/presentation/reinvention-dev-team": 12,
+  "sf2026/presentation/builder-driven-development-rebuilding-organization-around-builder": 12,
+  "newyork2026/presentation/bring-power-device-ai-life-google-ai-edge-and-gemma": 18,
+  "london2026/presentation/running-ai-edge-running-real-workloads-directly-browser": 18,
+  "sf2026/presentation/simulating-universe-100-times-over-engineering-highly-concurrent-agent-testing": 3,
+  "london2026/presentation/architecting-ai-driven-game-creation-research-production-scale-systems": 0,
+  "boston2026/presentation/prompt-hacking-architectural-determinism-engineering-reliable-genai-systems": 1,
+  "boston2026/presentation/mcp-megalith-surviving-1000-tool-explosion-and-auth-fragmentation": 16,
+  "sf2026/presentation/men-black-know-whats-your-javascript-and-how-fix-it": 27,
+  "london2026/presentation/ontology-driven-observability-building-e2e-knowledge-graph-netflix-scale": 24,
+  "london2026/presentation/fan-out-fast-sub-100ms-api-design-distributed-systems": 23
+ }
+}

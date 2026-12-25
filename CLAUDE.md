@@ -99,7 +99,8 @@ check proves the words exist in the abstract, not that they support the claim.
 (committed): themes, approaches, companies. Tensions/lessons are generated but
 hidden until quote-verified (`SHOW_TENSIONS_AND_LESSONS`). Reviewer edits live in
 `insights/overrides.json` and are re-applied on every build; never hand-edit
-`insights.json`. Theme ids are stable only for the same data — adding a
+`insights.json`. After moving talks between themes, run `build_insights.py --moves`:
+it re-describes only the themes touched. Theme ids are stable only for the same data — adding a
 conference re-clusters, and overrides are anchor-checked for that reason.
 
 The UI is `static/atlas.html` at `/` (themes + asking, via `ask.py`) and the

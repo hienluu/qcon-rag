@@ -237,7 +237,7 @@ def save_overrides(body: dict, request: Request) -> dict:
     page load; moves need `build_insights.py` (the moved themes are relabelled)."""
     _local_only(request)
     clean = {
-        "themes": {str(k): {f: str(v[f]) for f in ("name", "tagline", "anchor") if v.get(f)}
+        "themes": {str(k): {f: str(v[f]) for f in ("name", "tagline", "short", "anchor") if v.get(f)}
                    for k, v in (body.get("themes") or {}).items() if isinstance(v, dict)},
         "areas": {str(k): str(v) for k, v in (body.get("areas") or {}).items() if v},
         "moves": {str(k): int(v) for k, v in (body.get("moves") or {}).items()},

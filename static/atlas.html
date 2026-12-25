@@ -99,27 +99,33 @@
   .dot{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}
   @media(max-width:760px){.intro{grid-template-columns:minmax(0,1fr)}.intro h1{font-size:21px}}
 
-  /* ---------- map: areas as flex blocks, themes as tiles; both grow with talk count */
-  .map{display:flex;flex-wrap:wrap;gap:14px;padding:14px 0 40px;align-items:flex-start}
-  .area{flex:var(--n) 1 calc(var(--n) * 9px + 220px);min-width:min(260px,100%);border:1px solid var(--line);
-    border-radius:calc(var(--radius) + 4px);background:var(--surface);padding:12px}
-  .area h2{margin:0 2px 10px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);font-weight:600;
-    display:flex;justify-content:space-between;gap:8px}
-  .area h2 input{font:inherit;text-transform:none;letter-spacing:0;color:var(--fg);background:var(--surface2);border:1px solid var(--line2);border-radius:6px;padding:2px 6px;width:100%}
-  .tiles{display:flex;flex-wrap:wrap;gap:8px}
-  .tile{flex:var(--n) 1 calc(var(--n) * 6px + 170px);min-height:calc(var(--n) * 4px + 112px);text-align:left;
-    background:var(--surface2);border:1px solid var(--line);border-radius:var(--radius);padding:12px 12px 10px;
-    display:flex;flex-direction:column;gap:6px;position:relative;min-width:0;transition:border-color .12s, transform .12s, opacity .2s}
-  @media(max-width:600px){.tile{min-height:0;flex-basis:100%}.top .ctl>span{display:none}}
-  .tile:hover{border-color:var(--accent)}
-  .tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-  .tile .nm{font-family:var(--serif);font-size:18px;line-height:1.2;font-weight:600}
-  .tile .tg{font-size:13px;color:var(--dim);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-  .tile .ft{margin-top:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dimmer)}
-  .tile .ct{font-family:var(--mono);color:var(--fg);font-size:13px}
-  .tile.seen::after{content:"seen";position:absolute;top:9px;right:10px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--dimmer)}
-  .tile.faded{opacity:.35}
-  .tile .rv{font-family:var(--mono);font-size:11px;color:var(--warn)}
+  /* ---------- map: one panel per area, one row per theme; every bar on the page shares one scale */
+  .map{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:14px 0 40px}
+  .area{border:1px solid var(--line);border-radius:calc(var(--radius) + 4px);background:var(--surface);overflow:hidden}
+  .area h2{margin:0;padding:10px 16px;background:var(--accent-soft);font-size:16px;line-height:1.35;font-weight:600;
+    display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+  .area h2 small{font-size:13px;font-weight:400;color:var(--dim);white-space:nowrap}
+  .area h2 input{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line2);border-radius:6px;padding:2px 6px;width:100%}
+  .rows{list-style:none;margin:0;padding:0}
+  .rows li+li{border-top:1px solid var(--line)}
+  .trow{display:grid;grid-template-columns:minmax(0,1fr) 130px 26px;column-gap:14px;align-items:center;width:100%;
+    padding:9px 16px;border:0;background:none;text-align:left}
+  .trow:hover{background:var(--surface2)}
+  .trow:hover .nm{color:var(--accent)}
+  .trow:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  .trow .nm{font-family:var(--serif);font-size:17px;line-height:1.3;font-weight:600}
+  .trow .tg{display:block;font-size:13px;line-height:1.4;color:var(--dim)}
+  .trow .ct{font-family:var(--mono);font-size:13px;text-align:right}
+  .trow .seen{font-size:11px;color:var(--dim);margin-left:8px}
+  .trow .solo{margin-left:8px;white-space:nowrap}
+  .trow.faded{opacity:.45}
+  .trow .rv{font-family:var(--mono);font-size:11px;color:var(--warn);margin-right:6px}
+  .bar{display:flex;height:8px;border-radius:3px;overflow:hidden}
+  .bar i{display:block;height:100%}
+  .bar i.off{opacity:.22}
+  @media(max-width:960px){.map{grid-template-columns:minmax(0,1fr)}}
+  @media(max-width:600px){.top .ctl>span{display:none}
+    .trow{grid-template-columns:minmax(0,1fr) 24px;gap:6px 10px;padding:10px 14px}.trow .bar{grid-row:2;grid-column:1}.trow .ct{grid-row:2;grid-column:2}.trow>span:first-child{grid-column:1/-1}.area h2{padding:10px 14px}}
   .mix{display:flex;height:6px;border-radius:3px;overflow:hidden;flex:1;min-width:40px;background:var(--line)}
   .mix i{display:block;height:100%}
   .solo{font-size:11px;color:var(--dim);border:1px dashed var(--line2);border-radius:4px;padding:0 5px}
@@ -556,6 +562,8 @@ const theme = id => D.themes[id];
 const sess = id => D.session_index[id];
 const themeName = th => S.edits.themes[th.id]?.name ?? th.name;
 const themeTag  = th => S.edits.themes[th.id]?.tagline ?? th.tagline;
+// one line for the front page; the full tagline is on the theme page
+const themeShort = th => S.edits.themes[th.id]?.short ?? th.short ?? themeTag(th);
 const areaName  = a  => S.edits.areas[a.id] ?? a.name;
 const confDot = cid => `<span class="dot" style="background:${CONF[cid]?.color}" aria-hidden="true"></span>`;
 const confBadge = cid => `<span class="badge" style="background:${CONF[cid]?.color}">${CONF[cid]?.short}</span>`;
@@ -707,24 +715,29 @@ function renderMap(){
   if(focused) $(focused)?.focus({preventScroll: true});
 }
 
+const maxTalks = () => Math.max(...D.themes.map(t => t.sessions.length));
+// bar length = talks, on one scale for the whole page; conferences out of focus are dimmed
+function talkBar(th){
+  const m = th.conference_mix, cs = Object.keys(CONF).filter(c => m[c]);
+  return `<span class="bar" role="img" aria-label="${esc(cs.map(c => `${CONF[c].short} ${m[c]}`).join(', '))}" style="width:${100*th.sessions.length/maxTalks()}%">${
+    cs.map(c => `<i class="${S.confs.has(c)?'':'off'}" style="flex:${m[c]};background:${CONF[c].color}"></i>`).join('')}</span>`;
+}
 function renderArea(a){
-  const n = a.themes.reduce((s,t)=>s+theme(t).sessions.length, 0);
-  const tiles = [...a.themes].sort((x,y)=>theme(y).sessions.length-theme(x).sessions.length).map(tid => {
-    const th = theme(tid), f = focusCount(th);
-    const only = Object.keys(th.conference_mix);
-    return `<button class="tile ${S.seen.has(tid)?'seen':''} ${f===0?'faded':''}" style="--n:${th.sessions.length}" data-theme="${tid}">
-      ${S.review ? `<span class="rv">#${tid}${th.misfits.length?` · ${th.misfits.length} ⚠`:''}</span>` : ''}
-      <span class="nm">${esc(themeName(th))}</span>
-      <span class="tg">${esc(themeTag(th))}</span>
-      <span class="ft"><span class="ct">${allConfs() ? th.sessions.length : `${f}<span style="color:var(--dimmer)">/${th.sessions.length}</span>`}</span> talks
-        ${mixBar(th.conference_mix)}
-        ${only.length===1 ? `<span class="solo">${CONF[only[0]].short} only</span>` : ''}</span>
-    </button>`;
+  const n = a.themes.reduce((s,t)=>s+focusCount(theme(t)), 0);
+  const rows = [...a.themes].sort((x,y)=>theme(y).sessions.length-theme(x).sessions.length).map(tid => {
+    const th = theme(tid), f = focusCount(th), only = Object.keys(th.conference_mix);
+    return `<li><button class="trow ${f===0?'faded':''}" data-theme="${tid}">
+      <span>${S.review ? `<span class="rv">#${tid}${th.misfits.length?` · ${th.misfits.length} ⚠`:''}</span>` : ''}<span class="nm">${esc(themeName(th))}</span>${
+        only.length===1 ? `<span class="solo">${CONF[only[0]].short} only</span>` : ''}${S.seen.has(tid) ? '<span class="seen">seen</span>' : ''}
+        <span class="tg">${esc(themeShort(th))}</span></span>
+      ${talkBar(th)}
+      <span class="ct">${f}<span class="sr"> talk${f===1?'':'s'}</span></span>
+    </button></li>`;
   }).join('');
   const head = S.review
     ? `<input data-area="${a.id}" value="${esc(areaName(a))}" aria-label="Area name">`
-    : `<span>${esc(areaName(a))}</span><span>${n}</span>`;
-  return `<section class="area" style="--n:${n}"><h2>${head}</h2><div class="tiles">${tiles}</div></section>`;
+    : `<span>${esc(areaName(a))}</span><small>${plural(a.themes.filter(t => focusCount(theme(t))).length, 'theme')} · ${plural(n, 'talk')}</small>`;
+  return `<section class="area"><h2>${head}</h2><ul class="rows">${rows}</ul></section>`;
 }
 
 // ---------------------------------------------------------------- theme
@@ -742,7 +755,8 @@ function renderTheme(tid){
 
   const title = S.review
     ? `<h1><input id="ed-name" value="${esc(themeName(th))}" aria-label="Theme name"></h1>
-       <p class="lede"><input id="ed-tag" value="${esc(themeTag(th))}" aria-label="Theme tagline"></p>`
+       <p class="lede"><input id="ed-tag" value="${esc(themeTag(th))}" aria-label="Theme tagline"></p>
+       <p class="lede"><input id="ed-short" value="${esc(themeShort(th))}" maxlength="80" aria-label="Short line on the front page"></p>`
     : `<h1>${esc(themeName(th))}</h1><p class="lede">${esc(themeTag(th))}</p>`;
 
   // "[n]" in theme text -> chips. Numbering is the server's cite_order (see server.py).
@@ -1451,7 +1465,10 @@ function initEdits(){
 }
 
 function editCount(){
-  return Object.keys(S.edits.themes).length + Object.keys(S.edits.areas).length + Object.keys(S.edits.moves).length;
+  // short lines already on file are not edits; a changed one is
+  const saved = D.overrides?.themes || {};
+  const themes = Object.entries(S.edits.themes).filter(([k, v]) => v.name || v.tagline || v.short !== saved[k]?.short);
+  return themes.length + Object.keys(S.edits.areas).length + Object.keys(S.edits.moves).length;
 }
 
 function renderReviewBar(){
@@ -1483,12 +1500,13 @@ async function saveEdits(){
 document.addEventListener('input', e => {
   if(!S.review) return;
   const tid = (location.hash.match(/^#\/t\/(\d+)/) || [])[1];
-  if(e.target.id === 'ed-name' || e.target.id === 'ed-tag'){
+  if(['ed-name','ed-tag','ed-short'].includes(e.target.id)){
     const th = theme(+tid), cur = S.edits.themes[tid] || {anchor: th.sessions[0]};
-    if(e.target.id === 'ed-name') cur.name = e.target.value; else cur.tagline = e.target.value;
+    cur[{'ed-name':'name', 'ed-tag':'tagline', 'ed-short':'short'}[e.target.id]] = e.target.value;
     if(cur.name === th.name) delete cur.name;
     if(cur.tagline === th.tagline) delete cur.tagline;
-    if(cur.name || cur.tagline) S.edits.themes[tid] = cur; else delete S.edits.themes[tid];
+    if(!cur.short || cur.short === th.short) delete cur.short;
+    if(cur.name || cur.tagline || cur.short) S.edits.themes[tid] = cur; else delete S.edits.themes[tid];
     renderReviewBar();
   }
   if(e.target.dataset.area != null){

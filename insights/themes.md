@@ -2,13 +2,13 @@
 
 Model momento/zai-org/GLM-5.3-Flash-Fast. Sessions listed most typical first; ⚠ marks ones the model thinks don't belong.
 
-## 0. Agent Platform Architecture  ·  16 sessions (BOS 10, SF 1, NYC 4, LDN 1)
+## 0. Agent Platform Architecture  ·  17 sessions (BOS 10, SF 1, NYC 4, LDN 2)
 
 Area: **Agent Production Systems**
 
 *How do we take agents from demos to reliable, cost-controlled, multi-tenant production systems?*
 
-These sessions describe the gap between a working agent prototype and a hardened production system: state that survives crashes, unpredictable latency and cost, context bloat, and repetitive infrastructure every team rebuilds. They matter now because agentic workloads are turning inference into a continuous, distributed-systems problem where tokens, not GPUs, dominate cost. The group spans runtime design, platform/gateway patterns, and workflow decomposition, mostly described by teams at large-scale consumer and enterprise companies.
+This group is about the infrastructure layer under AI agents: orchestration, state, gateways, and cost control once agents leave the prototype stage. Sessions describe how large platforms (DoorDash, Klaviyo, Zoox, Apple, Walmart, Spotify) built shared agent platforms, durable runtimes, and multi-agent architectures to handle non-determinism, long-running workflows, and token economics. The common thread is that the hard problems are no longer model calls but state management, reliability, cost attribution, and governance.
 
 Nearby: Agent Reliability Operations, Agent Control Planes, LLM Serving at Scale
 
@@ -16,89 +16,92 @@ Nearby: Agent Reliability Operations, Agent Control Planes, LLM Serving at Scale
 - Building Agents for Production: Lessons from a LangChain SRE Agent in Production (NYC)
 - Building an AI Gateway Without Frameworks: One Platform, Many Agents (LDN)
 - Beyond the Prototype: Scaling Framework Agnostic AI Agent Infrastructure with Ray (BOS)
-- Beyond Sandboxes: Architecting Durable Runtimes for AI Agents (BOS)
 - Building GenAI Platform at DoorDash (BOS)
+- Beyond Sandboxes: Architecting Durable Runtimes for AI Agents (BOS)
 - Multi-Agent Patterns from Spotify’s AI Powered Advertising Platform (BOS)
 - Batch Intelligence at Scale: Cost-Efficient Multi-Agent LLM Workflows with Built-In Resilience (BOS)
 - Open Source Agentic Inference: Unlocking the Harness with vLLM (NYC)
 - Autonomous Marketing at Klaviyo: Architecting Composer and 1:1 Personalization at Scale (BOS)
 - Actors for Agents: Patterns for Production AI (BOS)
 - Bring AI Agents to Millions of People Where They Already Text (SF)
-- From Models to Agents: Building Context-Aware Consumer AI at Scale at DoorDash (BOS)
 - Put Inference in Its Place: Decomposing AI Workflows That Behave the Same on Run 1,000 (NYC)
+- From Models to Agents: Building Context-Aware Consumer AI at Scale at DoorDash (BOS)
 - Make Each Token Count: Compression, Caching, and Retrieval for Production LLM Context (NYC)
 - Klaviyo Customer Agent: Building Bi-Directional Conversational Commerce at Scale (BOS)
+- Architecting AI Driven Game Creation: From Research to Production Scale Systems (LDN)
 - Solving Context Bloat: Semantic Tool Routing in Multi-Server MCP Environments (BOS)
 
 **Approaches**
-- **Durable runtimes and execution primitives**: [1] describes rebuilding agent infrastructure on the actor model with supervision trees and write-through state; [5] argues sandboxing protects tools but not the agent loop, and describes durable execution history, replay and recovery; [15] describes a workflow runtime that confines inference to judgment-only steps and runs everything else as deterministic code. — Actors for Agents: Patterns for Production AI (BOS); Beyond Sandboxes: Architecting Durable Runtimes for AI Agents (BOS); Put Inference in Its Place: Decomposing AI Workflows That Behave the Same on Run 1,000 (NYC)
-- **Shared platforms and gateways**: [6] describes DoorDash's LLM Gateway, batch inference platform and agent development kit to stop duplicated plumbing; [16] describes Zoox's framework-free AI gateway owning the agent loop behind an API contract; [2] describes Klaviyo's autonomous marketing architecture on a shared data platform with MCP interoperability; [11] describes a distribution layer for running agents natively across messaging channels; [10] describes an MCP gateway that routes only semantically relevant tools into context to fight context bloat. — Autonomous Marketing at Klaviyo: Architecting Composer and 1:1 Personalization at Scale (BOS); Building GenAI Platform at DoorDash (BOS); Building an AI Gateway Without Frameworks: One Platform, Many Agents (LDN); Bring AI Agents to Millions of People Where They Already Text (SF); Solving Context Bloat: Semantic Tool Routing in Multi-Server MCP Environments (BOS)
-- **Multi-agent decomposition and orchestration**: [9] describes Spotify's pattern catalog for drawing agent boundaries between reasoning, tools and deterministic code; [3] describes a batched, cost-optimized multi-agent pipeline with structured outputs and grounding; [12] describes narrow subagents, read/write splits and human-in-the-loop gating in a LangGraph SRE agent; [4] describes a framework-agnostic Ray-based deployment layer decoupling orchestration from execution. — Batch Intelligence at Scale: Cost-Efficient Multi-Agent LLM Workflows with Built-In Resilience (BOS); Multi-Agent Patterns from Spotify’s AI Powered Advertising Platform (BOS); Building Agents for Production: Lessons from a LangChain SRE Agent in Production (NYC); Beyond the Prototype: Scaling Framework Agnostic AI Agent Infrastructure with Ray (BOS)
-- **Context and cost engineering**: [13] describes treating context as a managed resource via compression, cache-aware prompt alignment and tiered retrieval; [14] describes open-weight agentic inference serving where the API contract, tool lifecycle and cost-per-task economics are architectural concerns; [7] describes balancing LLM flexibility with deterministic orchestration and policy enforcement in conversational commerce; [8] describes shifting consumer personalization from static models to context-aware agentic experiences with evaluation strategies. — Make Each Token Count: Compression, Caching, and Retrieval for Production LLM Context (NYC); Open Source Agentic Inference: Unlocking the Harness with vLLM (NYC); Klaviyo Customer Agent: Building Bi-Directional Conversational Commerce at Scale (BOS); From Models to Agents: Building Context-Aware Consumer AI at Scale at DoorDash (BOS)
+- **Durable runtimes and orchestration**: Treat the agent loop as a distributed-systems problem: actor models, durable execution history, replay and recovery, and framework-agnostic deployment layers so agents survive crashes and long waits. — Actors for Agents: Patterns for Production AI (BOS); Beyond Sandboxes: Architecting Durable Runtimes for AI Agents (BOS); Beyond the Prototype: Scaling Framework Agnostic AI Agent Infrastructure with Ray (BOS); Put Inference in Its Place: Decomposing AI Workflows That Behave the Same on Run 1,000 (NYC)
+- **Shared gateways and platform teams**: Centralize LLM routing, quota/failover, cost attribution, prompt caching and tool invocation in a gateway or platform, so individual teams stop rebuilding retry logic and observability. — Building GenAI Platform at DoorDash (BOS); Building an AI Gateway Without Frameworks: One Platform, Many Agents (LDN); Solving Context Bloat: Semantic Tool Routing in Multi-Server MCP Environments (BOS); Open Source Agentic Inference: Unlocking the Harness with vLLM (NYC)
+- **Multi-agent decomposition patterns**: Split monolithic agents into narrow specialized subagents with clear boundaries between reasoning, tools, and deterministic code, coordinated sequentially or in parallel. — Multi-Agent Patterns from Spotify’s AI Powered Advertising Platform (BOS); Building Agents for Production: Lessons from a LangChain SRE Agent in Production (NYC); Batch Intelligence at Scale: Cost-Efficient Multi-Agent LLM Workflows with Built-In Resilience (BOS)
+- **Domain agent products at scale**: Concrete agent products (marketing automation, conversational commerce, consumer personalization, messaging channels, game creation) showing how grounding, evaluation, and brand/trust constraints are engineered in production. — Autonomous Marketing at Klaviyo: Architecting Composer and 1:1 Personalization at Scale (BOS); Klaviyo Customer Agent: Building Bi-Directional Conversational Commerce at Scale (BOS); From Models to Agents: Building Context-Aware Consumer AI at Scale at DoorDash (BOS); Bring AI Agents to Millions of People Where They Already Text (SF); Architecting AI Driven Game Creation: From Research to Production Scale Systems (LDN)
 
 **Lenses**
-- Staff: Concrete patterns for the hardest build problems: durable state, agent boundaries, context management and tool routing you can apply directly.
-- Architect: Tradeoffs between frameworks and primitives, determinism vs. agent flexibility, and where to place the agent loop, gateway and execution boundaries in your architecture.
-- Director: Platform-vs-team-ownership decisions, token cost as a budget line, and governance/safety mechanisms (human-in-the-loop, evaluation) that determine whether agents can be trusted at scale.
+- Staff: This is the new distributed-systems toolkit — durable state, supervision, routing, caching and cost control for non-deterministic workloads ([1], [5], [13], [10]).
+- Architect: The key tradeoffs are where to draw agent boundaries, what runs in the model vs. code, and whether to centralize on a gateway or let teams own their stacks ([9], [15], [6], [17]).
+- Director: Platform consolidation, token economics and evaluation/governance determine whether agent investment compounds or fragments into duplicated plumbing and unpredictable bills ([6], [3], [14], [16]).
 
-## 1. Agent Reliability Operations  ·  17 sessions (BOS 5, SF 7, NYC 3, LDN 2)
+## 1. Agent Reliability Operations  ·  13 sessions (BOS 4, SF 6, NYC 2, LDN 1)
 
 Area: **Agent Production Systems**
 
 *Your agents demo well but fail silently, drift, and burn tokens in production — and nobody agrees on which knob to turn when quality drops.*
 
-A wave of 2026 sessions tackles the gap between impressive agent demos and agents that hold up under real traffic: non-determinism, silent failures, compounding errors in long-running runs, and security exposure that content moderation doesn't cover ([4], [10], [16], [9]). The emerging consensus is that agents are a systems-and-control problem, not a model problem — the surrounding harness, context pipeline, evaluation loop, and memory matter more than the model itself ([2], [4], [6], [17]). Several talks describe closing the loop: turning production failures into evals, replayable lessons, and even trained harness improvements ([7], [8], [10], [11], [15]). For leaders, this is the playbook for getting past the 90%-stuck-in-POC problem ([1]).
+A wave of sessions addresses the gap between an agent that demos well and one that runs reliably for customers at scale. They describe the surrounding systems — evaluation, guardrails, observability, memory, and feedback loops — as the real determinant of success, not model choice [2][5][9]. Several describe concrete failure taxonomies and detection strategies for agents that complete every tool call yet still fail the user [8][9][13]. Others describe structured improvement loops: deciding whether a failure calls for a prompt change, a skill, memory, or fine-tuning, and validating fixes via replay rather than luck [6][7][10]. This matters now because long-running, autonomous agents compound early mistakes and costs in ways request-response systems never did [13].
 
-Nearby: Agent Control Planes, Agent Platform Architecture, Scaling Agentic Engineering
+Nearby: Agent Control Planes, Agent Platform Architecture, LLM Evaluation Systems
 
 **Sessions**
 - Skills, Memory, or Fine-Tuning? The Engineering Loop Behind Production Agents (SF)
 - From Demo to Production: Why Agentic AI Systems Fail—and How to Fix Them (BOS)
-- The Right 300 Tokens Beat 100k Noisy Ones: The Architecture of Context Engineering (LDN)
 - Async Agents in Production: Failure Modes and Fixes (LDN)
 - Silent Agent Failures: Detect and Fix Them Before Your Customers Notice (SF)
 - Adaptive Systems in Production: What Recommendation Systems Can Teach Us About Agents (SF)
-- From Signal To Impact: The Eval Loop Behind Doordash’s Agentic Ordering System (NYC)
 - Data-Driven Optimization of AI Agents: From Hand-Tuned Harnesses to Model-Harness Co-Training (SF)
-- AI Agents Have a Day Job, Too: Lessons from an Online Shop (NYC)
-- From AI Agent Demo to Production: Automated Testing and Evaluation (BOS)
-- Your Agents Lack Context: Here's How to Fix 'You're absolutely right!"' (SF)
 - How Airbnb Guardrailed Its AI Customer Support Agent (SF)
 - From Consumers to Builders: Turning 200 of our Team into Agent Creators in 2 Weeks (BOS)
+- AI Agents Have a Day Job, Too: Lessons from an Online Shop (NYC)
 - Dreams on Paper: How Agents Learn from Experience (SF)
-- Beyond Prompting: Context Engineering for Production-Grade AI (BOS)
+- From Prompt Hacking to Architectural Determinism: Engineering Reliable GenAI Systems (BOS)
 - Opening the Black Box: Critical Explainability for AI Agent Tool Selection with Kiji Inspector (BOS)
 - Resets and Partial States: Practical Lessons for Post-Training Long-Horizon Agents (NYC)
 
 **Approaches**
-- **Evaluation and simulation harnesses**: Multi-turn simulation, calibrated LLM judges, intent-aware rubrics, and evals that prove context choices work — making quality measurable before and after launch ([1], [15], [17]). — From AI Agent Demo to Production: Automated Testing and Evaluation (BOS); Silent Agent Failures: Detect and Fix Them Before Your Customers Notice (SF); AI Agents Have a Day Job, Too: Lessons from an Online Shop (NYC); From Signal To Impact: The Eval Loop Behind Doordash’s Agentic Ordering System (NYC); The Right 300 Tokens Beat 100k Noisy Ones: The Architecture of Context Engineering (LDN)
-- **Failure detection and attribution**: Taxonomies of silent failures, disagreement-across-reruns, anomaly detection on traces, and heuristics for deciding whether the prompt, skill, memory, tool, or architecture is at fault ([10], [11], [16]). — From Demo to Production: Why Agentic AI Systems Fail—and How to Fix Them (BOS); Silent Agent Failures: Detect and Fix Them Before Your Customers Notice (SF); Skills, Memory, or Fine-Tuning? The Engineering Loop Behind Production Agents (SF); Async Agents in Production: Failure Modes and Fixes (LDN)
-- **Context and memory engineering**: Treating context as an designed architectural resource: dynamic loading, pruning, persistent memory, organizational context engines, and turning traces into replayable lessons ([2], [8], [12], [17]). — Beyond Prompting: Context Engineering for Production-Grade AI (BOS); Dreams on Paper: How Agents Learn from Experience (SF); Silent Agent Failures: Detect and Fix Them Before Your Customers Notice (SF); Your Agents Lack Context: Here's How to Fix 'You're absolutely right!"' (SF); The Right 300 Tokens Beat 100k Noisy Ones: The Architecture of Context Engineering (LDN)
-- **Learning loops and training the harness**: Moving beyond hand-editing prompts to data-driven harness optimization, replay-based validation of lessons, and RL-style post-training with resets and partial states ([7], [8], [14]). — Data-Driven Optimization of AI Agents: From Hand-Tuned Harnesses to Model-Harness Co-Training (SF); Dreams on Paper: How Agents Learn from Experience (SF); Skills, Memory, or Fine-Tuning? The Engineering Loop Behind Production Agents (SF); Resets and Partial States: Practical Lessons for Post-Training Long-Horizon Agents (NYC)
-- **Guardrails and defense in depth**: Layered safety stacks — input sanitization, jailbreak classifiers, history scrubbing, shadow testing — plus runtime configuration so behavior can change without redeployment ([9], [13]). — How Airbnb Guardrailed Its AI Customer Support Agent (SF); AI Agents Have a Day Job, Too: Lessons from an Online Shop (NYC)
+- **Architectural determinism and constrained pipelines**: Constraining LLM output into validated intermediate artifacts executed by deterministic generators, treating reliability as a systems-and-control problem rather than a prompting problem [2][4]. — From Demo to Production: Why Agentic AI Systems Fail—and How to Fix Them (BOS); From Prompt Hacking to Architectural Determinism: Engineering Reliable GenAI Systems (BOS)
+- **Layered guardrails and pre-launch measurement**: Deterministic input sanitization, fine-tuned classifiers on inputs and drafts, multi-turn history hygiene, and scoring guardrails via LLM-as-judge, golden datasets, and shadow runs before enforcement [8]. — How Airbnb Guardrailed Its AI Customer Support Agent (SF)
+- **Failure detection and observability**: Detecting silent failures via rerun disagreement, validators in the harness, and anomaly detection on traces [9]; design patterns to bound error compounding and token cost in async agents [13]; mechanistic interpretability to explain tool-selection decisions [3]. — Silent Agent Failures: Detect and Fix Them Before Your Customers Notice (SF); Async Agents in Production: Failure Modes and Fixes (LDN); Opening the Black Box: Critical Explainability for AI Agent Tool Selection with Kiji Inspector (BOS)
+- **Data-driven improvement loops**: Training the harness from failure data and model-harness co-training [6]; turning traces into labeled, replayable lessons [7]; heuristics for failure attribution and choosing what to update [10]; runtime configuration and LLM-as-judge evaluation decoupled from deployments [11]. — Data-Driven Optimization of AI Agents: From Hand-Tuned Harnesses to Model-Harness Co-Training (SF); Dreams on Paper: How Agents Learn from Experience (SF); Skills, Memory, or Fine-Tuning? The Engineering Loop Behind Production Agents (SF); AI Agents Have a Day Job, Too: Lessons from an Online Shop (NYC)
+- **Borrowed playbooks from adaptive systems**: Applying years of recommendation-systems practice — feedback loops, drift, exploration/exploitation, evaluation under changing behavior — to agent architectures [5]. — Adaptive Systems in Production: What Recommendation Systems Can Teach Us About Agents (SF)
 
 **Lenses**
-- Staff: Concrete patterns for the daily work: eval harnesses, validators in the harness, memory primitives, and failure taxonomies to build against ([1], [10], [15], [17]).
-- Architect: The core tradeoff is treating context, memory, and evaluation as first-class architectural resources rather than prompt afterthoughts — with real choices between RAG, MCP, lookup, and training regimes ([2], [14], [17]).
-- Director: Adoption, cost, and risk: how to unblock the POC-to-production pipeline, democratize agent building across the org, bound token costs of async agents, and centralize AI risk ([3], [9], [16]).
+- Staff: This is the day-to-day craft: instrumenting agents, building validators and evals into the harness, and knowing which layer to change when a trace goes wrong [9][10][13].
+- Architect: The core tradeoff is how much determinism to build in — constrained pipelines and guardrails versus adaptive systems — and how to structure evaluation and memory so behavior is auditable and evolvable [2][4][5][8].
+- Director: Adoption hinges on operational risk and cost: guardrail coverage before launch, bounding token spend in async agents, and whether your org can staff the evaluation and improvement loops these systems demand [8][11][13].
 
-## 2. Agent Memory & Context  ·  11 sessions (BOS 4, SF 2, NYC 1, LDN 4)
+## 2. Agent Memory & Context  ·  17 sessions (BOS 5, SF 5, NYC 1, LDN 6)
 
 Area: **Agent Production Systems**
 
 *Your agents are only as good as the data, context, and memory you give them — and none of your existing infrastructure was built for that consumer.*
 
-As AI agents move from prototypes to production, the bottleneck is shifting from models to the data and knowledge layers underneath them: enterprise data platforms, semantic models, organizational context, and long-term agent memory [1][2][9]. These sessions describe why traditional data lakes, transactional systems, and context windows weren't designed for non-deterministic, token-hungry reasoning loops [1][9], and how teams are building context engines, knowledge graphs, semantic layers, and memory platforms to close the gap [2][4][6][7][8][11]. The theme matters now because agents acting autonomously amplify every data quality, governance, and cost problem — and because token economics and hallucinations quietly kill agent projects that get the data layer wrong [1][3][5].
+A wave of 2026 sessions argues that the bottleneck in production AI has moved from prompting to context: what the model sees, what it remembers, and whether it understands the meaning of your data. Sessions describe context pipelines ([2], [17]), organizational context engines ([3], [10], [14]), persistent memory layers ([9], [11], [13]), semantic/ontology foundations ([1], [5], [12], [16]), and the operational discipline to manage context like code ([6], [15]). The reason this matters now: agents consume context at machine latency and token cost, and naive RAG, stuffed prompts and stale data quietly degrade reliability and economics ([1], [6], [7], [17]).
 
 Nearby: Agent Reliability Operations, Agent Platform Architecture, Agent Control Planes
 
 **Sessions**
 - Building the Context Engine AI Agents Need (BOS)
+- Your Agents Lack Context: Here's How to Fix 'You're absolutely right!"' (SF)
 - Context Engineering: Building the Knowledge Engine AI Agents Need (LDN)
+- The Right 300 Tokens Beat 100k Noisy Ones: The Architecture of Context Engineering (LDN)
+- Beyond Prompting: Context Engineering for Production-Grade AI (BOS)
 - Architecting the Data Layer for AI Agents: From Transactional Systems to MCP and Semantic Models (BOS)
-- From Retrieval to Reasoning: Building Production-Ready Agentic AI Systems with Knowledge Graphs (BOS)
+- Avoiding Prompt Debt & Other Context Failures (SF)
+- Context Is the New Code (LDN)
 - Better Models Need Better Memory: Building a Context Graph for Users and Agents (NYC)
 - Beyond Context Windows: Building Cognitive Memory for AI Agents (LDN)
+- From Retrieval to Reasoning: Building Production-Ready Agentic AI Systems with Knowledge Graphs (BOS)
+- The Context Gap: Why Correct Agents Fail (SF)
 - Your Agents Have Amnesia: Lessons from Building a Memory Layer for Multi-Agent Systems (SF)
 - Explicit Semantics for AI Applications: Ontologies in Practice (LDN)
 - Avoid AI Concept Creep with a Knowledge Graph Created in Hours (LDN)
@@ -106,46 +109,48 @@ Nearby: Agent Reliability Operations, Agent Platform Architecture, Agent Control
 - From Datasets to Data Products: Powering Trusted AI for Social Impact (SF)
 
 **Approaches**
-- **Agent-ready data platform architecture**: Architect the enterprise data layer for agents: route between transactional systems and data lakes, add low-latency serving, design scalable MCP servers, and manage token economics [1]. — Architecting the Data Layer for AI Agents: From Transactional Systems to MCP and Semantic Models (BOS)
-- **Explicit semantics and knowledge graphs**: Make meaning explicit with ontologies and knowledge graphs — semantic layers, GraphRAG, and formal semantics to ground LLMs, reduce hallucinations, and enable reasoning [1][3][4][8][11]. — Architecting the Data Layer for AI Agents: From Transactional Systems to MCP and Semantic Models (BOS); From Natural Language to Trusted AI: A Hybrid Architecture for Safe, Accurate, and Context-Aware AI Query Generation (BOS); From Retrieval to Reasoning: Building Production-Ready Agentic AI Systems with Knowledge Graphs (BOS); Avoid AI Concept Creep with a Knowledge Graph Created in Hours (LDN); Explicit Semantics for AI Applications: Ontologies in Practice (LDN)
-- **Organizational context engines**: Build context engines that synthesize organizational knowledge (decisions, Slack threads, review conventions) into queryable, permission-scoped understanding beyond naive RAG [2][10]. — Building the Context Engine AI Agents Need (BOS); Context Engineering: Building the Knowledge Engine AI Agents Need (LDN)
-- **Agent memory platforms**: Build persistent memory platforms for agents: layered memory (semantic, episodic, working, procedural), shared multi-agent memory, and self-updating context graphs [6][7][9]. — Your Agents Have Amnesia: Lessons from Building a Memory Layer for Multi-Agent Systems (SF); Better Models Need Better Memory: Building a Context Graph for Users and Agents (NYC); Beyond Context Windows: Building Cognitive Memory for AI Agents (LDN)
-- **Data products and ownership**: Curate data as owned data products so both people and AI can trust what agents act on [5]. — From Datasets to Data Products: Powering Trusted AI for Social Impact (SF)
+- **Context engineering as a discipline**: Treat the context window as an engineered, versioned, evaluated resource: dynamic loading, compaction, tool selection, evals, and a Context Development Lifecycle instead of hand-edited prompts ([2], [15], [17]). [6] adds a diagnostic vocabulary for context failures (distraction, confusion, clash, poisoning) with concrete fixes. — Beyond Prompting: Context Engineering for Production-Grade AI (BOS); Avoiding Prompt Debt & Other Context Failures (SF); Context Is the New Code (LDN); The Right 300 Tokens Beat 100k Noisy Ones: The Architecture of Context Engineering (LDN)
+- **Organizational context engines**: Build a reasoning layer that synthesizes org knowledge (decisions, Slack threads, review norms) into queryable understanding, with identity-scoped permissions and personalization — going beyond naive RAG ([3], [10], [14]). — Building the Context Engine AI Agents Need (BOS); Your Agents Lack Context: Here's How to Fix 'You're absolutely right!"' (SF); Context Engineering: Building the Knowledge Engine AI Agents Need (LDN)
+- **Persistent agent memory architectures**: Layered memory platforms (semantic, episodic, working, procedural) with ingestion and retrieval orchestration ([13]); shared multi-agent memory with per-agent vs shared knowledge separation ([9]); always-on self-updating context graphs ([11]). — Your Agents Have Amnesia: Lessons from Building a Memory Layer for Multi-Agent Systems (SF); Better Models Need Better Memory: Building a Context Graph for Users and Agents (NYC); Beyond Context Windows: Building Cognitive Memory for AI Agents (LDN)
+- **Explicit semantics via ontologies and knowledge graphs**: Make data meaning explicit with semantic layers, ontologies and GraphRAG so agents reason over firm definitions instead of guessing ([1], [5], [12], [16]). — Architecting the Data Layer for AI Agents: From Transactional Systems to MCP and Semantic Models (BOS); From Retrieval to Reasoning: Building Production-Ready Agentic AI Systems with Knowledge Graphs (BOS); Avoid AI Concept Creep with a Knowledge Graph Created in Hours (LDN); Explicit Semantics for AI Applications: Ontologies in Practice (LDN)
+- **Hybrid deterministic + LLM architectures**: Split deterministic from non-deterministic computation, route agents to the right data stores, and keep aggregations outside the LLM for trust ([1], [4]); close the 'context gap' with shared, live, semantic snapshots ([7]). — Architecting the Data Layer for AI Agents: From Transactional Systems to MCP and Semantic Models (BOS); From Natural Language to Trusted AI: A Hybrid Architecture for Safe, Accurate, and Context-Aware AI Query Generation (BOS); The Context Gap: Why Correct Agents Fail (SF)
 
 **Lenses**
-- Staff: This is the new systems-building frontier: designing memory tiers, query surfaces across vector/graph/relational stores, and deterministic/non-deterministic boundaries that hold up in production [1][6][9].
-- Architect: The core tradeoffs are where to draw the semantic layer, which store owns which kind of knowledge, and how to route agent traffic across consistency, latency, and cost budgets [1][3][4].
-- Director: Token economics, data ownership culture, and governance determine whether agent initiatives are financially viable and trustworthy — or quietly bankrupting the team [1][5][8].
+- Staff: This is the new systems programming: designing context pipelines, memory tiers, retrieval strategies and failure diagnostics ([2], [6], [9], [13], [17]).
+- Architect: Key structural decisions: where to draw the deterministic/non-deterministic boundary, which store serves which context, and whether semantics live in ontologies, graphs or semantic layers ([1], [4], [5], [7], [16]).
+- Director: Token economics, data ownership and governance determine whether agent projects stay financially viable and trustworthy — plus the team practice shift of treating context as shared, reviewed engineering artifact ([1], [8], [12], [15]).
 
-## 3. LLM Evaluation Systems  ·  7 sessions (BOS 2, SF 1, NYC 2, LDN 2)
+## 3. LLM Evaluation Systems  ·  9 sessions (BOS 3, SF 2, NYC 3, LDN 1)
 
 Area: **Agent Production Systems**
 
 *Your LLM demo works, but you have no reliable way to know whether it's safe and effective for real users in production.*
 
-Shipping an AI prototype is now easy; knowing whether it actually works — and keeping it working — is the hard part ([3], [7]). These sessions describe evaluation as an engineering discipline spanning offline testing, LLM-as-judge, tracing, human labeling, and online/A-B evaluation ([1], [2], [3], [7]). The stakes are highest in domains like health where failures carry real consequences ([7]), and the gap between benchmark scores and real-world reliability is widening as systems move to production ([7]).
+Most enterprise agents stall in POC because teams lack a systematic way to evaluate multi-turn, stateful, tool-using agents before and after deployment [1]. These sessions describe the emerging discipline of agent evaluation: building harnesses of traces, metrics, labels, judges and test sets around the model [4], reusing evaluation frameworks across GenAI products [2], and tying every eval to a concrete ship/invest/pivot decision [3]. The problem is acute now because agents take on complex, stateful work that breaks traditional software testing approaches [5], and because evaluation practice must survive across an organisation and model deprecations, not just one engineer's setup [6].
 
-Nearby: Agent Reliability Operations, Agent Control Planes, Agent Platform Architecture
+Nearby: Agent Reliability Operations, Agent Control Planes, Agentic SDLC Harnesses
 
 **Sessions**
+- Building Reusable Evaluation Frameworks for Agentic AI Products (BOS)
+- From Signal To Impact: The Eval Loop Behind Doordash’s Agentic Ordering System (NYC)
+- From AI Agent Demo to Production: Automated Testing and Evaluation (BOS)
+- Agent Evals Your Whole Org Can Write and Keep Running (NYC)
 - Beyond Benchmarks: How Evaluations Ensure Safety at Scale in LLM Applications (LDN)
 - The Revenge of the Data Scientist: Why Reliable AI Needs Evals, Traces, and Metrics (SF)
 - Decision-Driven Evaluation for Generative AI (BOS)
-- Building Reusable Evaluation Frameworks for Agentic AI Products (BOS)
-- Architecting AI Driven Game Creation: From Research to Production Scale Systems (LDN)
-- Building On-Device Health Models With Small, Medium, and Massive Datasets (NYC)
-- Audio Processing with Large Language Models (NYC)
+- From Intent to Enforcement: Open-Source Evaluation and Governance for AI Agents (NYC)
+- Simulating the Universe, 100 Times Over: Engineering Highly- Concurrent Agent Testing (SF)
 
 **Approaches**
-- **Reusable eval frameworks and tooling**: [1] describes a centralized testing framework reusable across GenAI products, combining LLM-as-Judge, rules-based evaluations, and ML metrics, with patterns for dataset creation, tracing, and offline/live scoring. — Building Reusable Evaluation Frameworks for Agentic AI Products (BOS)
-- **Decision-driven evaluation**: [2] describes tying every evaluation to a specific product/engineering decision (ship, invest, pivot), separating content quality from product impact, and prioritizing the riskiest uncertainties rather than accumulating 'metrics of convenience'. — Decision-Driven Evaluation for Generative AI (BOS)
-- **Data-science rigor: error analysis and validated judges**: [3] describes treating LLM judges as classifiers validated against human labels, avoiding generic metrics, and building a harness of traces, labels, test sets, and experiments around the model. — The Revenge of the Data Scientist: Why Reliable AI Needs Evals, Traces, and Metrics (SF)
-- **Full-lifecycle offline/online evaluation flywheel**: [7] describes an end-to-end framework covering pre-release evaluation (automated and human) and production evaluation (observability, A/B testing), motivated by safety-critical health AI. — Beyond Benchmarks: How Evaluations Ensure Safety at Scale in LLM Applications (LDN)
+- **Simulation and synthetic multi-turn testing**: Multi-turn agent simulation to reduce manual testing pre-production [1]; running many concurrent, isolated, stateful agent sessions with curated test data and fixed tool responses for reproducibility [5, 8]. — From AI Agent Demo to Production: Automated Testing and Evaluation (BOS); Simulating the Universe, 100 Times Over: Engineering Highly- Concurrent Agent Testing (SF); From Signal To Impact: The Eval Loop Behind Doordash’s Agentic Ordering System (NYC)
+- **Reusable eval frameworks and harnesses**: Centralised, customisable testing frameworks spanning LLM-as-Judge, rules-based evals and ML metrics [2]; the harness of traces, metrics, labels and validated judges [4]; a four-component harness with rubrics, transcript builders, simulators and calibrated judges [8]. — Building Reusable Evaluation Frameworks for Agentic AI Products (BOS); The Revenge of the Data Scientist: Why Reliable AI Needs Evals, Traces, and Metrics (SF); From Signal To Impact: The Eval Loop Behind Doordash’s Agentic Ordering System (NYC)
+- **Decision-driven and domain-specific evaluation**: Tie every evaluation to a product/engineering decision, separate content quality from product impact, and evaluate the riskiest uncertainty first [3]; avoid generic metrics in favour of error analysis and domain-specific metrics [4]; end-to-end offline/online lifecycle including A/B testing, drawn from safety-critical health AI [9]. — Decision-Driven Evaluation for Generative AI (BOS); The Revenge of the Data Scientist: Why Reliable AI Needs Evals, Traces, and Metrics (SF); Beyond Benchmarks: How Evaluations Ensure Safety at Scale in LLM Applications (LDN)
+- **Org-wide and governance-oriented evals**: Making evals writable and maintainable across an organisation, with correct metrics (pass@k vs pass^k) and failure taxonomy including containment [6]; open-source specification-driven evaluation (ASSERT) plus runtime policy enforcement (ACS) forming a continuous governance loop [7]. — Agent Evals Your Whole Org Can Write and Keep Running (NYC); From Intent to Enforcement: Open-Source Evaluation and Governance for AI Agents (NYC)
 
 **Lenses**
-- Staff: This is about building the testing, tracing, and scoring infrastructure that makes non-deterministic AI systems debuggable and continuously improvable ([1], [3], [7]).
-- Architect: Evaluation shapes system structure — where tracing hooks live, how offline and online eval pipelines integrate, and how frameworks stay reusable across products ([1], [7]).
-- Director: Evaluation is the gate for ship/invest/pivot decisions, controlling the risk and cost of AI adoption in safety-sensitive domains ([2], [7]).
+- Staff: This is the new testing discipline for non-deterministic, stateful systems — you'll need to build harnesses, simulators and validated judges rather than rely on unit tests and benchmarks [1, 4, 5, 8].
+- Architect: Key structural choices: reusable vs product-specific eval frameworks [2], mirroring the eval harness on the agent architecture [8], and whether governance/eval is a lifecycle stage or a runtime enforcement layer [7].
+- Director: Evaluation is the gate between POC spend and production ROI [1]; it's unsexy, ongoing toil that must be staffed and survive personnel and model changes [6], and in regulated or safety-critical domains it's a non-negotiable risk control [9].
 
 ## 4. Production Retrieval & Ranking  ·  6 sessions (BOS 3, SF 1, NYC 1, LDN 1)
 
@@ -182,7 +187,7 @@ Area: **Agent Production Systems**
 
 *Moving AI past the demo into governed, cost-aware, production platforms that real users depend on.*
 
-These sessions describe the gap between AI that works in a demo and AI that survives production at enterprise scale. They cover platform architectures that separate data, intelligence and applications ([3]), infrastructure and governance for document processing ([4]), inference capacity planning at a global bank ([1]), and operationalizing safety-critical ML in a real-time marketplace ([2]). A panel rounds out the build-vs-orchestrate question for high-stakes domains ([6]). The common thread is that scale, trust, and cost—not model quality—are the hard problems.
+These sessions describe the gap between AI that works in a demo or R&D setting and AI that runs reliably in production at enterprise scale. They cover the infrastructure, governance, and architectural layering needed to serve models under real constraints—latency, cost, permissions, and trust. This matters now because many organizations have proven use cases but struggle to operationalize them safely and economically.
 
 Nearby: ML Inference Infrastructure, Agent Platform Architecture, Organizational AI Readiness
 
@@ -192,57 +197,55 @@ Nearby: ML Inference Infrastructure, Agent Platform Architecture, Organizational
 - Panel: The Frontier Is Coming for Your Workflows. Now What? (NYC)
 - SafeChat: Building AI-Powered Safety Systems at Scale in a Real-Time Marketplace (BOS)
 - Inferencing for Enterprises (BOS)
-- Bring the Power of On-Device AI to Life with Google AI Edge and Gemma (NYC)
+- Building On-Device Health Models With Small, Medium, and Massive Datasets (NYC)
 
 **Approaches**
-- **Layered platform architecture**: [3] describes separating data, intelligence/context, and application/agent layers so capabilities evolve independently while sharing enterprise security and controls. — Inside Asimov: BlackRock’s Platform Architecture for Applied AI at Scale (SF)
-- **Deterministic infrastructure and governance under AI**: [4] proposes deterministic document processing, confidence-based routing that escalates uncertain cases, and audit trails as the foundation for production document AI. — Why Your Document AI Fails in Production — And How to Fix the Infrastructure Underneath It (SF)
-- **Layered ML with explicit speed/cost/accuracy tradeoffs**: [2] describes balancing speed, cost, and accuracy through layered ML systems for real-time moderation. — SafeChat: Building AI-Powered Safety Systems at Scale in a Real-Time Marketplace (BOS)
-- **Build vs. orchestrate frontier models with domain expertise**: [6] describes Intuit's approach of pairing general models with domain training, a product harness, and permissioned customer data, deciding where to build own intelligence vs. orchestrate external models. — Panel: The Frontier Is Coming for Your Workflows. Now What? (NYC)
-- **Enterprise-owned inference capacity**: [1] describes how a large enterprise evaluates owning inferencing at scale, where capacity demand comes from, and where technical challenges concentrate. — Inferencing for Enterprises (BOS)
+- **Layered platform architecture**: [1] describes what enterprises consider important when owning inferencing at scale; [3] describes a layered architecture separating data, intelligence/context, and applications/agents so each can evolve independently with shared security and controls. — Inferencing for Enterprises (BOS); Inside Asimov: BlackRock’s Platform Architecture for Applied AI at Scale (SF)
+- **Layered ML and confidence-based routing for safety and reliability**: [2] describes balancing speed, cost, and accuracy with layered ML systems for real-time moderation; [4] describes deterministic processing, confidence-based routing that escalates uncertain cases, and audit trails. — SafeChat: Building AI-Powered Safety Systems at Scale in a Real-Time Marketplace (BOS); Why Your Document AI Fails in Production — And How to Fix the Infrastructure Underneath It (SF)
+- **Data-scale-aware model development**: [5] describes how label collection, validation, and deployment strategies must change from small expert-labeled datasets to massive production data, and how to split inference across device and cloud. — Building On-Device Health Models With Small, Medium, and Massive Datasets (NYC)
+- **Domain expertise plus frontier model orchestration**: [6] describes pairing general models with domain training, a product harness, and permissioned customer data, and deciding where to build proprietary intelligence versus orchestrate external models. — Panel: The Frontier Is Coming for Your Workflows. Now What? (NYC)
 
 **Lenses**
-- Staff: This is about the unglamorous production engineering—routing, audit trails, layered ML, capacity—that makes AI systems actually run.
-- Architect: The recurring structural question is where to draw layers and boundaries: data vs. intelligence vs. apps ([3]), deterministic infra vs. probabilistic models ([4]), build vs. orchestrate ([6]).
-- Director: These talks frame the board-level decisions: owning vs. renting inference capacity ([1]), cost/speed/accuracy tradeoffs ([2]), and what survives the next frontier model ([6]).
+- Staff: Concrete patterns for making AI systems production-grade: layered architectures, confidence-based routing, inference placement, and testing for silent model divergence [2,3,4,5].
+- Architect: How to structure AI platforms so data, intelligence, and applications evolve independently, and where to draw the line between owned infrastructure and orchestrated external models [1,3,6].
+- Director: Where capacity, cost, and governance risks concentrate when running AI at scale, and what it takes organizationally to move models from R&D to launch [1,2,4,5,6].
 
-## 6. AI Code Review & Impact  ·  14 sessions (BOS 2, SF 4, NYC 2, LDN 6)
+## 6. AI Code Review & Impact  ·  13 sessions (BOS 2, SF 4, NYC 2, LDN 5)
 
 Area: **AI-Assisted Engineering**
 
 *AI now writes a large share of our code — how do we verify it, ground it in real context, and prove it's worth the spend?*
 
-AI coding tools have moved from pilots to production infrastructure, with agents writing, reviewing, and shipping code at scale [4][3]. The bottleneck has shifted from adoption to verification, context, and trust: developers generate code faster than they can review it [3][7], and generic models miss each codebase's unwritten architectural rules [13]. These sessions describe how organizations measure real impact [4][11], engineer the context agents depend on [1][10], and rebuild review and governance practices for AI-generated code [5][8][14].
+AI coding tools have moved from pilots to production infrastructure, with agents now writing, reviewing, and shipping code at scale [4][7]. The bottleneck has shifted from adoption and speed to verification, governance, and trust: developers report generating code faster than they can review it [3][7], and most organizations cannot measure AI's actual impact [4]. Sessions describe how large enterprises (ING, LinkedIn, Duolingo, Spotify) rolled out AI across thousands of engineers and redesigned workflows like code review around it [8][10][13]. A recurring theme is that success depends less on model choice than on grounding AI in architectural context, building verification systems, and investing in cultural and educational groundwork [1][12][13].
 
 Nearby: Scaling Agentic Engineering, AI-Era Engineering Organizations, Agentic SDLC Harnesses
 
 **Sessions**
 - High-Signal AI Code Review That Adapts to Your Codebase at Scale (NYC)
-- What 25 Trillion Tokens Reveal About How Developers Actually Adopt AI Agents (BOS)
 - Code is abundant, Confidence is Scarce: What 1K Devs Say about Coding with Agents (SF)
 - Code is abundant, Confidence is Scarce: What 1K Devs Say about Coding with Agents (NYC)
+- What 25 Trillion Tokens Reveal About How Developers Actually Adopt AI Agents (BOS)
 - Teaching Engineers, Trusting AI: How Education Enabled Autonomous Code Review (LDN)
 - Feeling Faster Isn’t a Metric: Measuring AI’s Real Engineering Impact (SF)
 - Refreshing Stale Code Intelligence (LDN)
 - How To Kill the Code Review (SF)
-- Context Is the New Code (LDN)
 - From Pilot to Impact: How AI Is Transforming Large‑Scale Engineering (LDN)
-- Making AI Reliable in the SDLC: The Role of Deterministic Context at Scale (BOS)
 - Shipping Faster, Understanding Less (SF)
+- Making AI Reliable in the SDLC: The Role of Deterministic Context at Scale (BOS)
 - State of Play: AI Coding Assistants (LDN)
 - From Prompt to Production: How Spotify Builds Internal Tools in Days with AI and Platform Engineering (LDN)
 
 **Approaches**
-- **Grounding agents in engineered context**: Providing deterministic, machine-consumable representations of architecture and dependencies [1], treating context with full lifecycle rigor like code [10], and surfacing a repo's unwritten rules so tools respect them [13]. — Making AI Reliable in the SDLC: The Role of Deterministic Context at Scale (BOS); Context Is the New Code (LDN); Refreshing Stale Code Intelligence (LDN)
-- **Rebuilding review and verification for AI code**: Guiding agents before code is written and verifying after [3], layered trust models replacing manual review [5], multi-agent review pipelines with validation filtering [8], and risk-scored auto-approval built on cultural groundwork [14]. — Code is abundant, Confidence is Scarce: What 1K Devs Say about Coding with Agents (SF); How To Kill the Code Review (SF); High-Signal AI Code Review That Adapts to Your Codebase at Scale (NYC); Teaching Engineers, Trusting AI: How Education Enabled Autonomous Code Review (LDN)
-- **Measuring real impact and adoption**: Token-scale data on where developers stall in the adoption ladder [2], survey research showing most orgs can't measure AI's impact [4], and enterprise rollout with productivity measurement at scale [11]. — What 25 Trillion Tokens Reveal About How Developers Actually Adopt AI Agents (BOS); Feeling Faster Isn’t a Metric: Measuring AI’s Real Engineering Impact (SF); From Pilot to Impact: How AI Is Transforming Large‑Scale Engineering (LDN)
-- **Building literacy and shared norms**: Deliberate training, dogfooding, and observability to build trust before expanding AI into high-stakes workflows [14], and the cultural/operational transformation behind enterprise-wide adoption [11]. — From Pilot to Impact: How AI Is Transforming Large‑Scale Engineering (LDN); Teaching Engineers, Trusting AI: How Education Enabled Autonomous Code Review (LDN)
-- **Surveying the landscape**: Annual state-of-practice data on verification bottlenecks [3][7] and a high-altitude synthesis of the past year's shifts [9]. — Code is abundant, Confidence is Scarce: What 1K Devs Say about Coding with Agents (SF); Code is abundant, Confidence is Scarce: What 1K Devs Say about Coding with Agents (NYC); State of Play: AI Coding Assistants (LDN)
+- **Grounding AI in architectural context**: Providing deterministic, machine-consumable representations of architecture, dependencies, and unwritten repo rules to make AI outputs predictable and reduce hallucinations [1][12]. — Making AI Reliable in the SDLC: The Role of Deterministic Context at Scale (BOS); Refreshing Stale Code Intelligence (LDN)
+- **Systematic verification and review redesign**: Replacing or augmenting manual code review with trust models, multi-agent AI review with noise filtering, and guiding agents before code is written [3][5][8]. — Code is abundant, Confidence is Scarce: What 1K Devs Say about Coding with Agents (SF); How To Kill the Code Review (SF); Code is abundant, Confidence is Scarce: What 1K Devs Say about Coding with Agents (NYC); High-Signal AI Code Review That Adapts to Your Codebase at Scale (NYC)
+- **Measurement and adoption analytics**: Tracking real adoption ladders, productivity impact, and cost per unit of work rather than relying on self-reported feelings of speed [2][4][10]. — What 25 Trillion Tokens Reveal About How Developers Actually Adopt AI Agents (BOS); Feeling Faster Isn’t a Metric: Measuring AI’s Real Engineering Impact (SF); From Pilot to Impact: How AI Is Transforming Large‑Scale Engineering (LDN)
+- **Cultural and educational enablement**: Deliberate training, dogfooding, and shared norms as the prerequisite for trusting AI in high-stakes workflows [10][13]. — From Pilot to Impact: How AI Is Transforming Large‑Scale Engineering (LDN); Teaching Engineers, Trusting AI: How Education Enabled Autonomous Code Review (LDN)
+- **Landscape synthesis**: Stepping back to map the broad shifts in AI-assisted software delivery over the past year [9]. — State of Play: AI Coding Assistants (LDN)
 
 **Lenses**
-- Staff: Concrete patterns for building context pipelines, multi-agent review systems, and evaluation harnesses that make AI output trustworthy in daily work [1][8][10][13].
-- Architect: How to structure verification, context lifecycles, and trust models so AI-accelerated development doesn't erode system health and intent [5][6][10].
-- Director: How to justify AI spend with real metrics, roll out adoption across thousands of engineers, and manage the cultural and governance risks of agent-driven development [4][11][14].
+- Staff: How to build the context pipelines, review agents, and evaluation harnesses that make AI output reliable in a real codebase [1][8][12].
+- Architect: How to structure trust models, customization tiers, and governance layers so AI-accelerated development doesn't erode architectural integrity [1][5][8].
+- Director: How to justify AI spend with real metrics, scale adoption across thousands of engineers, and manage the cultural and verification risks [4][10][13].
 
 ## 7. Agentic SDLC Harnesses  ·  10 sessions (BOS 3, SF 5, LDN 2)
 
@@ -392,40 +395,41 @@ Nearby: Agentic SDLC Harnesses, Scaling Agentic Engineering, AI Delivery Pipelin
 - Architect: Choosing where trust boundaries live — which stages are autonomous, which need human gates, and how to structure verification layers across the pipeline ([1],[3],[4]).
 - Director: Adoption hinges on measurable trust: cost, review effort and reliability metrics decide whether the factory gets production work, and developer roles shift toward architecting changes ([3],[4]).
 
-## 12. AI-Era Engineering Organizations  ·  12 sessions (BOS 2, SF 5, NYC 2, LDN 3)
+## 12. AI-Era Engineering Organizations  ·  13 sessions (BOS 2, SF 5, NYC 2, LDN 4)
 
 Area: **Engineering Organizations & Leadership**
 
 *AI is changing how engineering orgs adopt tools, grow talent, structure teams, and hire — and most existing org practices no longer fit.*
 
-AI coding tools are spreading faster than the organizational capabilities needed to make them effective, so leaders see high adoption without clear productivity or delivery gains [1][2]. At the same time, AI disrupts the talent pipeline: juniors ship like mids but can't debug like them, career ladders lose their rungs, and hiring signals are distorted [3][11][12]. Code volume outpaces human review capacity, forcing a rethink of review, roles, and measurement [6]. The talks describe maturity models, training playbooks, org structures, and honest report-outs on what actually changes when AI is embedded in engineering workflows [1][8][9][10].
+These sessions describe how AI adoption is forcing engineering organizations to rethink themselves end to end: not which tools to buy, but what capabilities, structures and people practices make them effective. Several describe adoption as a behavior-change and organizational-capability problem rather than a tooling rollout ([1], [2], [10]). Others describe the downstream effects: code volume outpacing human review ([6]), hollowed-out career ladders ([4], [11]), distorted hiring signals ([13]), and team compositions and org structures that no longer fit ([8], [12]). The reason this matters now is that the gap between tool adoption and organizational readiness is where productivity gains are being lost ([1], [9]).
 
 Nearby: Organizational AI Readiness, AI Code Review & Impact, Scaling Agentic Engineering
 
 **Sessions**
+- The Future of the Engineering Org (NYC)
 - From Copilots to Orchestrators: A 12 Week Playbook for Training Engineering Teams Using AI (LDN)
 - The Five Stages of AI Maturity in Engineering Organizations — Where and Why Teams Get Stuck (BOS)
-- The Future of the Engineering Org (NYC)
 - Reflections on the 2x Initiative at Honeycomb (NYC)
 - Use AI to Multiply Your Team as a Staff Engineer (SF)
 - Growing Engineers in the Era of Agentic Coding (SF)
 - The Ladder Is Missing Rungs: Engineering Progression When AI Ate the Middle (LDN)
+- Product Engineering: When code costs nothing, what's next? (SF)
 - Rethinking Your Engineering Hiring Process & Signals for the AI Era (LDN)
 - From Hype to Habit: Conquering AI Adoption at Zoox (BOS)
 - No More Small Systems, How AI May Bring Large System Problems to Everyone (SF)
-- Product Engineering: When code costs nothing, what's next? (SF)
-- Nobody Knows Everything (and That's OK): Building Alignment in Complex, Rapidly Changing Environments (SF)
+- Builder-Driven Development: Rebuilding the Organization Around the Builder (SF)
+- The Reinvention of the Dev Team (LDN)
 
 **Approaches**
-- **Adoption as organizational capability and behavior change**: [1] describes a five-stage maturity model arguing gains depend on capabilities built around tools, not the tools themselves; [2] describes treating adoption as a behavior-change problem with feedback loops and engineering leaders as the lever; [10] describes a structured 12-week training program using change-management models and leadership-facing metrics. — The Five Stages of AI Maturity in Engineering Organizations — Where and Why Teams Get Stuck (BOS); From Hype to Habit: Conquering AI Adoption at Zoox (BOS); From Copilots to Orchestrators: A 12 Week Playbook for Training Engineering Teams Using AI (LDN)
-- **Reworking talent: growth, ladders, and hiring**: [3] describes adapting scoping, pairing, and feedback loops for engineers learning through agents; [11] describes rebuilding progression frameworks when AI eliminates traditional learning rungs; [12] describes reframing hiring as a measurement problem with per-stage decisions on AI use. — Growing Engineers in the Era of Agentic Coding (SF); The Ladder Is Missing Rungs: Engineering Progression When AI Ate the Middle (LDN); Rethinking Your Engineering Hiring Process & Signals for the AI Era (LDN)
-- **Restructuring work, roles, and the org itself**: [4] describes how AI-generated scale brings large-system problems to everyone; [6] describes the review bottleneck and the emerging 'product engineer' role; [7] describes staff-level leverage through shared skills, defaults, and migration systems; [8] describes emerging org structures, team shapes, and rituals from frontier companies. — No More Small Systems, How AI May Bring Large System Problems to Everyone (SF); Product Engineering: When code costs nothing, what's next? (SF); Use AI to Multiply Your Team as a Staff Engineer (SF); The Future of the Engineering Org (NYC)
-- **Measure honestly, amplify what exists**: [9] describes an eighteen-month report-out arguing AI amplifies existing practices — autonomy, ownership, feedback loops — with careful calibration of throughput claims. — Reflections on the 2x Initiative at Honeycomb (NYC)
+- **Adoption as organizational capability and behavior change**: Diagnose maturity stages, treat adoption as habit formation with feedback loops, and run structured training programs with change-management frameworks rather than expecting tools to stick on their own. — The Five Stages of AI Maturity in Engineering Organizations — Where and Why Teams Get Stuck (BOS); From Hype to Habit: Conquering AI Adoption at Zoox (BOS); From Copilots to Orchestrators: A 12 Week Playbook for Training Engineering Teams Using AI (LDN)
+- **Rebuild org structure, roles and team composition**: Reorganize around builders with new decision rights, study how frontier companies are restructuring agentic teams, and rethink the balanced-team model from first principles. — Builder-Driven Development: Rebuilding the Organization Around the Builder (SF); The Future of the Engineering Org (NYC); The Reinvention of the Dev Team (LDN)
+- **Rework talent development and hiring signals**: Rebuild progression frameworks, pairing and scoping for the agentic loop, and treat hiring as a measurement problem where AI has corrupted traditional signals. — Growing Engineers in the Era of Agentic Coding (SF); The Ladder Is Missing Rungs: Engineering Progression When AI Ate the Middle (LDN); Rethinking Your Engineering Hiring Process & Signals for the AI Era (LDN)
+- **Redefine individual leverage and review capacity**: Shift staff-level leverage from personal output to shared systems and defaults, move review work toward automated verifiers, and manage the scale problems that come from AI-generated code volume. — No More Small Systems, How AI May Bring Large System Problems to Everyone (SF); Product Engineering: When code costs nothing, what's next? (SF); Use AI to Multiply Your Team as a Staff Engineer (SF); Reflections on the 2x Initiative at Honeycomb (NYC)
 
 **Lenses**
-- Staff: Staff engineers must find new leverage beyond personal output — encoding judgment into shared tools and defaults [7] and leading alignment across domains they aren't experts in [5].
-- Architect: AI-generated code volume brings large-system problems — more stuff to manage — to every org [4], and review becomes the bottleneck that determines what architecture of verification you need [6].
-- Director: Leaders must decide where to invest: training and change management [10][2], restructured ladders and hiring [11][12], or org redesign [8] — while being honest about what AI gains are real [9].
+- Staff: Your leverage shifts from personal output to encoding judgment into shared tools, defaults and systems the whole team uses ([7]), while your review capacity and mentoring mechanics are being rewired ([4], [6]).
+- Architect: AI-generated volume brings large-system problems — more stuff, more integration surface — that demand the practices of much bigger organizations ([5], [6]), and team topology itself is now an open design question ([8], [12]).
+- Director: The core risk is spending on tools without building the organizational capabilities that convert usage into outcomes ([1], [2]), while career ladders, hiring signals and team size benchmarks all need rework with real cost and talent-pipeline implications ([6], [8], [11], [13]).
 
 ## 13. Organizational AI Readiness  ·  12 sessions (BOS 2, SF 3, NYC 2, LDN 5)
 
@@ -462,77 +466,72 @@ Nearby: AI-Era Engineering Organizations, AI Code Review & Impact, Scaling Agent
 - Architect: The structural tradeoffs are where agents get scoped access vs. all-or-nothing keys, how platforms expose capability APIs, and how cost and data quality become first-class architectural attributes ([2], [4], [7], [9]).
 - Director: Adoption, budget, and org design: diagnosing which dysfunctions AI will worsen, whether platforms get used or bypassed, and whether AI spend is explainable before it eats the P&L ([2], [5], [6], [8]).
 
-## 14. Staff+ Influence & Strategy  ·  10 sessions (SF 3, LDN 7)
+## 14. Staff+ Influence & Strategy  ·  11 sessions (SF 5, LDN 6)
 
 Area: **Engineering Organizations & Leadership**
 
 *How staff+ engineers and leaders get things done through people, strategy and culture, not just code.*
 
-This group is about the non-technical half of senior engineering roles: aligning organisations behind technical strategy, building trust and ownership, onboarding into context fast, and treating the organisation itself as a system to debug. The pressure is intensifying because AI-generated code is raising complexity and debt faster than ever ([4], [5]) and is destabilising the traditional dev team composition itself ([9]). Several sessions argue that execution failures are usually human, not technical ([1], [3], [8], [10]).
+The talks in this group address the gap between technical skill and actual impact at senior levels: execution stalls, alignment fails, and legacy or tech-debt decisions go wrong for reasons that are organizational, not technical. Several describe how Staff+ engineers build influence without formal authority [4][9][11], while others focus on the habits, onboarding and trust that make execution fast [1][2]. A third thread is about where technical judgment comes from — living with legacy systems, prioritizing tech debt, and choosing which problems deserve deep investment [3][6][8]. This matters now because AI-generated code is increasing complexity and debt faster than ever, raising the stakes on these human and judgment-side skills [6][7].
 
-Nearby: AI-Era Engineering Organizations, Organizational AI Readiness, AI Code Review & Impact
+Nearby: AI-Era Engineering Organizations, Organizational AI Readiness, Architecture Under Hypergrowth
 
 **Sessions**
 - The Socio-Technical Staff+ Engineer: Architecture, Culture and Organisational Change (LDN)
+- Nobody Knows Everything (and That's OK): Building Alignment in Complex, Rapidly Changing Environments (SF)
 - Orienting, Understanding, Playing, Thriving: Debugging your Organisation (LDN)
 - Scaling Tech by Aligning Humans (SF)
 - The Influence Toolkit (LDN)
-- The Reinvention of the Dev Team (LDN)
+- Legacy as Leverage: How Brownfield Work Builds Technical Judgment (SF)
 - The Hidden Power of Boring Problems (LDN)
-- All Tech Debt is NOT Created Equal (LDN)
 - Learning What’s Already There: A Breadth-Based Approach To Onboarding (SF)
 - The Execution Muscle: Why Great Teams Are Built, Not Hired (SF)
+- All Tech Debt is NOT Created Equal (LDN)
 - Complexity and Creativity in Software Engineering (LDN)
 
 **Approaches**
-- **Deliberate trust and ownership habits**: [1] describes training execution as a muscle via trust-building, shifting ownership, and daily feedback habits. — The Execution Muscle: Why Great Teams Are Built, Not Hired (SF)
-- **Shared technical strategy and north stars**: [3] describes company-wide north stars, strategy bets, tiger teams and 'rings of support' to align a whole company. — Scaling Tech by Aligning Humans (SF)
-- **Hands-on context building**: [2] describes a breadth-based onboarding method of embedding with scattered teams and shipping changes to production in 2-3 weeks. — Learning What’s Already There: A Breadth-Based Approach To Onboarding (SF)
-- **Sociotechnical systems thinking**: [8] and [10] describe toolkits for 'debugging' organisations and treating architecture, culture and org structure as one system. — Orienting, Understanding, Playing, Thriving: Debugging your Organisation (LDN); The Socio-Technical Staff+ Engineer: Architecture, Culture and Organisational Change (LDN)
-- **Influence and business-case craft**: [7] describes an influence toolkit from a large re-architecture; [4] describes building business cases for tech debt; [5] describes creativity as a means for senior ICs to retain agency. — All Tech Debt is NOT Created Equal (LDN); Complexity and Creativity in Software Engineering (LDN); The Influence Toolkit (LDN)
+- **Influence without authority across boundaries**: Techniques for leading initiatives spanning orgs and disciplines you're not the deepest expert in [4], a toolkit of influence methods from a large-scale re-architecture [9], and shaping sociotechnical systems where architecture, culture and org structure interact [11]. — Nobody Knows Everything (and That's OK): Building Alignment in Complex, Rapidly Changing Environments (SF); The Influence Toolkit (LDN); The Socio-Technical Staff+ Engineer: Architecture, Culture and Organisational Change (LDN)
+- **Shared strategy and alignment mechanisms**: Setting a company-wide north star and technical strategy — finding the problem, pitching it, running a tiger team, and scaling alignment through rings of support [5]. — Scaling Tech by Aligning Humans (SF)
+- **Deliberate relationship and execution habits**: Training execution through trust-building, ownership-shifting and daily feedback habits [1], and a breadth-based, learning-by-doing onboarding method that bootstraps context and networks by embedding with scattered teams [2]. — The Execution Muscle: Why Great Teams Are Built, Not Hired (SF); Learning What’s Already There: A Breadth-Based Approach To Onboarding (SF)
+- **Judgment from long-term ownership**: Building judgment by living with legacy systems and their consequences [3], framing tech debt prioritization and business cases [6], and investing in fundamental 'boring' problems whose expertise compounds across technology shifts [8]. — Legacy as Leverage: How Brownfield Work Builds Technical Judgment (SF); All Tech Debt is NOT Created Equal (LDN); The Hidden Power of Boring Problems (LDN)
 
 **Lenses**
-- Staff: This is the craft of operating at staff+: influencing without authority ([1], [7]), onboarding into context fast ([2]), and keeping agency as AI scales complexity ([5]).
-- Architect: Architecture decisions are organisational decisions — [3] and [10] argue local optimisation happens without shared strategy, and [4] frames debt prioritisation as a business case, not an engineering purity contest.
-- Director: These talks are about execution capacity: trust and ownership habits ([1]), aligning teams behind one north star ([3]), and rethinking team composition and cost structure as AI changes developer output ([9]).
+- Staff: How to convert technical skill into impact — influencing without authority, onboarding fast, and building judgment from the systems you maintain [2][3][9].
+- Architect: Architecture decisions are sociotechnical: alignment mechanisms, shared north stars and legacy cost-of-ownership shape outcomes as much as design [3][5][11].
+- Director: Execution friction is usually relational, not talent-based — investing in trust, ownership and strategy alignment is cheaper than re-hiring [1][5].
 
-## 15. Agent Control Planes  ·  14 sessions (BOS 3, SF 3, NYC 7, LDN 1)
+## 15. Agent Control Planes  ·  9 sessions (BOS 3, NYC 5, LDN 1)
 
 Area: **Agent Trust & Security**
 
 *How do we run agents that touch real systems and real customers without losing determinism, auditability, or organizational control?*
 
-Across these sessions, the recurring problem is that agents are easy to demo and hard to operate: reliability, governance, and evaluation have to be engineered around a probabilistic core ([1], [3], [7]). Several talks describe platform-level answers — control planes, registries, guardrails, runtime policy enforcement — rather than per-team hacks ([1], [9], [10], [12], [14]). Others tackle the supporting disciplines: context management ([4]), testing at scale ([6]), and organizational operating models ([5], [11], [13]). This matters now because teams are moving from single agents to fleets of governed, parallel, business-critical agent workloads ([10], [13], [14]).
+The sessions describe the systems work that surrounds the model once agents leave the prototype stage: control planes, harnesses, registries, guardrails, and approval boundaries ([1],[3],[5]). Several describe regulated or high-stakes deployments where explainability, audit trails, and deterministic decision components are non-negotiable ([2],[4],[5]). Others argue the real shift is organizational — treating agents as first-class platform workloads rather than per-team scripts ([6],[9]), and rethinking delivery pipelines and roles when agents do the work ([7],[8]). This matters now because teams are discovering that reliability, identity, and governance — not model quality — are what block production adoption.
 
-Nearby: Agent Reliability Operations, Agentic SDLC Harnesses, Agent-Native Platform Design
+Nearby: Agent Reliability Operations, Agent Platform Architecture, Agentic SDLC Harnesses
 
 **Sessions**
 - The Agent Harness: Control Planes, Invariants, and Approval Boundaries for Production AI Agents (BOS)
+- Maximising an Agentic AI Ecosystem: Trust, Control and Scale (LDN)
 - The Trust Lifecycle for Safe, Secure and Reliable AI Agents (BOS)
 - Be Your Toughest Customer: Shipping Collaborative Agents Twice, to Our Own Org and to Lawyers (NYC)
-- Maximising an Agentic AI Ecosystem: Trust, Control and Scale (LDN)
 - Don't Build Agents, Summon Them: Capabilities and Primitives of the New Agent Platform (NYC)
-- From Intent to Enforcement: Open-Source Evaluation and Governance for AI Agents (NYC)
 - Building an AgentOps Stack for Financial Services (NYC)
 - Panel: Stop Babysitting Your Agents - Running AI Workflows in Parallel (NYC)
-- Agent Evals Your Whole Org Can Write and Keep Running (NYC)
-- Simulating the Universe, 100 Times Over: Engineering Highly- Concurrent Agent Testing (SF)
 - Decision Models in Agentic Architectures: From Production to Agent Skills (BOS)
 - How AI Reshapes Organizations: Lessons from Enterprise Adoption (NYC)
-- Builder-Driven Development: Rebuilding the Organization Around the Builder (SF)
-- Avoiding Prompt Debt & Other Context Failures (SF)
 
 **Approaches**
-- **Harness and control-plane engineering**: Treat the scaffolding around the model as the product: control planes owning sessions and state, single-writer execution, approval boundaries, and durable runs ([1], [8]). Rules that must hold are enforced outside the model in CI/CD and policy layers ([13], [12]). — The Agent Harness: Control Planes, Invariants, and Approval Boundaries for Production AI Agents (BOS); Be Your Toughest Customer: Shipping Collaborative Agents Twice, to Our Own Org and to Lawyers (NYC); Panel: Stop Babysitting Your Agents - Running AI Workflows in Parallel (NYC); From Intent to Enforcement: Open-Source Evaluation and Governance for AI Agents (NYC)
-- **Continuous trust lifecycle: evals, guardrails, observability**: Frame trust as a lifecycle — pre-deployment testing, runtime guardrails, production observability feeding back into improvement ([3], [7]). Evaluation must distinguish capability from containment, use statistically meaningful metrics like pass^k rather than one green run, and survive model deprecations and engineer turnover ([7], [12]). — The Trust Lifecycle for Safe, Secure and Reliable AI Agents (BOS); Agent Evals Your Whole Org Can Write and Keep Running (NYC); From Intent to Enforcement: Open-Source Evaluation and Governance for AI Agents (NYC)
-- **Enterprise agent platforms and registries**: Move from bespoke, hand-rolled agents to first-class, governed workloads on shared platforms with runtimes, gateways, registries, skills hubs, and memory primitives ([9], [10], [14]). Layered build orders matter: models interface first, then evals/guardrails, then registry, then governance ([9]). — Building an AgentOps Stack for Financial Services (NYC); Don't Build Agents, Summon Them: Capabilities and Primitives of the New Agent Platform (NYC); Maximising an Agentic AI Ecosystem: Trust, Control and Scale (LDN)
-- **Hybrid deterministic/probabilistic architectures**: Split the work: agents handle unstructured, probabilistic interpretation, while decision models and rule engines handle decisions that must be deterministic, explainable, and individually testable ([2]). — Decision Models in Agentic Architectures: From Production to Agent Skills (BOS)
-- **Organizational and delivery-model redesign**: Restructure teams and workflows around agents: builder-driven development with demos as prioritization ([5]), parallel unattended workflows with versioned context and human review as the new bottleneck ([13]), and staged enterprise adoption from individual use to software factories ([11]). — Builder-Driven Development: Rebuilding the Organization Around the Builder (SF); Panel: Stop Babysitting Your Agents - Running AI Workflows in Parallel (NYC); How AI Reshapes Organizations: Lessons from Enterprise Adoption (NYC)
+- **Harness and control-plane engineering**: [1] describes a reusable blueprint of events, session keys, single-writer execution, throttling, and auditable approval paths; [3] describes a trust lifecycle of pre-deployment testing, runtime guardrails, and production observability feeding back into improvements. — The Agent Harness: Control Planes, Invariants, and Approval Boundaries for Production AI Agents (BOS); The Trust Lifecycle for Safe, Secure and Reliable AI Agents (BOS)
+- **Deterministic components inside probabilistic systems**: [2] describes invoking rule-based decision models as agent skills so that high-stakes classifications stay deterministic, explainable, and individually testable while the agent handles unstructured inputs. — Decision Models in Agentic Architectures: From Production to Agent Skills (BOS)
+- **Platform and registry buildout**: [5] describes a layered AgentOps stack — unified model interface, evals, canvas/SDK, registry, governance, skills hub, and bi-temporal memory; [6] describes agents as governed first-class workloads with shared primitives like runtimes, gateways, and memory. — Building an AgentOps Stack for Financial Services (NYC); Don't Build Agents, Summon Them: Capabilities and Primitives of the New Agent Platform (NYC)
+- **Trust through evidence and internal dogfooding**: [4] describes shipping agents internally first, solving durability, per-user identity, information boundaries, and context engineering twice — once for engineers, once for lawyers — with honest metrics and eval gates. — Be Your Toughest Customer: Shipping Collaborative Agents Twice, to Our Own Org and to Lawyers (NYC)
+- **Org and delivery-pipeline redesign**: [7] describes the progression from individual AI use to software factories and the role/handoff changes required; [8] describes unattended workflows with versioned context files, controls enforced in CI/CD outside the model, and review queues as the new bottleneck. — How AI Reshapes Organizations: Lessons from Enterprise Adoption (NYC); Panel: Stop Babysitting Your Agents - Running AI Workflows in Parallel (NYC)
 
 **Lenses**
-- Staff: This is the new systems engineering: state, concurrency, single-writer execution, context management, and test infrastructure for non-deterministic components ([1], [4], [6]).
-- Architect: The key tradeoffs are where to draw the deterministic/probabilistic boundary ([2]), which controls live in context vs. in enforcement layers ([13], [12]), and whether to build shared platforms vs. per-team harnesses ([10], [8]).
-- Director: Adoption is as much organizational as technical: decision rights, eval toil that must outlive its authors, governance for auditors and risk committees, and review capacity as the new delivery bottleneck ([5], [7], [9], [13]).
+- Staff: Concrete patterns for the hard parts of agent engineering — state, concurrency, identity, context, and where to enforce invariants ([1],[4],[8]).
+- Architect: Trade-offs between probabilistic and deterministic components, platform primitives vs. bespoke builds, and where autonomy boundaries belong ([2],[6],[9]).
+- Director: What governance, audit, and eval infrastructure cost, how adoption actually rolls out, and which organizational bottlenecks to remove first ([3],[5],[7],[8]).
 
 ## 16. Agent-Native Platform Design  ·  11 sessions (BOS 3, SF 6, LDN 2)
 
@@ -540,33 +539,33 @@ Area: **Agent Trust & Security**
 
 *Agents are becoming your API consumers, your coders, and your runtime — and your current platforms, contracts, and governance weren't designed for them.*
 
-Across these talks, the shift is from AI as a feature to agents as first-class users of software systems: they call APIs, write code, operate UIs, and generate behavior at runtime. The recurring problem is that infrastructure built for human developers — docs, schemas, IDEs, governance processes — quietly fails when the consumer is probabilistic and autonomous. Several sessions describe replacing prompt-level fixes with architectural layers: harnesses, connector APIs, deterministic artifacts, and codified protocols. This matters now because organizations are scaling agent usage past prototypes, where reliability, cost, and governance risks compound.
+A wave of sessions describes what changes when software's main consumer shifts from human developers to autonomous agents and MCP clients. The problem space spans tool/auth fragmentation across MCP vendors [1], redesigning API programs and governance for agent workloads [5][10], building connector layers that make internal systems agent-consumable [7][8], and providing agents with a stable operating environment of tools, state, and permissions [4][9]. This matters now because MCP adoption is exploding faster than standards can settle [1], and enterprises inherit the resulting auth, security, and consistency debt directly [1][10].
 
-Nearby: Agent Control Planes, Agent Reliability Operations, Scaling Agentic Engineering
+Nearby: Agent Control Planes, Scaling Agentic Engineering, Agent Platform Architecture
 
 **Sessions**
-- Everything I Knew About Developer Experience Is Wrong for Agents (SF)
 - APIs for Agents: Rethinking API Programs in the MCP Era (LDN)
+- Everything I Knew About Developer Experience Is Wrong for Agents (SF)
 - No New Backend: The API Layer Behind 800+ Agent-Built Apps at Duolingo (SF)
 - The Schema Was Never Enough: The World in Protocols (SF)
 - The Harness Is the New Operating System (SF)
-- Legacy vs. AI-Native Is the Wrong Question: Architecting the Modern Platform (SF)
 - RIIIR: Rewrite It In *Idiomatic* Rust (with AI) (BOS)
-- From Prompt Hacking to Architectural Determinism: Engineering Reliable GenAI Systems (BOS)
 - Vibecoding your Own Multi-Agent Workstation (BOS)
+- Legacy vs. AI-Native Is the Wrong Question: Architecting the Modern Platform (SF)
 - Next level SAP experiences with Agentic Systems Engineering (SF)
+- The MCP Megalith: Surviving the 1,000-Tool Explosion and Auth Fragmentation (BOS)
 - Computer Use Agents: The Frontier of Vision-Based Automation (LDN)
 
 **Approaches**
-- **Architectural layers around the model**: [1] describes codifying validated reasoning into deterministic artifacts and a skill store; [4] describes the harness as an OS-like layer providing tasks, state, permissions, and feedback loops; [9] describes agent harnesses as executors of protocols with LLM-supplied judgement. — From Prompt Hacking to Architectural Determinism: Engineering Reliable GenAI Systems (BOS); The Harness Is the New Operating System (SF); The Schema Was Never Enough: The World in Protocols (SF)
-- **Agent-first API and contract design**: [5] describes a framework for measuring API usability for agents; [8] describes connector APIs designed with the agent as primary reader; [10] describes evolving API programs and governance for MCP-era agent consumers. — Everything I Knew About Developer Experience Is Wrong for Agents (SF); No New Backend: The API Layer Behind 800+ Agent-Built Apps at Duolingo (SF); APIs for Agents: Rethinking API Programs in the MCP Era (LDN)
-- **Agent-augmented developer tooling**: [2] describes Symposium and ACP for making agents idiomatic Rust developers; [3] describes vibecoding a personalized multi-agent workstation. — RIIIR: Rewrite It In *Idiomatic* Rust (with AI) (BOS); Vibecoding your Own Multi-Agent Workstation (BOS)
-- **Governed integration with enterprise systems**: [6] describes evaluation frameworks for combining deterministic platforms with probabilistic AI; [7] describes governed agentic access to SAP via OutSystems; [11] describes vision-based computer-use agents as an alternative to APIs. — Legacy vs. AI-Native Is the Wrong Question: Architecting the Modern Platform (SF); Next level SAP experiences with Agentic Systems Engineering (SF); Computer Use Agents: The Frontier of Vision-Based Automation (LDN)
+- **Redesign API DX for machine consumers**: Treat the agent as the primary reader: agent-readable contracts, error design for self-recovery, SDKs/skills over prose [5], and uniform connector API patterns so agents can consume internal systems safely [8]. — Everything I Knew About Developer Experience Is Wrong for Agents (SF); No New Backend: The API Layer Behind 800+ Agent-Built Apps at Duolingo (SF)
+- **Platform and governance layer**: Put a gateway or platform between agents and fragmented vendors — handling auth, routing, and state centrally [1] — and codify guardrails, compliance automation, and drift detection across large API estates [10]. — The MCP Megalith: Surviving the 1,000-Tool Explosion and Auth Fragmentation (BOS); APIs for Agents: Rethinking API Programs in the MCP Era (LDN)
+- **Harness/protocol as the control layer**: Give agents a stable operating environment (tasks, permissions, memory, definition of done) [4] and treat workflows as explicit protocols that agents execute with judgement, rather than automating an ununderstood process [9]. — The Harness Is the New Operating System (SF); The Schema Was Never Enough: The World in Protocols (SF)
+- **Governed bridges into enterprise systems**: Blend deterministic platforms with agentic access — deciding where deterministic execution stays in control [6] and building licensed, monitored agentic access into locked-down systems like SAP [7]. — Legacy vs. AI-Native Is the Wrong Question: Architecting the Modern Platform (SF); Next level SAP experiences with Agentic Systems Engineering (SF)
 
 **Lenses**
-- Staff: Concretely changes what you build: connector contracts, harnesses, skill stores, and error designs that let an agent recover on the next try [4,5,8].
-- Architect: Forces explicit decisions about where determinism vs. probabilistic judgement lives, and whether your API surface is designed for agents or merely tolerated by them [1,6,9,10].
-- Director: Frames the investment case: platform foundations (connector layers, governance-as-code, skill libraries) determine whether agent adoption scales reliably or becomes the next generation of technical debt [6,8,10].
+- Staff: How to design APIs, errors, and contracts so an agent succeeds on the next try instead of hallucinating through retries [5][8].
+- Architect: Where to place the control plane — gateway, harness, or governance layer — and where deterministic execution must stay in charge [1][4][6].
+- Director: Governance at scale without gatekeeping, token/upgrade costs across 200+ APIs, and the risk of inheriting vendor auth fragmentation [1][10].
 
 ## 17. Securing Agentic AI  ·  8 sessions (BOS 3, SF 2, NYC 2, LDN 1)
 
@@ -600,71 +599,72 @@ Nearby: Agent Control Planes, Agent-Native Platform Design, Agent Reliability Op
 - Architect: Structural decisions with real tradeoffs: agent-as-user vs. agent-as-service, enforcement placement, and missing authorization primitives/standards you'll have to design around [6][7][8].
 - Director: How to ship agent features without failing SOC 2/ISO audits, containing insider-threat and data-leak risk, and keeping token spend predictable as agent usage scales [1][3][5].
 
-## 18. LLM Serving at Scale  ·  11 sessions (BOS 2, SF 4, NYC 4, LDN 1)
+## 18. LLM Serving at Scale  ·  14 sessions (BOS 2, SF 4, NYC 6, LDN 2)
 
 Area: **AI Infrastructure & Operations**
 
 *AI workloads are breaking our serving assumptions — latency budgets, GPU economics, and stateless-request infrastructure all need rethinking.*
 
-This group is about the infrastructure layer underneath production AI: making LLM inference fast and cheap, and hosting agent workloads whose shape (long-lived sessions, unpredictable traffic, millions of sandboxes) breaks conventional web serving. The talks span the full critical path — from KV cache and disaggregated prefill/decode, to voice pipelines with sub-500ms budgets, to sandbox density and fleet-scale self-remediation. It matters now because agentic development is simultaneously increasing load and increasing the velocity at which regressions appear, so the performance and capacity feedback loop has to keep up.
+A wave of teams is discovering that LLM and agent workloads don't fit the assumptions of existing infrastructure: sessions are long-lived and mostly idle, agents fan out and retry unpredictably, and latency budgets are measured in milliseconds across multi-stage pipelines [5][6][10]. The talks here describe the emerging playbook — disaggregated prefill/decode, KV-cache-aware routing, session-tenant compute, and fleet-level self-remediation [2][3][9][12] — plus the economics of not simply buying more GPUs [4][13]. This matters now because agent adoption is compounding compute costs and operational load faster than headcount or data-center capacity [12][13].
 
 Nearby: Agent Platform Architecture, ML Inference Infrastructure, Agent Reliability Operations
 
 **Sessions**
 - Efficient GPU Agents: Infra for Autonomous LLM Perf Optimization (SF)
+- From Speech Models to Voice Agents (NYC)
 - Fixing the AI Infra Scale Problem by Stuffing 1M Sandboxes in a Single Server (LDN)
 - Keeping ChatGPT Fast as AI Development Accelerates (BOS)
-- From Speech Models to Voice Agents (NYC)
-- When Your Users Are Agents: Lessons from a Distributed Postgres Platform (SF)
-- Building Ultrafast LLM Inference at Scale: Disaggregated Inference across GPUs and Cerebras WSEs​ (SF)
 - How to Build a Real-Time Voice Agent (SF)
+- Building Ultrafast LLM Inference at Scale: Disaggregated Inference across GPUs and Cerebras WSEs​ (SF)
 - Session-Tenant Compute & Sandbox Density with AX & Substrate (NYC)
+- When Your Users Are Agents: Lessons from a Distributed Postgres Platform (SF)
 - Serving LLMs at Scale: The Hidden KV Cache Advantage (BOS)
+- Running AI at the Edge: Running Real Workloads Directly in the Browser (LDN)
 - Building Pinterest’s VLM Serving Stack on NVIDIA Dynamo (NYC)
+- Bring the Power of On-Device AI to Life with Google AI Edge and Gemma (NYC)
 - Supercomputers and AI Agents for Self-Remediation at Azure High Performance Computing (NYC)
+- Audio Processing with Large Language Models (NYC)
 
 **Approaches**
-- **Disaggregated, cache-aware inference**: Split prefill from decode onto hardware pools suited to each, route requests KV-cache-aware, and offload cache state (LMCache, multi-modal routers) to raise utilization and cut TTFT. — Serving LLMs at Scale: The Hidden KV Cache Advantage (BOS); Building Ultrafast LLM Inference at Scale: Disaggregated Inference across GPUs and Cerebras WSEs​ (SF); Building Pinterest’s VLM Serving Stack on NVIDIA Dynamo (NYC)
-- **Session-tenant compute and sandbox density**: Treat the agent session — not the HTTP request — as the unit of compute: hibernate/snapshot idle sessions, use unikernels and MicroVMs for millisecond starts and extreme per-server density. — Session-Tenant Compute & Sandbox Density with AX & Substrate (NYC); Fixing the AI Infra Scale Problem by Stuffing 1M Sandboxes in a Single Server (LDN)
-- **End-to-end latency engineering of the critical path**: Treat AI latency as a whole-system problem (client, networking, orchestration, tokenization, streaming), decompose the latency budget across multi-model pipelines, and benchmark components against end-to-end conversational quality. — Keeping ChatGPT Fast as AI Development Accelerates (BOS); How to Build a Real-Time Voice Agent (SF); From Speech Models to Voice Agents (NYC)
-- **Autonomous agents operating the infrastructure**: Let agents run the perf-optimization and remediation loops — time-boxed GPU leases, traffic mirroring, canaries with rollback, closed action sets and graduated autonomy with human escalation. — Efficient GPU Agents: Infra for Autonomous LLM Perf Optimization (SF); Supercomputers and AI Agents for Self-Remediation at Azure High Performance Computing (NYC); Keeping ChatGPT Fast as AI Development Accelerates (BOS)
-- **Guardrails for agentic workloads on shared infra**: Admission control, backpressure, quotas, and isolation to contain unpredictable agent traffic (retry storms, connection fan-out) before it becomes a fleet-wide failure. — When Your Users Are Agents: Lessons from a Distributed Postgres Platform (SF)
+- **Disaggregated, cache-aware inference serving**: Separate prefill from decode, route requests by KV cache state, and offload cache to memory tiers — described across vLLM/LMCache tuning [2], GPU+Cerebras heterogeneous clusters [3], and Pinterest's VLM stack on NVIDIA Dynamo [9]. — Serving LLMs at Scale: The Hidden KV Cache Advantage (BOS); Building Ultrafast LLM Inference at Scale: Disaggregated Inference across GPUs and Cerebras WSEs​ (SF); Building Pinterest’s VLM Serving Stack on NVIDIA Dynamo (NYC)
+- **Session-tenant and sandbox compute for agents**: Treat agent sessions as hibernatable stateful actors rather than always-on pods [10], or push isolation density to the extreme with unikernel micro-VMs — 1M+ sandboxes per server [13]. — Session-Tenant Compute & Sandbox Density with AX & Substrate (NYC); Fixing the AI Infra Scale Problem by Stuffing 1M Sandboxes in a Single Server (LDN)
+- **Autonomous performance and ops loops**: Let agents run the performance-optimization and remediation loops humans used to: time-boxed GPU leases, traffic mirroring, canary with rollback [4], agent-operated performance engineering on the full critical path [1], and self-remediation agents with guardrails and graduated autonomy [12]. — Keeping ChatGPT Fast as AI Development Accelerates (BOS); Efficient GPU Agents: Infra for Autonomous LLM Perf Optimization (SF); Supercomputers and AI Agents for Self-Remediation at Azure High Performance Computing (NYC)
+- **Real-time multi-model pipelines**: Chain STT, LLM, and TTS under a sub-500ms latency budget, deciding what to colocate, how to scale stateful audio connections, and where tail latency hides [5][11]. — How to Build a Real-Time Voice Agent (SF); From Speech Models to Voice Agents (NYC)
+- **Edge and on-device inference**: Move inference off the cloud entirely — browser-native inference via WebGPU/Transformers.js for privacy and cost [14], or on-device stacks like LiteRT and Gemma [8]. — Bring the Power of On-Device AI to Life with Google AI Edge and Gemma (NYC); Running AI at the Edge: Running Real Workloads Directly in the Browser (LDN)
 
 **Lenses**
-- Staff: Concrete patterns for the AI serving stack — KV cache behavior, prefill/decode splits, latency budgets, and sandbox mechanics you'll actually tune.
-- Architect: The unit of compute is shifting from request to session, forcing choices about disaggregation, hardware specialization, isolation primitives, and where state lives.
-- Director: These talks are about GPU cost per token, compute density, and how much operational autonomy to delegate — the levers that determine whether AI features are economically viable.
+- Staff: This is the new systems engineering: latency budgets, KV cache hierarchies, session hibernation, and tail latency across multi-model pipelines [2][5][10][11].
+- Architect: Core structural choices — prefill/decode disaggregation, colocate vs. API, session-tenant vs. pod-per-session, cloud vs. edge — directly determine cost and scalability [2][3][5][10][14].
+- Director: Agent workloads multiply compute cost and operational load; the talks describe guardrails, autonomy policies, and density gains that keep fleet spend and headcount from scaling linearly [4][12][13].
 
-## 19. Production Ops in AI Era  ·  8 sessions (SF 4, NYC 1, LDN 3)
+## 19. Production Ops in AI Era  ·  7 sessions (SF 4, NYC 1, LDN 2)
 
 Area: **AI Infrastructure & Operations**
 
 *AI is changing how software gets built and shipped faster than our incident response, observability, and production guardrails can adapt.*
 
-These sessions describe how the operational side of engineering — deploying, observing, diagnosing, and learning from failures — is being strained by AI-accelerated change. Several describe how non-deterministic components, agents with permissions, and rapidly shifting system behavior make traditional incident analysis and resilience practices harder to apply ([1], [2], [4]). Others describe using AI itself as an operational tool: agents querying production telemetry, assisting incident response, or acting as a first responder ([3], [6], [7]). The group matters now because the bottleneck is described as shifting from writing code to operating it safely ([4]), while the systems being operated no longer sit still long enough to be understood ([2]).
+These sessions describe a shift in where engineering risk lives: not in writing code, but in operating, configuring, and learning from systems that AI is changing faster than traditional processes can absorb. [1] describes AI pushing non-deterministic behavior into the production control plane and accelerating organizational drift; [2] describes incident investigation racing against systems that change mid-analysis; [4] describes the bottleneck moving from coding to safely operating a growing volume of AI-assisted changes. In parallel, [3], [6], and [7] describe AI itself becoming part of the operational toolkit — querying telemetry, routing incidents, and investigating failures. For leaders, the group frames a two-sided question: how to keep production safe as AI multiplies change velocity, and how much operational work AI agents can responsibly take on.
 
 Nearby: Agent Reliability Operations, Organizational AI Readiness, Scaling Agentic Engineering
 
 **Sessions**
 - When Everyone Can Code, Who Owns Production? (SF)
-- Are We All on the Same Page? Let’s Fix That - With AI Assistance (LDN)
 - It's Never the Thing That Broke: Learning From Incidents at (AI) Speed (SF)
+- Are We All on the Same Page? Let’s Fix That - With AI Assistance (LDN)
 - The More Configuration Changes, The More It Stays The Same (NYC)
 - Can Claude Fix Itself? Using LLMs for Incident Response (LDN)
 - Adapt or Drift: Resilience Engineering When AI Moves the Operating Point (SF)
-- Ontology‐Driven Observability: Building the E2E Knowledge Graph at Netflix Scale (LDN)
 - Making Production Legible to Agents: Lessons From Building an Observability MCP (SF)
 
 **Approaches**
-- **Adapt resilience and incident-learning practices**: [1] describes using Rasmussen's Dynamic Safety Model to detect organizational drift as AI accelerates change; [2] describes extending Learning From Incidents practice to systems that change before investigations conclude. — Adapt or Drift: Resilience Engineering When AI Moves the Operating Point (SF); It's Never the Thing That Broke: Learning From Incidents at (AI) Speed (SF)
-- **Make production legible to humans and agents**: [3] describes building an observability MCP server so agents can test hypotheses against real telemetry; [8] describes an end-to-end knowledge graph with a unified ontology to correlate user experience with system performance. — Making Production Legible to Agents: Lessons From Building an Observability MCP (SF); Ontology‐Driven Observability: Building the E2E Knowledge Graph at Netflix Scale (LDN)
-- **AI as incident-response teammate**: [6] describes AI reducing cognitive load during paging by correlating signals and surfacing remediations; [7] describes a candid evaluation of throwing an LLM at production incidents. — Are We All on the Same Page? Let’s Fix That - With AI Assistance (LDN); Can Claude Fix Itself? Using LLMs for Incident Response (LDN)
-- **Platform guardrails as the safety default**: [4] describes assigning production responsibilities across platform and application layers with deployment policies and rollback conditions; [5] describes rebuilding configuration infrastructure with policy-compliant rollouts, approvals, and audit trails to support agentic workflows. — When Everyone Can Code, Who Owns Production? (SF); The More Configuration Changes, The More It Stays The Same (NYC)
+- **Resilience and learning practices adapted for AI-speed change**: [1] applies Rasmussen's Dynamic Safety Model to detect drift as AI accelerates change, drawing parallels to the cloud adoption curve; [2] examines where Learning From Incidents practice strains when models, prompts, and agent permissions change during an investigation. — Adapt or Drift: Resilience Engineering When AI Moves the Operating Point (SF); It's Never the Thing That Broke: Learning From Incidents at (AI) Speed (SF)
+- **Platforms and guardrails as the safety mechanism**: [4] describes patterns across the production lifecycle (deploy, observe, operate, diagnose, mitigate) and deciding platform-vs-application responsibility; [5] describes rebuilding configuration infrastructure for policy-compliant rollouts, audit trails, two-party approvals, and safe autonomous release. — When Everyone Can Code, Who Owns Production? (SF); The More Configuration Changes, The More It Stays The Same (NYC)
+- **AI as an operator and incident responder**: [3] describes building an observability MCP server so agents can test hypotheses against production telemetry; [6] describes AI as a teammate that correlates signals and surfaces remediations during paging; [7] describes candid experience using LLMs directly on production incidents, including failures. — Making Production Legible to Agents: Lessons From Building an Observability MCP (SF); Are We All on the Same Page? Let’s Fix That - With AI Assistance (LDN); Can Claude Fix Itself? Using LLMs for Incident Response (LDN)
 
 **Lenses**
-- Staff: This is about the day-to-day reality of operating systems where agents, prompts, and models are deployable artifacts and incidents may be investigated by AI before a human understands them ([1], [2], [3], [7]).
-- Architect: The tradeoffs are where non-determinism belongs in the control plane, how to design ontologies and MCP interfaces that stay legible, and how to split production responsibilities between platform and application ([1], [3], [4], [8]).
-- Director: The concerns are cost and capacity discipline as token usage becomes capacity planning, ownership and staffing of production as AI-generated change volume grows, and the risk of silent drift while appearing to operate normally ([1], [4]).
+- Staff: Staff engineers get concrete design guidance: MCP tool/schema design for agent-legible telemetry [3], configuration and rollout infrastructure at trillions of evaluations per day [5], and lifecycle patterns for deploying and mitigating AI-generated changes [4].
+- Architect: Architects must reckon with non-deterministic behavior entering the production control plane [1], decide which production responsibilities live in platform abstractions versus applications [4], and design configuration systems that remain policy-compliant under agentic velocity [5].
+- Director: Directors face ownership and cost questions: where production responsibility sits as more people and agents ship code [4], how to structure teams and incident routing so the right people mobilize [6], and the risk of organizational drift and bill shock repeating the cloud transition at AI speed [1].
 
 ## 20. Kubernetes at AI Scale  ·  5 sessions (SF 1, NYC 1, LDN 3)
 
@@ -723,51 +723,49 @@ Nearby: LLM Serving at Scale, Enterprise AI Platforms, Organizational AI Readine
 - Architect: Trade-offs between platform consolidation and local optimization, multi-tenancy costs, and where to draw the line between business logic and model logic ([2],[3],[4]).
 - Director: AI infrastructure is a budget and org problem: cost overruns, Neocloud vs. hyperscaler economics, and how team structure shapes platform outcomes ([1],[2],[3]).
 
-## 22. Architecture Under Hypergrowth  ·  14 sessions (SF 6, LDN 8)
+## 22. Architecture Under Hypergrowth  ·  13 sessions (SF 6, LDN 7)
 
 Area: **Architecture at Scale**
 
 *Your architecture that worked at one product, one market, and predictable traffic is now the constraint on the business — how do you evolve it without stopping the company?*
 
-These sessions describe what happens when business growth — new products, new countries, new traffic patterns, new kinds of customers — outpaces the architectural assumptions a system was built on ([5], [7], [12]). They cover the resulting work: re-drawing domain and service boundaries ([5], [8], [11]), migrating and consolidating infrastructure ([3], [4]), designing APIs that stay correct and fast under pressure ([2], [9], [10]), and treating platforms and even multicloud as products with golden paths and guardrails ([4], [12], [13], [14]). The reason this matters now is that several describe this shift happening under regulatory, latency, and cost constraints that don't allow maintenance windows or clean redesigns ([2], [3], [7]).
+These sessions describe what happens when business growth — more customers, more products, more countries, more traffic — outpaces the architectural assumptions a system was built on ([1], [5], [7], [11]). They cover the spectrum from emergency scaling under pressure ([1]) to deliberate multi-year platform and migration programs ([4], [10], [11], [13]), and the organisational and governance structures that make evolution possible ([6], [9]). This matters now because hypergrowth, regulatory expansion, AI-driven unpredictable load and multicloud sprawl are forcing architecture decisions that can no longer be deferred.
 
 Nearby: Resilience Under Load, ML Inference Infrastructure, Organizational AI Readiness
 
 **Sessions**
 - One-to-Many Products, One-to-Many Countries: Scaling Nubank to 127 Million Customers (LDN)
 - Architecting Nubank's Global Financial Infrastructure (SF)
-- Scaling the Unknown: How monday.com Built Performance Guardrails for AI and Custom Apps (LDN)
 - From DVDs to Global Streaming: How Netflix’s Commerce Architecture Actually Evolved (LDN)
+- Scaling the Unknown: How monday.com Built Performance Guardrails for AI and Custom Apps (LDN)
 - Game Time: How to (Unsuccessfully) 10x in a Week & (Successfully) 10x in a Year (SF)
-- Stop Fighting the Remodel: API Design for Models That Outgrew Their Boundaries (SF)
 - Building a Migration Platform: Moving 100+ Netflix RDBMS Workloads to Aurora PostgreSQL (SF)
+- Stop Fighting the Remodel: API Design for Models That Outgrew Their Boundaries (SF)
 - Evolving Wise Architecture to Power a Global Account (LDN)
 - Modernising Retail at Scale: Architecting a Cloud‑to‑Edge Platform for a Global Enterprise (LDN)
-- Managing Asynchronous APIs at Scale (LDN)
 - Transitioning From a Startup to a Mature Platform (SF)
-- From Fan-Out to Fast: Sub-100ms API Design in Distributed Systems (LDN)
-- APIs That Can't Afford to Be Wrong: Lessons from Moving Money (SF)
+- Managing Asynchronous APIs at Scale (LDN)
 - Your Multicloud Strategy Is a Product Problem - Treat It Like One (LDN)
+- APIs That Can't Afford to Be Wrong: Lessons from Moving Money (SF)
 
 **Approaches**
-- **Incremental evolution over clean redesign**: Evolving architecture through pragmatic, in-flight changes while the business keeps running, and recognizing when early assumptions break ([7], [11], [12]). — Transitioning From a Startup to a Mature Platform (SF); From DVDs to Global Streaming: How Netflix’s Commerce Architecture Actually Evolved (LDN); Modernising Retail at Scale: Architecting a Cloud‑to‑Edge Platform for a Global Enterprise (LDN); One-to-Many Products, One-to-Many Countries: Scaling Nubank to 127 Million Customers (LDN)
-- **Platform-as-product with golden paths and escape hatches**: Turning migrations, deployment, and performance guardrails into reusable internal products that hide complexity without becoming blocking gates ([4], [12], [13], [14]). — Building a Migration Platform: Moving 100+ Netflix RDBMS Workloads to Aurora PostgreSQL (SF); One-to-Many Products, One-to-Many Countries: Scaling Nubank to 127 Million Customers (LDN); Scaling the Unknown: How monday.com Built Performance Guardrails for AI and Custom Apps (LDN); Your Multicloud Strategy Is a Product Problem - Treat It Like One (LDN)
-- **Re-drawing domain and service boundaries**: When core entities and coupling break down — treating subsystems as products sold to internal clients, and remodeling domains when invariants invert ([5], [8], [11]). — Stop Fighting the Remodel: API Design for Models That Outgrew Their Boundaries (SF); Evolving Wise Architecture to Power a Global Account (LDN); Modernising Retail at Scale: Architecting a Cloud‑to‑Edge Platform for a Global Enterprise (LDN)
-- **API and data correctness under hard constraints**: Idempotency, reconciliation, latency budgets, and schema governance for systems where being slow or wrong is expensive ([2], [3], [9], [10]). — APIs That Can't Afford to Be Wrong: Lessons from Moving Money (SF); Architecting Nubank's Global Financial Infrastructure (SF); From Fan-Out to Fast: Sub-100ms API Design in Distributed Systems (LDN); Managing Asynchronous APIs at Scale (LDN)
-- **Organizational and mindset change alongside architecture**: Aligning people, metrics, and product-management discipline with the technical transition ([1], [6], [14]). — Game Time: How to (Unsuccessfully) 10x in a Week & (Successfully) 10x in a Year (SF); Transitioning From a Startup to a Mature Platform (SF); Your Multicloud Strategy Is a Product Problem - Treat It Like One (LDN)
+- **Incremental evolution of existing systems**: Pragmatic, iterative change rather than clean redesign: evolving commerce architecture through inflection points ([7]), deciding when to 'remodel' domain abstractions ([5]), refactoring service boundaries to fight coupling ([8]), and knowing when startup-era patterns must change ([6]). — Game Time: How to (Unsuccessfully) 10x in a Week & (Successfully) 10x in a Year (SF); Stop Fighting the Remodel: API Design for Models That Outgrew Their Boundaries (SF); Transitioning From a Startup to a Mature Platform (SF); From DVDs to Global Streaming: How Netflix’s Commerce Architecture Actually Evolved (LDN); Evolving Wise Architecture to Power a Global Account (LDN)
+- **Platform-as-product and golden paths**: Turning repeated engineering work into reusable internal capabilities: a migration platform with standardized workflows and escape hatches ([4]), platform capabilities offered as products with opinionated golden paths ([11]), shared platform principles across domains and edge ([10]), performance guardrails built into the platform ([12]), and treating multicloud as a product with a roadmap ([13]). — Building a Migration Platform: Moving 100+ Netflix RDBMS Workloads to Aurora PostgreSQL (SF); Modernising Retail at Scale: Architecting a Cloud‑to‑Edge Platform for a Global Enterprise (LDN); One-to-Many Products, One-to-Many Countries: Scaling Nubank to 127 Million Customers (LDN); Scaling the Unknown: How monday.com Built Performance Guardrails for AI and Custom Apps (LDN); Your Multicloud Strategy Is a Product Problem - Treat It Like One (LDN)
+- **Governance and standards for distributed systems**: Imposing discipline where teams can't rely on word-of-mouth: AsyncAPI, CloudEvents and schema registries for discovery and safe evolution of event-driven systems ([9]), and API design principles like idempotency, reconciliation and edge-case-first design for high-stakes integrations ([2]). — APIs That Can't Afford to Be Wrong: Lessons from Moving Money (SF); Managing Asynchronous APIs at Scale (LDN)
+- **Scaling under hard constraints**: Architecting for extreme scale and availability where failure is expensive: zero-downtime designs and socio-technical trade-offs at massive transactional volume ([3]), and playbooks for metrics-driven scaling when growth arrives overnight ([1]). — Game Time: How to (Unsuccessfully) 10x in a Week & (Successfully) 10x in a Year (SF); Architecting Nubank's Global Financial Infrastructure (SF)
 
 **Lenses**
-- Staff: Concrete patterns for the work you'll actually do: latency budgets, idempotency, migration tooling, and spotting coupling before it hardens ([2], [4], [8], [9]).
-- Architect: How to decide when domain invariants have broken, when to remodel vs overload abstractions, and how to trade purity against speed while the business runs ([5], [7], [8]).
-- Director: How to sequence high-risk infrastructure change across hundreds of stakeholders, fund platforms as products, and avoid turning platform teams into blocking approval gates ([4], [6], [12], [14]).
+- Staff: Concrete patterns for evolving live systems — migration tooling, decoupling red flags, idempotent APIs, guardrails — that you can apply without stopping the business ([2], [4], [8], [12]).
+- Architect: How to reason about service and domain boundaries as products multiply, and the trade-offs between coupling, platform consistency, and team autonomy ([5], [8], [10], [11]).
+- Director: How to sequence high-risk platform change across hundreds of stakeholders, minimise team churn, control cloud cost, and decide when organisational change must accompany architectural change ([3], [4], [6], [13]).
 
-## 23. Resilience Under Load  ·  11 sessions (SF 5, LDN 6)
+## 23. Resilience Under Load  ·  11 sessions (SF 4, LDN 7)
 
 Area: **Architecture at Scale**
 
 *How do we keep small failures from becoming outages while still shipping changes at speed?*
 
-These sessions describe how organizations design, operate, and govern systems that must not fail — payments, broadcasting, ticketing, streaming. They cover the mechanics of failure containment (load shedding, cascading-failure mitigation, multi-cloud failover) alongside the organizational machinery (deployment risk controls, governance, resilience narratives) that determines whether resilience actually holds. The theme matters now because regulators, traffic spikes, and cloud concentration risk are pushing resilience from a best-effort practice to an explicit architectural and organizational requirement.
+These sessions describe the problem of operating highly visible, always-on systems where failure is a certainty, not an anomaly. They cover designing critical paths and layered defenses [1][9], preventing small failures from cascading [3][10], surviving overload and grey failures [3][5][9], and the organizational side: deployment freezes, incident severity, governance, and regulatory-driven resilience [2][4][7][11]. The theme matters now because regulators are scrutinizing cloud concentration [7], traffic spikes and automated agents stress platforms [9], and blanket risk controls like deployment freezes create their own failure modes [2].
 
 Nearby: Architecture Under Hypergrowth, Production Ops in AI Era, Rebuilding the Software Stack
 
@@ -777,61 +775,62 @@ Nearby: Architecture Under Hypergrowth, Production Ops in AI Era, Rebuilding the
 - Understanding Progressive Collapse: How To Avoid A Cascading Failure (LDN)
 - Shielding the Core: Architecting Resilience with Multi-Layer Defenses (LDN)
 - Saturation: How Your Software Will Fail at Scale (SF)
+- From Fan-Out to Fast: Sub-100ms API Design in Distributed Systems (LDN)
 - How To Run on Three Clouds at Once, and When Not To (LDN)
 - How to Find Resilience Bugs in Systems that Don't Exist (LDN)
-- Why Governance Matters: The Key to Reducing Risk Without Slowing Down (LDN)
 - Keeping the Nation On-Air: How We Think About Resilience at the BBC (LDN)
-- Legacy as Leverage: How Brownfield Work Builds Technical Judgment (SF)
+- Why Governance Matters: The Key to Reducing Risk Without Slowing Down (LDN)
 - What Is Incident Severity, but a Lie Agreed Upon? (SF)
 
 **Approaches**
-- **Layered failure containment in architecture**: [1] describes nine patterns for a deliberately designed 'critical path' across faults, capacity, and change; [9] describes multi-layer shields (edge caching, admission control, rate limiting, Kubernetes policies) to survive traffic spikes; [10] describes three techniques to prevent progressive collapse; [4] explores saturation and preparing for overload. — Critical Path: Nine Reliability Patterns from Processing 350 Million Payments a Day (SF); Shielding the Core: Architecting Resilience with Multi-Layer Defenses (LDN); Understanding Progressive Collapse: How To Avoid A Cascading Failure (LDN); Saturation: How Your Software Will Fail at Scale (SF)
-- **Resilience through redundancy and platform design**: [7] describes an active/active/active multi-cloud architecture built to survive a cloud provider failure; [8] describes the BBC's architecture for always-on, no-downtime services. — How To Run on Three Clouds at Once, and When Not To (LDN); Keeping the Nation On-Air: How We Think About Resilience at the BBC (LDN)
-- **Risk-based change and governance**: [2] describes replacing blanket deployment freezes with service-aware risk controls and pipeline gates; [11] describes governance as automated policies and clear expectations that reduce risk without slowing teams. — The Freeze Paradox: Why Stopping Deployments Doesn't Stop Failures (SF); Why Governance Matters: The Key to Reducing Risk Without Slowing Down (LDN)
-- **Formal verification of failure modes**: [6] describes using formal methods — abstract specifications and explicit properties — to find resilience bugs in distributed systems. — How to Find Resilience Bugs in Systems that Don't Exist (LDN)
+- **Architect the critical path and contain failure domains**: [1] describes nine patterns for a deliberately designed critical path across faults, capacity, and change; [10] describes three techniques to stop progressive collapse so small failures stay small; [8] describes the BBC's architecture for always-on services. — Critical Path: Nine Reliability Patterns from Processing 350 Million Payments a Day (SF); Keeping the Nation On-Air: How We Think About Resilience at the BBC (LDN); Understanding Progressive Collapse: How To Avoid A Cascading Failure (LDN)
+- **Layered load shedding and latency engineering**: [9] describes multi-layer shielding — edge caching, admission control, rate limiting, and containment — to survive traffic stampedes; [5] describes latency budgets, bulkheads, circuit breakers, and idempotency to keep tail latency predictable under fan-out. — From Fan-Out to Fast: Sub-100ms API Design in Distributed Systems (LDN); Shielding the Core: Architecting Resilience with Multi-Layer Defenses (LDN)
+- **Risk-based change management instead of blanket controls**: [2] describes replacing deployment freezes with service-aware risk controls, confidence scores, and canary rollouts; [11] describes governance as automated policy and clear expectations rather than red tape. — The Freeze Paradox: Why Stopping Deployments Doesn't Stop Failures (SF); Why Governance Matters: The Key to Reducing Risk Without Slowing Down (LDN)
+- **Regulatory- and market-driven resilience architecture**: [7] describes an active/active/active multi-cloud architecture built in response to cloud concentration risk, and how it had to be re-evaluated for a new market. — How To Run on Three Clouds at Once, and When Not To (LDN)
+- **Incident operations and organizational sense-making**: [3] explores saturation and preparing for overload; [4] examines how incident severity classifications mislead organizations and how to find ones that work. — Saturation: How Your Software Will Fail at Scale (SF); What Is Incident Severity, but a Lie Agreed Upon? (SF)
 
 **Lenses**
-- Staff: Concrete patterns to implement — load shedding, staged rollouts, admission control, formal specifications — that keep local failures local ([1],[9],[10],[6]).
-- Architect: Tradeoffs between redundancy cost, blast radius, and simplicity: centralized critical paths vs. multi-cloud active/active/active vs. layered shields ([1],[7],[9]).
-- Director: Resilience is as much organizational as technical — deployment risk policy, governance, and regulator-driven resilience narratives shape team autonomy and cost ([2],[11],[7],[8]).
+- Staff: Concrete patterns for day-to-day design: latency budgets, bulkheads, admission control, and staged rollouts that keep p99 and failure blast radius bounded [1][5][9][10].
+- Architect: Structural tradeoffs between centralized critical paths and layered defenses, cloud-agnostic vs. hosted services, and designing so small failures stay small [1][7][9][10].
+- Director: Organizational risk and cost: replacing deployment freezes with risk-based controls, governance that doesn't slow teams, regulatory pressure on cloud concentration, and incident processes that actually work [2][4][7][11].
 
-## 24. Observability at Scale  ·  5 sessions (SF 1, LDN 4)
+## 24. Observability at Scale  ·  6 sessions (SF 1, LDN 5)
 
 Area: **Architecture at Scale**
 
 *Where should telemetry live, who pays for it, and how do you get signal that actually finds the bottleneck?*
 
-These sessions describe different layers of the observability problem: where the stack runs ([1], [5]), how to sample and instrument so you capture what matters ([2], [3]), and how deep down the stack you can see ([4]). The common thread is that observability is an architectural and cost decision, not just a tooling choice — SaaS vs self-hosted vs customer-hosted, full fidelity vs sampling, standard metrics vs hardware counters. As bills grow and systems get more distributed, leaders are being forced to treat telemetry as first-class infrastructure.
+These sessions describe different facets of the observability problem at production scale: how to collect telemetry (self-hosted vs SaaS, in-customer-VPC data planes), how to sample and instrument it affordably, and how to connect siloed signals into end-to-end answers. They matter now because distributed, event-driven and multi-tenant architectures have outgrown dashboards and per-system metrics, while SaaS observability costs push teams toward self-hosting. Together they describe a spectrum from raw hardware counters to knowledge graphs.
 
-Nearby: Production Ops in AI Era, Rebuilding the Software Stack, Resilience Under Load
+Nearby: Production Ops in AI Era, Resilience Under Load, Architecture Under Hypergrowth
 
 **Sessions**
 - Wrangling Telemetry at Scale: A Guide to Self-Hosted Observability (LDN)
+- Ontology‐Driven Observability: Building the E2E Knowledge Graph at Netflix Scale (LDN)
 - Uncorking Queueing Bottlenecks with OpenTelemetry (LDN)
 - How Eve Online Leverages Head Based Sampling to Observe "Fun" (LDN)
 - Notes From 300 Installs Inside Someone Else's Cloud (SF)
 - Understanding and Tuning System Performance with CPU Hardware Counters (LDN)
 
 **Approaches**
-- **Own the observability infrastructure yourself**: [5] describes running a self-hosted open source stack when SaaS bills and auditor questions bite; [1] describes the inverse-but-related model of running your data plane inside customers' VPCs, with all the deployment and debugging pain that entails. — Notes From 300 Installs Inside Someone Else's Cloud (SF); Wrangling Telemetry at Scale: A Guide to Self-Hosted Observability (LDN)
-- **Sample smartly to keep cost down**: [2] describes a 100% head-based sampling ecosystem blending dynamic and deterministic techniques to observe a game universe 'without breaking the bank'. — How Eve Online Leverages Head Based Sampling to Observe "Fun" (LDN)
-- **Trace-driven debugging of distributed flows**: [3] describes using OpenTelemetry distributed tracing to connect producers and consumers in queue-based systems and move from dashboards to trace-driven debugging. — Uncorking Queueing Bottlenecks with OpenTelemetry (LDN)
-- **Go deeper than application metrics**: [4] describes using CPU hardware counters (cache hits, RAM accesses, instructions) as metrics and profiles, newly accessible on cloud infrastructure. — Understanding and Tuning System Performance with CPU Hardware Counters (LDN)
+- **Self-hosted / in-customer infrastructure**: [1] describes running a storage/query data plane inside customers' VPCs and the operational reality of deploying software you can't log into; [6] describes building and operating your own self-hosted observability stack when SaaS bills and limits run out of road. — Notes From 300 Installs Inside Someone Else's Cloud (SF); Wrangling Telemetry at Scale: A Guide to Self-Hosted Observability (LDN)
+- **End-to-end correlation via graphs and tracing**: [3] describes building an ontology-driven knowledge graph unifying client telemetry, logs, traces and infra metrics to answer 'which layer caused this regression'; [4] describes using OpenTelemetry distributed tracing to connect producers and consumers in asynchronous queue-based systems. — Ontology‐Driven Observability: Building the E2E Knowledge Graph at Netflix Scale (LDN); Uncorking Queueing Bottlenecks with OpenTelemetry (LDN)
+- **Cost-aware sampling and low-level instrumentation**: [2] describes 100% head-based sampling with dynamic/deterministic techniques and EMA to observe 'fun' affordably; [5] describes using CPU hardware counters (via Prometheus, Perf, etc.) for a detailed view of system performance. — How Eve Online Leverages Head Based Sampling to Observe "Fun" (LDN); Understanding and Tuning System Performance with CPU Hardware Counters (LDN)
 
 **Lenses**
-- Staff: Concrete techniques for getting actionable signal — sampling strategies, OTel tracing of queues, hardware counters — that you can apply to your own debugging workflow ([2], [3], [4]).
-- Architect: Where telemetry infrastructure lives (SaaS, self-hosted, customer VPC) shapes deployment, security and debugging constraints across the whole system ([1], [5]).
-- Director: Observability is a cost and risk line item: SaaS bills, auditor questions, vendor roadblocks, and the staffing cost of running it yourself ([1], [5]).
+- Staff: How telemetry is actually built and deployed — from CPU counters [5] and OTel instrumentation [4] to running data planes you can't log into [1].
+- Architect: Structural tradeoffs: split control/data planes [1], unified ontologies vs siloed signals [3], sampling vs full capture [2], self-host vs SaaS [6].
+- Director: Cost and risk of the observability stack itself: SaaS bills and auditor pressure [6], vendor-hosted-in-customer-cloud support burden [1], and the cultural change required to make tracing stick [4].
 
-## 25. Streamhouse & Real-Time Data  ·  16 sessions (SF 7, LDN 9)
+## 25. Streamhouse & Real-Time Data  ·  15 sessions (SF 6, LDN 9)
 
 Area: **Data Infrastructure**
 
 *Your batch lake, your streaming pipeline, and your serving layer are three copies of the same truth — and AI workloads are making the latency gap between them untenable.*
 
-These sessions describe a convergence in data infrastructure: collapsing the traditional separation between batch/ETL systems, low-latency streaming, and serving layers into unified platforms. The drivers described are AI agents and ML workloads that need fresh, consistent, queryable data at millisecond latencies ([4], [5], [12]), plus the operational cost of maintaining duplicated data and fractured truth across systems ([14]). Sessions describe both engine-level evolution ([1], [6], [11], [13], [15]) and architectural patterns for unification ([4], [7], [14], [8]). This matters now because, as [5] argues, agents consume data with an analyst's context needs at an application's latency — a position no existing stack was built for.
+This group is about the convergence of data infrastructure: table formats, streaming engines, and query systems that were once separate stacks are being merged so a single copy of data serves batch ETL, millisecond-latency serving, and AI workloads [1][4][13]. The drivers are operational debt from duplicated data and fractured truth across systems [13], and new latency demands from AI agents and ML pipelines [4][8][14]. A second thread is raw performance engineering—making the data path to CPUs and GPUs fast enough that consolidation doesn't cost throughput [2][10][12][14][15]. For leaders, this is a platform-strategy question: which systems to consolidate, what consistency and latency guarantees to promise, and what it costs to maintain.
 
-Nearby: LLM Serving at Scale, ML Inference Infrastructure, Agent Memory & Context
+Nearby: LLM Serving at Scale, ML Inference Infrastructure, Agent Platform Architecture
 
 **Sessions**
 - Building a StreamHouse: Turning Kafka Streams into a Millisecond Query Layer (SF)
@@ -842,25 +841,24 @@ Nearby: LLM Serving at Scale, ML Inference Infrastructure, Agent Memory & Contex
 - Chronon - Mixed-Workload Data Processing Framework (LDN)
 - Iceberg V4: The Next Chapter in Table Formats (SF)
 - Building an AI Ready Global Scale Data Platform (LDN)
-- Not Just I/O: Using Async/Await for Computational Scheduling (LDN)
 - From S3 to GPU in One Copy: Rethinking Data Loading for ML Training (LDN)
+- Not Just I/O: Using Async/Await for Computational Scheduling (LDN)
 - Building a Data Platform with AI (SF)
 - Vector Search on Columnar Storage (LDN)
-- Multi-Cloud Distributed databases for Agentic AI (LDN)
 - Breaking Down the Walls to Python & Big Data + AI Performance with Transpilation and LLMs (SF)
-- The Context Gap: Why Correct Agents Fail (SF)
+- Multi-Cloud Distributed databases for Agentic AI (LDN)
 - Introducing Tansu.io -- Rethinking Kafka for Lean Operations (LDN)
 
 **Approaches**
-- **Table-centric unification (streamhouse / lakehouse as source of truth)**: Treat tables (Iceberg/Delta) as the primary primitive, model real-time as freshness tiers rather than separate systems ([14]), make the table format the source of truth for correctness ([7]), and write streams directly into open table formats ([10]). Iceberg V4 extends this toward AI workloads with vector and file types ([6]). — Building a StreamHouse: Turning Kafka Streams into a Millisecond Query Layer (SF); One Does Not Simply Add Synchronous Writes - Bridging Batch and Real Time with Apache Iceberg (SF); The Rise of the Streamhouse: Idea, Trade-Offs, and Evolution (LDN); Iceberg V4: The Next Chapter in Table Formats (SF); Introducing Tansu.io -- Rethinking Kafka for Lean Operations (LDN)
-- **Extend proven engines to new latency/workload envelopes**: Rather than new systems, push existing ones: Spark Structured Streaming into millisecond territory ([1]), Chronon unifying batch and low-latency serving behind one API ([9]), vector search on columnar storage instead of specialized vector databases ([16]), and a columnar format enabling S3-to-GPU streaming for ML training ([15]). — Apache Spark: Structured Streaming Real-Time Mode (SF); Chronon - Mixed-Workload Data Processing Framework (LDN); Vector Search on Columnar Storage (LDN); From S3 to GPU in One Copy: Rethinking Data Loading for ML Training (LDN)
-- **Purpose-built low-latency serving and query layers**: Design streaming computation and serving state together ([4]), or architect for shared/live/semantic context under one snapshot ([5]). Underneath, performance comes from engine internals: async/await-based cooperative scheduling ([13]) and CPU-level tricks like vectorized execution and late materialization ([11]). — Building a StreamHouse: Turning Kafka Streams into a Millisecond Query Layer (SF); The Context Gap: Why Correct Agents Fail (SF); Not Just I/O: Using Async/Await for Computational Scheduling (LDN); Looking Under the Hood: Data Processing Systems Performance Tricks (and How to Apply Them to Your Code) (LDN)
-- **AI-assisted platform operations and global platform design**: Use AI to operate the platform itself — incident summaries, self-service, validation boundaries ([3]) — while designing globally distributed, multi-cloud platforms that serve analytics, vector search, and inference without new vendor lock-in ([8], [12]). — Building a Data Platform with AI (SF); Building an AI Ready Global Scale Data Platform (LDN); Multi-Cloud Distributed databases for Agentic AI (LDN)
+- **Consolidate on open table formats as the source of truth**: Iceberg (and Delta) as the canonical store: V4 extends the spec toward AI/search workloads [5]; Datadog redesigned a batch platform around Iceberg snapshots to support synchronous operational edits [6]; Tansu writes Kafka topics directly into table formats to connect streaming and analytics [9]. — Iceberg V4: The Next Chapter in Table Formats (SF); One Does Not Simply Add Synchronous Writes - Bridging Batch and Real Time with Apache Iceberg (SF); Introducing Tansu.io -- Rethinking Kafka for Lean Operations (LDN)
+- **Extend one engine across latency tiers**: Rather than separate batch and streaming systems, treat freshness as a tier: Spark Real-time Mode brings millisecond latency into Spark [1]; Lightning Table makes Kafka the durable truth with recomputable serving state [4]; the Streamhouse models real-time as hot/warm/cold SLAs over one table-centric copy [13]. — Apache Spark: Structured Streaming Real-Time Mode (SF); Building a StreamHouse: Turning Kafka Streams into a Millisecond Query Layer (SF); The Rise of the Streamhouse: Idea, Trade-Offs, and Evolution (LDN)
+- **Mixed-workload abstractions and global AI-ready platforms**: Higher-level platforms that hide batch/stream/serving plumbing behind one API (Chronon for features and metrics) [8], or span regions, clouds, and storage paradigms for AI workloads [7][11]. — Building an AI Ready Global Scale Data Platform (LDN); Chronon - Mixed-Workload Data Processing Framework (LDN); Multi-Cloud Distributed databases for Agentic AI (LDN)
+- **Low-level performance engineering of the data path**: Making consolidated systems fast: CPU-level tricks in data systems [10], async/await as a scheduling model for query execution [12], single-copy S3-to-GPU loading via a new columnar format [14], LLM-assisted transpilation of Python UDFs [2], and vector search on columnar storage [15]. — Breaking Down the Walls to Python & Big Data + AI Performance with Transpilation and LLMs (SF); Looking Under the Hood: Data Processing Systems Performance Tricks (and How to Apply Them to Your Code) (LDN); Not Just I/O: Using Async/Await for Computational Scheduling (LDN); From S3 to GPU in One Copy: Rethinking Data Loading for ML Training (LDN); Vector Search on Columnar Storage (LDN)
 
 **Lenses**
-- Staff: These talks go deep on the mechanics you'll actually build with: engine internals ([11], [13]), format and protocol design ([6], [15], [10]), and concrete patterns for correctness and migration ([7]).
-- Architect: The core tradeoff is consolidation vs. specialization — one platform with freshness tiers ([14], [1]) versus purpose-built serving layers ([4], [5]) — plus where truth lives and what consistency guarantees each tier gets.
-- Director: Consolidating batch, streaming, and serving onto fewer systems promises lower operational overhead and less duplicated storage ([1], [14]), but AI-era requirements (GPU costs, multi-cloud data gravity, agentic latency) introduce new cost and vendor lock-in risks ([8], [12], [15]).
+- Staff: This is where the internals you'll own are heading: latency-tiered engines [1][4], table-format snapshot semantics [6], and CPU/GPU-level data-path engineering [10][12][14].
+- Architect: The core tradeoff is one copy of data with tiered freshness vs. purpose-built systems per workload—consistency guarantees, state placement, and tier boundaries are the decisions that stick [4][13][15].
+- Director: Consolidation promises lower operational overhead and less duplicated storage, but requires betting on evolving specs (Iceberg V4), new formats, and migration risk across production systems [5][6][9][13].
 
 ## 26. Sharded Key-Value Fleets  ·  4 sessions (SF 4)
 
@@ -888,66 +886,66 @@ Nearby: Streamhouse & Real-Time Data, Architecture Under Hypergrowth, Resilience
 - Architect: These talks frame structural tradeoffs: resharding architecture choices [2], compression vs. latency guardrails [3], and object storage vs. purpose-built stores [4] vs. [1].
 - Director: Fleet autoscaling and object storage economics translate directly into capacity cost and headcount reduction, while safe rollout controls manage operational risk [1][3][4].
 
-## 27. Rebuilding the Software Stack  ·  10 sessions (BOS 1, LDN 9)
+## 27. Rebuilding the Software Stack  ·  10 sessions (SF 1, LDN 9)
 
 Area: **Foundations & Skills**
 
 *When the layers we inherited — memory-unsafe runtimes, centralized clouds, fragile supply chains — become the bottleneck, how do we replace them without rewriting everything?*
 
-This cluster is about going back to the bedrock of computing: CPU-level memory safety, language runtimes, decentralized protocols, and the security of the layers beneath our applications. The common thread is that the industry's accumulated complexity at the bottom of the stack is now a source of risk — security vulnerabilities, geopolitical dependence, and maintenance drag — and several teams are proposing structural alternatives rather than incremental patches. Several talks explicitly argue for retrofitting safety or capability onto existing systems (C/C++ codebases, C interpreters, US cloud dependence) instead of costly rewrites. This matters now because hardware support (CHERI), regulation (CRA), and geopolitical shifts are turning these long-standing research agendas into near-term engineering decisions.
+This group is about the unglamorous substrate beneath application code: instruction sets, bootloaders, dependency graphs, runtimes, and hosting models. Several sessions describe retrofitting safety or performance onto existing systems rather than rewriting ([3], [4]), while others argue for restructuring foundations entirely ([5], [9]). A second thread is trust and control over what we ship and where it runs—supply chain visibility ([1], [6], [8]) and sovereignty from US cloud dependence ([2]). It matters now because memory-safety mandates, the EU Cyber Resilience Act, and geopolitical shifts are turning these foundations into board-level compliance and risk topics.
 
-Nearby: Resilience Under Load, Architecture Under Hypergrowth, AI-Era Developer Skills
+Nearby: Resilience Under Load, Agent-Native Platform Design, Architecture Under Hypergrowth
 
 **Sessions**
 - Building on Bedrock: A Security Philosophy from Bootloader to Runtime (LDN)
 - Engineering for the Long Haul: Operating Open Source at Scale (LDN)
+- From Chaos to Clarity: Modern SBOM Practices That Actually Work (LDN)
+- The Men in Black Know What's in Your JavaScript and How to Fix it! (SF)
 - Adopting Memory-Safety and Fine-Grained Compartmentalisation With CHERI (LDN)
 - Spritely: Infrastructure for the Future of the Internet (LDN)
-- From Chaos to Clarity: Modern SBOM Practices That Actually Work (LDN)
-- The MCP Megalith: Surviving the 1,000-Tool Explosion and Auth Fragmentation (BOS)
-- Mitigating Geopolitical Risks with Local-First Software and atproto (LDN)
 - A Deterministic Simulation Testing (DST) Journey: From WASM in Go to State Machines in Rust (LDN)
+- Mitigating Geopolitical Risks with Local-First Software and atproto (LDN)
 - Automatically Retrofitting JIT Compilers (LDN)
 - Use<’lifetimes> For<’what> (LDN)
 
 **Approaches**
-- **Retrofit safety onto existing systems**: [3] describes CHERI achieving memory safety for existing C/C++ via recompile rather than rewrite; [4] describes automatically deriving JIT compilers from existing C interpreters rather than hand-writing them; [10] describes mastering Rust's lifetime system to make safe systems programming more tractable. — Adopting Memory-Safety and Fine-Grained Compartmentalisation With CHERI (LDN); Automatically Retrofitting JIT Compilers (LDN); Use<’lifetimes> For<’what> (LDN)
-- **Redesign the architecture for decentralization and user control**: [2] describes local-first software and atproto as routes to provider portability and sovereignty; [9] describes Spritely's actor-model and object-capability stack to make secure peer-to-peer applications the default. — Mitigating Geopolitical Risks with Local-First Software and atproto (LDN); Spritely: Infrastructure for the Future of the Internet (LDN)
-- **Harden the layers beneath the application**: [5] describes a philosophy of simplifying and securing bootloader/kernel/driver layers; [6] describes practical SBOM lifecycle management ahead of regulation like the Cyber Resilience Act; [7] describes deterministic simulation testing to find correctness bugs before production. — Building on Bedrock: A Security Philosophy from Bootloader to Runtime (LDN); From Chaos to Clarity: Modern SBOM Practices That Actually Work (LDN); A Deterministic Simulation Testing (DST) Journey: From WASM in Go to State Machines in Rust (LDN)
+- **Retrofit safety/performance onto existing code**: [3] describes CHERI achieving memory safety for existing C/C++ with a recompile plus hardware support, framed as far cheaper than rewriting in Rust; [4] describes automatically deriving JIT compilers from standard C interpreters so performance work tracks the language's own implementation instead of hand-maintained forks. — Adopting Memory-Safety and Fine-Grained Compartmentalisation With CHERI (LDN); Automatically Retrofitting JIT Compilers (LDN)
+- **Supply chain transparency and lifecycle management**: [1] describes generating SBOMs with CycloneDX/Syft to spot vulnerable dependencies; [6] describes a practical SBOM strategy including lifecycle management and Cyber Resilience Act readiness; [8] describes extending the life of open-source past upstream end-of-life via rebootless patching and enterprise support. — The Men in Black Know What's in Your JavaScript and How to Fix it! (SF); From Chaos to Clarity: Modern SBOM Practices That Actually Work (LDN); Engineering for the Long Haul: Operating Open Source at Scale (LDN)
+- **Decentralize and reduce provider lock-in**: [2] describes local-first software and atproto as routes to easy provider switching for geopolitical resilience; [9] describes Spritely's actor-model and object-capability stack to make secure peer-to-peer apps the default. — Mitigating Geopolitical Risks with Local-First Software and atproto (LDN); Spritely: Infrastructure for the Future of the Internet (LDN)
+- **Rethink the layer stack and verify it**: [5] describes a philosophy of stripping back bootloader/kernel/driver layers for security and velocity; [7] describes deterministic simulation testing to find concurrency and failure bugs before production. — Building on Bedrock: A Security Philosophy from Bootloader to Runtime (LDN); A Deterministic Simulation Testing (DST) Journey: From WASM in Go to State Machines in Rust (LDN)
 
 **Lenses**
-- Staff: These talks offer concrete techniques — deterministic simulation [7], advanced lifetime reasoning [10], memory-safe recompilation [3] — that change how you build and test systems software day to day.
-- Architect: The core tradeoff is retrofit vs. redesign: adopting CHERI [3] or auto-derived JITs [4] versus rearchitecting for decentralization [2,9] or rewriting in Rust [7], each with different complexity and migration costs.
-- Director: These are bet-the-decade infrastructure decisions: geopolitical cloud risk [2], regulatory pressure from the CRA [6], hardware availability for CHERI [3], and the team cost of maintaining fragile legacy layers [8] all carry budget and risk implications.
+- Staff: Concrete techniques to adopt or evaluate: SBOM tooling [1][6], deterministic simulation testing [7], advanced Rust lifetimes [10], and hardware memory safety [3].
+- Architect: Foundational tradeoffs—retrofit vs. rewrite [3][4], centralized vs. decentralized structure [2][9], and which layers to simplify [5]—shape systems for a decade.
+- Director: These are cost, compliance and risk decisions: Cyber Resilience Act exposure [6], EOL open-source support spend [8], cloud/geopolitical dependency [2], and rewrite-vs-retrofit budget math [3].
 
-## 28. AI-Era Developer Skills  ·  7 sessions (SF 2, LDN 5)
+## 28. AI-Era Developer Skills  ·  5 sessions (SF 1, LDN 4)
 
 Area: **Foundations & Skills**
 
 *AI is changing who builds software, what we trust, and how we keep our skills relevant — and our teams aren't ready.*
 
-These sessions describe the disruption AI tooling is causing to developer practice, skills, and supply chains. [5] and [7] describe how AI adoption is reshaping who builds software and what breaks in production, while [1]/[4] and [3] describe the human side: learning under pressure and questioning industry narratives. [2] and [6] describe concrete technical responses around dependency security and local inference. This matters now because adoption is outpacing trust and stability, per the research cited in [5].
+These sessions describe a moment of rapid AI-driven change in developer tooling, skills, and identity: mass adoption of tools engineers don't fully trust [4], new builders who never write code by hand [5], and pressure to demonstrate immediate skills in tools whose configs change constantly [1][3]. [2] zooms out to ask why ideas keep cycling and why we're working harder despite AI supposedly doing the work. Together they describe the human and organisational side of the AI transition — learning, expertise, tooling, and the future of developer jobs — rather than any specific AI technique.
 
-Nearby: AI Code Review & Impact, Rebuilding the Software Stack, Staff+ Influence & Strategy
+Nearby: AI-Era Engineering Organizations, Staff+ Influence & Strategy, AI Delivery Pipelines
 
 **Sessions**
-- Panel: Who Builds the Frontend Now? (And What Breaks When They Do) (LDN)
 - Learning Out Loud (Under Near-Existential Pressure) (SF)
 - Learning Out Loud (Under Near-Existential Pressure) (LDN)
+- Panel: Who Builds the Frontend Now? (And What Breaks When They Do) (LDN)
 - Tools That Enable the Next 1B Developers (LDN)
 - The Free-Lunch Guide to Idea Circularity (LDN)
-- The Men in Black Know What's in Your JavaScript and How to Fix it! (SF)
-- Running AI at the Edge: Running Real Workloads Directly in the Browser (LDN)
 
 **Approaches**
-- **Human adaptation and learning**: [1]/[4] describe reframes for learning under pressure; [3] describes a critical look at industry hype cycles and economics. — Learning Out Loud (Under Near-Existential Pressure) (SF); Learning Out Loud (Under Near-Existential Pressure) (LDN); The Free-Lunch Guide to Idea Circularity (LDN)
-- **Ground-truth panels on AI impact**: [5] describes practitioners debating what's real vs hype in production data and skills. — Panel: Who Builds the Frontend Now? (And What Breaks When They Do) (LDN)
-- **New platform and tooling models**: [6] describes local in-browser inference; [7] describes platforms redesigned for non-traditional builders; [2] describes SBOMs for supply-chain visibility. — Running AI at the Edge: Running Real Workloads Directly in the Browser (LDN); Tools That Enable the Next 1B Developers (LDN); The Men in Black Know What's in Your JavaScript and How to Fix it! (SF)
+- **Personal learning practices under pressure**: Reframing failure as practice rounds, shifting identity from 'knower' to 'learner', and using mediocrity as an invitation to group learning [1][3]. — Learning Out Loud (Under Near-Existential Pressure) (SF); Learning Out Loud (Under Near-Existential Pressure) (LDN)
+- **Ground-truthing the hype with production data**: Practitioners from platform, observability, consultancy and mobile backgrounds compare what's actually changing in error patterns, deployment data and client expectations versus noise [4]. — Panel: Who Builds the Frontend Now? (And What Breaks When They Do) (LDN)
+- **Rebuilding platforms and tooling for new builders**: Adapting dev tooling, architecture, security and platforms to serve millions of developers who never wrote code by hand [5]. — Tools That Enable the Next 1B Developers (LDN)
+- **Macro/industry-level analysis**: Connecting interest rates, venture capital, ahead-of-time compilation and the 'AI hangover' to explain why technologies over-promise and why developer work feels harder [2]. — The Free-Lunch Guide to Idea Circularity (LDN)
 
 **Lenses**
-- Staff: How to keep skills valuable and debug code you didn't write when AI scaffolds most of it [1,5,6].
-- Architect: Whether to build for AI agents, run inference locally vs cloud, and how platforms must change for a new class of builders [5,6,7].
-- Director: Hiring, delivery stability, and trust risks of mass AI adoption — plus supply-chain exposure via dependencies [2,5,7].
+- Staff: Your identity shifts from 'knower' to 'learner' [1][3], and your value moves toward debugging, architectural judgement and reviewing code you didn't write [4].
+- Architect: Architecture becomes a moat when AI can scaffold an app in a week [4], and platforms, security and frameworks must be redesigned for non-traditional builders [5].
+- Director: You're hiring harder-to-find juniors with weaker debugging skills [4], absorbing delivery-stability risk from untrusted AI tools [4], and deciding where to invest training and platform changes for a vastly larger, less experienced developer population [5].
 
 ## Companies (most sessions first)
 

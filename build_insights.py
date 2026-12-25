@@ -32,6 +32,7 @@ import math
 import pathlib
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 from dotenv import load_dotenv
@@ -349,6 +350,8 @@ def label_theme(members: list[dict], model: str) -> dict:
         try:
             out = llm.generate(prompt, model=model, schema=THEME_SCHEMA,
                                temperature=0.2).json()
+            if not re.search(r"[.!?)\]\"]$", out["summary"].strip()):
+                raise ValueError("summary cut off mid-sentence")
             break
         except Exception as e:                          # transient 5xx / bad JSON
             if attempt == 2:
@@ -425,10 +428,11 @@ def name_pass(themes: list[dict], by_id: dict, model: str) -> dict:
 def load_overrides() -> dict:
     """Reviewer edits, applied on every build so they survive re-runs.
 
-      {"themes": {"5": {"name": "...", "tagline": "...", "anchor": "<session id>"}},
+      {"themes": {"5": {"name": "...", "tagline": "...", "short": "...", "anchor": "<session id>"}},
        "areas":  {"0": "..."},
        "moves":  {"<session id>": 3}}
 
+    `short` is the one-line description on the front page (about 60 characters).
     `anchor` is any session the reviewer saw in that theme. Theme ids are
     stable for the same data, but adding a conference re-clusters; the anchor
     check turns a silently misapplied rename into a printed warning."""
@@ -436,18 +440,86 @@ def load_overrides() -> dict:
     return json.loads(p.read_text()) if p.exists() else {}
 
 
+def _drop_echo(name: str, detail: str) -> str:
+    """"Simulation testing" / "Simulation testing: simulating ..." -> "Simulating ..."."""
+    head, sep, rest = detail.partition(": ")
+    words = lambda x: {w for w in re.findall(r"[a-z]+", x.lower()) if w not in {"and", "the", "of", "for"}}
+    h = words(head)
+    if not sep or not h or len(h & words(name)) / len(h) < 0.6:
+        return detail
+    return rest[:1].upper() + rest[1:]
+
+
+def refresh_moved(model: str | None = None) -> None:
+    """Apply reviewer moves to the committed build, touching only the themes that
+    gain or lose a talk. They get a new summary, approaches and lenses, and keep
+    their name and tagline. A full build would re-describe every theme."""
+    path = OUT_DIR / "insights.json"
+    out = json.loads(path.read_text())
+    model = model or out["model"]         # so all themes read alike
+    recs = load_sessions()
+    ids = [r["id"] for r in recs]
+    themes = {th["id"]: th for th in out["themes"]}
+    changed = set()
+    for sid, t in load_overrides().get("moves", {}).items():
+        old = out["sessions"].get(sid, {}).get("theme")
+        if sid not in ids or int(t) not in themes or old is None:
+            print(f"  ! override move skipped: {sid} -> {t}")
+        elif old != int(t):
+            out["sessions"][sid]["theme"] = int(t)
+            changed |= {old, int(t)}
+    if not changed:
+        print("no moves to apply")
+        return
+    X = embed([cluster_text(r) for r in recs])
+    lab = np.asarray([-1 if (t := out["sessions"].get(i, {}).get("theme")) is None else t for i in ids])
+    if small := [t for t in changed if (lab == t).sum() < MIN_THEME]:
+        raise SystemExit(f"themes {small} would have fewer than {MIN_THEME} talks")
+    order = sorted(themes)
+    C = np.stack([X[lab == t].mean(0) for t in order])
+    C /= np.linalg.norm(C, axis=1, keepdims=True)
+    with ThreadPoolExecutor(6) as pool:          # fills the label cache; the loop below reads it
+        list(pool.map(lambda t: label_theme([r for r, x in zip(recs, lab) if x == t], model),
+                      sorted(changed)))
+    for t in sorted(changed):
+        th, c = themes[t], C[order.index(t)]
+        idx = np.where(lab == t)[0]
+        ms = [recs[i] for i in idx]
+        print(f"  re-describing theme {t} {th['name']} ({len(ms)} talks)")
+        new = resolve_refs(label_theme(ms, model), ms)
+        th.update({f: new[f] for f in ("summary", "approaches", "tensions", "lessons", "lenses", "misfits")})
+        for a in th["approaches"]:
+            a["detail"] = _drop_echo(a["name"], a["detail"])
+        th["sessions"] = [ids[i] for i in idx[np.argsort(-(X[idx] @ c))]]
+        mix: dict[str, int] = {}
+        for r in ms:
+            mix[r["conference_id"]] = mix.get(r["conference_id"], 0) + 1
+        th["conference_mix"] = mix
+        near = [order[j] for j in np.argsort(-(C @ c)) if order[j] != t]
+        th["neighbors"] = near[:3]
+    path.write_text(json.dumps(out, indent=1, ensure_ascii=False))
+    (OUT_DIR / "themes.md").write_text(review_md(out, {r["id"]: r for r in conferences.load_all()}))
+    print(f"wrote insights/insights.json: {len(changed)} of {len(themes)} themes refreshed")
+
+
 # ---------------------------------------------------------------------------- main
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--areas", type=int, default=AREAS, help="number of top-level areas")
     ap.add_argument("--sweep", action="store_true", help="score k=10..24 and stop")
-    ap.add_argument("--model", default=INSIGHT_MODEL)
+    ap.add_argument("--model", help=f"default {INSIGHT_MODEL}; with --moves, the model that wrote the other themes")
     ap.add_argument("--recluster", action="store_true",
                     help="discard the current themes and cluster from scratch")
+    ap.add_argument("--moves", action="store_true",
+                    help="only apply reviewer moves, and re-describe the themes they touch")
     args = ap.parse_args()
 
     load_dotenv(ROOT / ".env")
     tracing.sync_env()                      # batch path never traces; see tracing.py
+    if args.moves:
+        refresh_moved(args.model)
+        return
+    args.model = args.model or INSIGHT_MODEL
 
     recs = load_sessions()
     X = embed([cluster_text(r) for r in recs])
@@ -516,7 +588,10 @@ def main() -> None:
         elif o:
             th["name"] = o.get("name", th["name"])
             th["tagline"] = o.get("tagline", th["tagline"])
-            th["reviewed"] = True
+            if o.get("short"):
+                th["short"] = o["short"]
+            if o.get("name") or o.get("tagline"):
+                th["reviewed"] = True
     for a, nm in ov.get("areas", {}).items():
         names["areas"][int(a)] = nm
     areas = [{"id": a, "name": names["areas"].get(a, f"Area {a}"),
