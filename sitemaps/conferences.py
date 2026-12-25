@@ -84,6 +84,18 @@ def resolve(value: str | None) -> str | None:
                      + ", ".join(f"{k} ({c['name']})" for k, c in CONFERENCES.items()))
 
 
+def speaker_lines(rec: dict) -> list[str]:
+    """Speakers for a prompt: name, tagline and bio. Retrieval matches on bios, so
+    a model that isn't shown them denies what was just found for it."""
+    out = []
+    for s in rec["speakers"]:
+        if s.get("name"):
+            out.append(s["name"] + (f" — {s['tagline']}" if s.get("tagline") else ""))
+            if s.get("bio"):
+                out.append(f"  Bio: {' '.join(s['bio'].split())}")
+    return out or ["—"]
+
+
 def session_files() -> list[pathlib.Path]:
     """Parsed JSONL for every conference that has been parsed."""
     return [p for c in CONFERENCES.values() if (p := HERE / c["out"]).exists()]

@@ -242,11 +242,11 @@ class RagEngine:
 
     # ------------------------------------------------------------------ answer
     def render_session(self, rec: dict, n: int) -> str:
-        names = ", ".join(s["name"] for s in rec["speakers"] if s.get("name")) or "—"
+        who = "\n      ".join(conferences.speaker_lines(rec))
         when = " ".join(x for x in (rec.get("day_of_week"), rec.get("date"),
                                     rec.get("start_time"), rec.get("timezone")) if x)
         lines = [f"[{n}] {rec['title']}  ({rec['kind']}, {rec['conference']} {rec['year']})",
-                 f"    Speakers: {names}",
+                 f"    Speakers: {who}",
                  f"    When: {when} · {rec.get('duration_minutes') or '?'} min · {rec.get('location') or '?'}"]
         if rec.get("track"):
             lines.append(f"    Track: {rec['track']}")

@@ -3,9 +3,11 @@
 
 Two kinds of question come in, and they need different machinery:
 
-  lookup     "how many keynotes at NYC", "when is X", "what's in room Y"
+  lookup     "how many keynotes at NYC", "when is X", "what's in room Y",
+             "which speaker works at Z"
              -> the ADK router agent (app/agent.py), whose filter/aggregate
-                tools are exact. Top-k retrieval cannot count.
+                tools are exact. Top-k retrieval cannot count, and the
+                landscape's low BM25 weight buries company names.
   landscape  "how are teams handling agent memory?"
              -> hybrid retrieval, then ONE structured model call (streamed:
                 the takeaway and each approach go out as they complete) that groups
@@ -73,7 +75,8 @@ _LOOKUP = re.compile(r"""(
     \bwhere\ is\b | \bschedule\b | \bagenda\b | \bkeynotes?\b |
     \b(monday|tuesday|wednesday|thursday|friday)\b |
     \b(june|november|december)\ \d | \bfirst\ (talk|session)\b | \blast\ (talk|session)\b |
-    \bwho\ is\ (speaking|presenting|giving)\b | \bwhat\ is\ \w+(\ \w+)?\ (presenting|talking\ about)\b
+    \bwho(\ is|['’]s)\ (speaking|presenting|giving)\b | \b(which|what)\ speakers?\b |
+    \bwho\ works\ (at|for)\b | \bspeakers?\ (from|at)\b | \bwhat\ is\ \w+(\ \w+)?\ (presenting|talking\ about)\b
 )""", re.I | re.X)
 
 
@@ -169,13 +172,18 @@ def _verbatim(quote: str, abstract: str | None) -> bool:
     return len(q.split()) >= 4 and q in _norm(abstract)
 
 
-def _block(n: int, r: dict, theme_name: str | None) -> str:
+def _block(n: int, r: dict, theme_name: str | None, bio: bool = False) -> str:
+    """One evidence talk. `bio` adds the speaker bios, for a talk that was
+    retrieved because of one: otherwise the reason it is here is invisible."""
     who = "; ".join(f"{s['name']}" + (f" ({c})" if (c := _company(s.get("tagline"))) else "")
                     for s in r["speakers"] if s.get("name")) or "no speaker listed"
     ab = (r.get("abstract") or "").strip()
     if len(ab) > ABSTRACT_CHARS:
         ab = ab[:ABSTRACT_CHARS].rsplit(" ", 1)[0] + " ..."
     th = f" | theme: {theme_name}" if theme_name else ""
+    bios = " ".join(" ".join(s["bio"].split()) for s in r["speakers"] if s.get("bio")) if bio else ""
+    if bios:
+        ab += f"\n    Speaker bio (evidence too, but never quote it): {bios[:ABSTRACT_CHARS * 2]}"
     return f"[{n}] {r['title']} ({r['conference']}{th})\n    {who}\n    {ab}"
 
 
@@ -295,6 +303,7 @@ class Asker:
         ranked = [s["session_id"] for s in r["selected"]]
         recs = self.engine.sessions
         evidence = ranked[:EVIDENCE]
+        on_bio = {s["session_id"] for s in r["selected"] if s["chunk_type"] == "speaker"}
 
         themes = Counter(t for s in evidence if (t := self._theme_of(s)) is not None)
         yield {"type": "stage", "stage": "found",
@@ -308,7 +317,7 @@ class Asker:
         prompt = PROMPT.format(
             lens_desc=LENSES[lens], question=question, n=len(evidence),
             other_lenses=" and ".join(others),
-            evidence="\n\n".join(_block(i + 1, recs[s], self._theme_name(self._theme_of(s)))
+            evidence="\n\n".join(_block(i + 1, recs[s], self._theme_name(self._theme_of(s)), s in on_bio)
                                  for i, s in enumerate(evidence)))
         import llm
         ids = evidence
