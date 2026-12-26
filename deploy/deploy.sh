@@ -18,7 +18,8 @@ gcloud builds submit --config deploy/cloudbuild.yaml --substitutions "_IMAGE=$IM
 
 # plain settings from .env, plus the public-mode knobs
 envs="ATLAS_PUBLIC=1@FEEDBACK_STORE=firestore@FIRESTORE_DATABASE=$FIRESTORE_DB"
-envs+="@ASK_PER_HOUR=${ASK_PER_HOUR:-20}@ASK_PER_DAY=${ASK_PER_DAY:-400}"
+envs+="@ASK_PER_HOUR=${ASK_PER_HOUR:-20}@ASK_PER_DAY=${ASK_PER_DAY:-2000}"
+envs+="@SUGGEST_PER_HOUR=${SUGGEST_PER_HOUR:-15}@SUGGEST_PER_DAY=${SUGGEST_PER_DAY:-1500}"   # "For my work"
 envs+="@LANGSMITH_PROJECT=${LANGSMITH_PROJECT:-qcon-atlas-testers}"
 for k in "${PLAIN_ENV[@]}"; do v=$(envval "$k"); [ -n "$v" ] && envs+="@$k=$v"; done
 secrets=""
