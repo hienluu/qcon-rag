@@ -1,0 +1,30 @@
+{"question": "What do talks say about microVMs?", "term": "microvms"}
+{"question": "how are teams using ebpf?", "term": "ebpf"}
+{"question": "What are teams learning from Kafka in production?", "term": "kafka"}
+{"question": "how do teams run flink pipelines?", "term": "flink"}
+{"question": "What do talks say about WebGPU?", "term": "webgpu"}
+{"question": "How are teams using DuckDB?", "term": "duckdb"}
+{"question": "lessons from running Cassandra at scale", "term": "cassandra"}
+{"question": "how are people using langgraph for agents?", "term": "langgraph"}
+{"question": "What should we know about SBOMs?", "term": "sboms"}
+{"question": "How does CHERI improve memory safety?", "term": "cheri"}
+{"question": "is anyone using erlang for reliability?", "term": "erlang"}
+{"question": "What do talks say about gVisor for sandboxing?", "term": "gvisor"}
+{"question": "how do teams use opentelemetry with agents?", "term": "opentelemetry"}
+{"question": "How are teams using GraphRAG?", "term": "graphrag"}
+{"question": "What are the lessons from using Iceberg?", "term": "iceberg"}
+{"question": "how do teams use dynamodb for agent state?", "term": "dynamodb"}
+{"question": "What do talks say about vLLM?", "term": "vllm"}
+{"question": "how does spiffe help with agent identity?", "term": "spiffe"}
+{"question": "What do talks say about InfiniBand and GPU networking?", "term": "infiniband"}
+{"question": "Is Backstage still worth it for platform teams?", "term": "backstage"}
+{"question": "how do teams tune postgres for ai workloads?", "term": "postgres"}
+{"question": "What are teams doing with WebAssembly and Wasm?", "term": "wasm"}
+{"question": "How do teams handle PII in LLM apps?", "term": "pii"}
+{"question": "what do talks say about sqlite?", "term": "sqlite"}
+{"question": "How are teams using Cursor day to day?", "term": "cursor"}
+{"question": "how does openclaw change security?", "term": "openclaw"}
+{"question": "What do talks say about gRPC performance?", "term": "grpc"}
+{"question": "How are teams moving off MySQL?", "term": "mysql"}
+{"question": "what is said about parquet file formats?", "term": "parquet"}
+{"question": "How do teams use Ray for training and serving?", "term": "ray"}

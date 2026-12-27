@@ -374,7 +374,11 @@ class Asker:
         named = [] if not (who := sessions.names_in(question)) else [
             s["id"] for n in who for s in sessions.filter_sessions(speaker=n, conference=conference)["sessions"]
             if s["id"] in recs][:4]
+        # The same goes for products and projects few talks mention (Cassandra, SQLite). They take
+        # the last places, so the best matches still come first.
         evidence = list(dict.fromkeys(named + ranked))[:EVIDENCE]
+        extra = [s for s in sessions.talks_naming(question, conference) if s in recs and s not in evidence][:4]
+        evidence = evidence[:EVIDENCE - len(extra)] + extra
         on_bio = {s["session_id"] for s in r["selected"] if s["chunk_type"] == "speaker"}
 
         themes = Counter(t for s in evidence if (t := self._theme_of(s)) is not None)

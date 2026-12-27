@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import collections
 import difflib
+import functools
 import re
 import unicodedata
 
@@ -124,6 +125,53 @@ def names_in(text: str) -> list[str]:
     """Speakers whose name appears in the text, in program spelling."""
     t = f" {fold(text)} "
     return list(dict.fromkeys(n for f, n in _name_index().items() if f" {f} " in t))
+
+
+# Always capitalized in the program, but ordinary words in a question: these count only when
+# the question capitalizes them too ("Ray", "Conductor").
+_ORDINARY = set("""ablaze acts april august autopilot avalanche buffers cat classical claws clay coffee collider
+    composer compromised computer conductor cursor designer dimension eat edition english excellence exemplar february
+    feed gallery goldfish hall harmonious hat hibernation holly inspector institute lie lightning linear march members
+    migrator nation notation outlook overflow paper perception pixel planner playbooks polar portfolio ramp ray render
+    revenge sheets snap soap sonnet spark spectre stuffed touchpoints transformers tuesday university urls volcano
+    vortex weakly wise""".split())
+_EVENT_WORDS = {"qcon", "qconai", "sf", "london", "boston", "york"}         # the conferences, not a subject
+_WORD = re.compile(r"[A-Za-z][A-Za-z0-9]+")
+RARE = 4        # a name in more talks than this is a topic, and ranking handles topics
+
+
+@functools.lru_cache(maxsize=1)
+def _term_index() -> dict[str, set[str]]:
+    """Names of products, projects and standards -> ids of the talks that mention them. A name is
+    a word the abstracts never write in lower case ("Kafka", "eBPF"; not "kitchen"). A capital
+    that only starts a sentence, or is in a title, proves nothing, so it doesn't make a name."""
+    plain, names = set(), set()
+    talks: dict[str, set[str]] = {}
+    for r in load():
+        title, text = r.get("title") or "", r.get("abstract") or ""
+        for part in (title, text):
+            for m in _WORD.finditer(part):
+                w = m[0]
+                talks.setdefault(w.lower(), set()).add(r["id"])
+                if w.islower():
+                    plain.add(w)
+                elif re.search(r".[A-Z]|\d", w) or \
+                        (part is text and re.search(r"[a-z0-9,;)][\"'”’]?\s+[\"'“‘(]*$", text[max(0, m.start() - 6):m.start()])):
+                    names.add(w.lower())
+    return {w: talks[w] for w in names - plain - _EVENT_WORDS}
+
+
+def talks_naming(question: str, conference: str | None = None) -> list[str]:
+    """Talks that mention a rarely mentioned name the question uses: "lessons from running
+    Cassandra" -> the one talk that says Cassandra. Rarest name first."""
+    idx = _term_index()
+    here = {r["id"] for r in load() if _in_conf(r, conference)}
+    found = []
+    for w in dict.fromkeys(_WORD.findall(question)):
+        k = w.lower()
+        if k in idx and len(idx[k]) <= RARE and not (k in _ORDINARY and (w.islower() or question.startswith(w))):
+            found.append(sorted(idx[k] & here))
+    return list(dict.fromkeys(s for ids in sorted(found, key=len) for s in ids))
 
 
 def similar_names(name: str, n: int = 3) -> list[str]:
