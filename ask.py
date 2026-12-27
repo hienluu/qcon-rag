@@ -305,7 +305,9 @@ class Asker:
             if ev["type"] == "answer" and ev.get("covered") is False:
                 # Topic search came up empty. It sees only a few talks, so before saying the
                 # program doesn't cover this, check the facts (names, companies, schedule).
+                # That takes several seconds and rarely finds anything, so show this answer meanwhile.
                 yield {"type": "stage", "stage": "check", "detail": "No direct match; checking program facts"}
+                yield {"type": "partial", "part": "uncovered", "answer": {**ev, "routed_by": routed_by}}
                 try:
                     exact = list(self._lookup(question, conference))[-1]
                 except Exception as e:           # noqa: BLE001 — a failed check must not lose the answer

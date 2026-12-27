@@ -278,21 +278,24 @@ def _ask(request: Request, q: str, conference: str | None, lens: str, src: str,
         if refused:
             yield sse({"type": "error", "limit": True, "detail": refused})
             return
+        shown = None                              # a "not covered" answer, while the facts are checked
         try:
             for ev in within(ANSWER_TIMEOUT_S, answer()):
                 if ev.get("type") == "answer":
                     yield from last(ev)
                 else:
+                    if ev.get("part") == "uncovered":
+                        shown = ev["answer"]
                     yield sse(ev)
         except TooSlow:
             print(f"[ask] no answer after {ANSWER_TIMEOUT_S}s", flush=True)
-            yield from last({"type": "error", "slow": True,
+            yield from last(shown or {"type": "error", "slow": True,
                              "detail": "This is taking longer than usual. Please try again in a minute."})
         except Exception as e:
             print(f"[ask] {type(e).__name__}: {e}", flush=True)
             detail = ("The model call failed. Please try again in a minute." if PUBLIC
                       else f"{type(e).__name__}: {e}")      # locally, show the real cause
-            yield from last({"type": "error", "detail": detail})
+            yield from last(shown or {"type": "error", "detail": detail})
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

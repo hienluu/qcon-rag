@@ -93,6 +93,21 @@ def test_fallback(monkeypatch, covered, exact, kind):
     assert len(got) == 1 and got[0]["kind"] == kind and "exact_match" not in got[0]
 
 
+def test_the_uncovered_answer_is_shown_before_the_facts_are_checked(monkeypatch):
+    a = ask.Asker.__new__(ask.Asker)
+    a._cache = {}
+    order = []
+    monkeypatch.setattr(a, "_landscape", lambda *_: iter([{"type": "answer", "kind": "landscape", "covered": False}]))
+
+    def lookup(*_):
+        order.append("checked")
+        yield {"type": "answer", "kind": "lookup", "exact_match": False}
+    monkeypatch.setattr(a, "_lookup", lookup)
+    for e in a.ask("How do teams use it?"):
+        order.append(e.get("part") or e["type"])
+    assert order == ["stage", "uncovered", "checked", "answer"]
+
+
 def test_search_hits_do_not_count_as_an_exact_match():
     assert not agent_runner._found("search_sessions", {}, {"total": 9, "sessions": [1]})
     assert not agent_runner._found("aggregate_sessions", {}, {"total": 295, "groups": []})

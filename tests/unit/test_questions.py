@@ -130,3 +130,22 @@ def test_the_limit_is_on_the_whole_answer_not_each_step():
             got.append(x)
     assert 2 <= len(got) <= 6
     assert list(public.within(5, iter([1, 2]))) == [1, 2]
+
+
+@pytest.mark.parametrize("problem", ["slow", "broken"])
+def test_an_uncovered_answer_stands_when_the_check_fails(site, monkeypatch, problem):
+    import time
+    c, rows = site
+    early = {"type": "answer", "kind": "landscape", "covered": False, "routed_by": "m"}
+
+    class Asker:
+        def ask(self, q, conference, lens, fresh=False):
+            yield {"type": "partial", "part": "uncovered", "answer": early}
+            if problem == "broken":
+                raise RuntimeError("model down")
+            time.sleep(.5)
+    monkeypatch.setattr(server, "get_asker", Asker)
+    monkeypatch.setattr(server, "ANSWER_TIMEOUT_S", .2)
+    r = c.post("/api/ask", json={"q": "kitchen?"}).text.strip().split("\n\n")
+    assert json.loads(r[-1][6:]) == early and "error" not in r[-1]
+    assert [(x["outcome"], x["covered"]) for x in rows()] == [("answer", False)]

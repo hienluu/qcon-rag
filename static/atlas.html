@@ -362,6 +362,7 @@
   .meta{font-size:12px;color:var(--dimmer);margin-top:18px}
 
   /* ---------- answer page (static/DESIGN.md, "The answer page") */
+  .checking{font-size:13px;color:var(--dim);margin:8px 0 0} .checking.found{margin:-2px 0 14px}
   .qmeta{font-size:13px;color:var(--dim);margin:-2px 0 20px}
   .lens.tk{margin:0 0 32px}
   .lens.tk .takeaway{font-family:var(--serif);font-size:20px;line-height:1.45;margin:6px 0 0;max-width:66ch}
@@ -1013,6 +1014,7 @@ function renderAsk(params){
 
   const stages = [];
   let live = null;                                 // set once the talks are found: {ids}
+  let early = false;                               // a "not covered" answer is up, still being checked
   const page = $('#ans');                          // this question's page; gone if the reader navigates away
   es = new EventPost('/api/ask', {q, lens: S.lens, conference: c || null, src});
   es.onmessage = m => {
@@ -1054,22 +1056,32 @@ function renderAsk(params){
         box.querySelectorAll('.ph').forEach((p, j) => { if(j > 0) p.remove(); });
         box.removeAttribute('aria-hidden');
         const note = $('#ph-note'); if(note) note.textContent = `${ev.index + 1} so far, more arriving…`;
+      } else if(ev.part === 'uncovered'){
+        // no talk answers it: say so now, while the exact lookup makes sure (several seconds)
+        const y = scrollY; showAnswer(ev.answer); scrollTo(0, y); early = true;
+        $('#ans .notcovered').insertAdjacentHTML('afterend', '<p class="checking" role="status">Still checking speakers, companies and schedules for a direct match…</p>');
       }
+    } else if(ev.type === 'answer' && early && !ev.fallback){
+      // the check found nothing, so the page is already right: leave what the reader is doing alone
+      es.close(); es = null; answers.set(key, ev); $('.checking')?.remove();
     } else if(ev.type === 'answer'){
       es.close(); es = null; answers.set(key, ev);
+      const typed = $('#follow-ask [name=q]')?.value;       // a follow-up begun on the early answer
       // the final render rebuilds the page: keep the reader's place and any card they opened
       const open = [...document.querySelectorAll('.arow-h[aria-expanded="true"]')].map(b => b.closest('.arow').id);
       const y = scrollY;
       showAnswer(ev);
       open.forEach(id => { const h = $('#' + id + ' .arow-h'); if(h){ h.setAttribute('aria-expanded', 'true'); h.closest('.arow').classList.add('open'); $('#' + h.getAttribute('aria-controls')).hidden = false; } });
-      if(live) scrollTo(0, y);
+      if(live) scrollTo(0, early ? 0 : y);
+      if(early) $('#ans h1').insertAdjacentHTML('afterend', '<p class="checking found" role="status">Found a direct match in the program.</p>');
+      if(typed && $('#head-ask [name=q]')) $('#head-ask [name=q]').value = typed;
     } else if(ev.type === 'error'){
       es.close(); es = null; $('#reading')?.remove(); $('#ans-rail').innerHTML = '';
       notice(ev.limit ? `<p class="notcovered limit">${esc(ev.detail)} You can still browse the themes, and questions someone has already asked answer instantly.</p>`
                       : ev.slow ? `<p class="notcovered">${esc(ev.detail)}</p>` : `<p class="notcovered">Something went wrong: ${esc(ev.detail)}</p>`);
     }
   };
-  es.onerror = () => { if(es){ es.close(); es = null; $('#reading')?.remove(); const rl = $('#ans-rail'); if(rl) rl.innerHTML = '';
+  es.onerror = () => { if(es){ es.close(); es = null; if(early){ $('.checking')?.remove(); return; } $('#reading')?.remove(); const rl = $('#ans-rail'); if(rl) rl.innerHTML = '';
     if(document.body.contains(page)) notice(`<p class="notcovered">Lost the connection to the server. Is it still running?</p>`); } };
   // in place of the progress list, or after the streamed takeaway if that already replaced it
   function notice(html){ const st = $('#stages'); if(st) st.outerHTML = html; else page.insertAdjacentHTML('beforeend', html); }
