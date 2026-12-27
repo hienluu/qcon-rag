@@ -64,8 +64,8 @@ def report(rows: list[dict], top: int = 15) -> str:
         out.append(f"{'Routing':<12}the rules decided {rules}")
     if gaps := [r for r in rows if r.get("covered") is False]:
         listing("NOT COVERED by the talks", gaps)
-    if bad := [r for r in rows if r.get("outcome") == "error"]:
-        listing("FAILED", bad)
+    if bad := [r for r in rows if r.get("outcome") in ("error", "timeout")]:
+        listing("FAILED or too slow", bad)
     if back := [r for r in rows if r.get("fallback")]:
         listing("Sent to topic search, answered from program facts", back)
     own = [r for r in rows if r.get("src") != "starter"]

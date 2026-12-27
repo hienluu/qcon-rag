@@ -181,19 +181,21 @@ def reset() -> None:
 def generate(prompt: str, *, tier: str = "fast", system: str | None = None,
              schema: dict | None = None, temperature: float = 0.0,
              thinking: str | None = None, model: str | None = None,
-             reasoning_effort: str | None = None, _http_client=None) -> Result:
+             reasoning_effort: str | None = None, timeout: float | None = None,
+             _http_client=None) -> Result:
     """Generate text, or a JSON string matching `schema` (JSON-schema dict).
 
     `thinking` is a Gemini thinking level ("low", ...); OpenAI-compatible
     endpoints get LLM_REASONING_EFFORT instead, since many reject the field.
     `reasoning_effort` overrides that env value for one call ("" omits it, so
     the model uses its own default) — e.g. a judge that should reason even
-    when answers are generated without it."""
+    when answers are generated without it. `timeout` (seconds, OpenAI-compatible
+    endpoints) limits each silence, not the whole call; the default is minutes."""
     model = model or model_name(tier)
     if provider() == "gemini":
         return _gen_gemini(prompt, model, system, schema, temperature, thinking)
     return _gen_openai(prompt, model, system, schema, temperature, _http_client,
-                       reasoning_effort)
+                       reasoning_effort, timeout)
 
 
 def _gen_gemini(prompt, model, system, schema, temperature, thinking) -> Result:
@@ -216,10 +218,10 @@ _json_mode_for: dict[str, str] = {}      # model -> first mode that worked
 
 
 def _gen_openai(prompt, model, system, schema, temperature, http_client,
-                effort_override=None) -> Result:
+                effort_override=None, timeout=None) -> Result:
     import openai
     client = _openai(http_client)
-    extra = {}
+    extra = {"timeout": timeout} if timeout else {}
     effort = os.environ.get("LLM_REASONING_EFFORT") if effort_override is None else effort_override
     if effort:
         extra["reasoning_effort"] = effort
@@ -285,7 +287,8 @@ class Stream:
 def stream(prompt: str, *, tier: str = "fast", system: str | None = None,
            schema: dict | None = None, temperature: float = 0.0,
            thinking: str | None = None, model: str | None = None,
-           reasoning_effort: str | None = None, _http_client=None) -> Stream:
+           reasoning_effort: str | None = None, timeout: float | None = None,
+             _http_client=None) -> Stream:
     """generate(), but the text arrives as it is written. Same arguments, same
     JSON-mode fallbacks: a mode the endpoint rejects up front is skipped before
     any text is yielded. If the finished text is not valid JSON, iteration
@@ -294,7 +297,7 @@ def stream(prompt: str, *, tier: str = "fast", system: str | None = None,
     if provider() == "gemini":
         return Stream(_stream_gemini(prompt, model, system, schema, temperature, thinking))
     return Stream(_stream_openai(prompt, model, system, schema, temperature, _http_client,
-                                 reasoning_effort))
+                                 reasoning_effort, timeout))
 
 
 def _stream_gemini(prompt, model, system, schema, temperature, thinking):
@@ -318,10 +321,10 @@ def _stream_gemini(prompt, model, system, schema, temperature, thinking):
 
 
 def _stream_openai(prompt, model, system, schema, temperature, http_client,
-                   effort_override=None):
+                   effort_override=None, timeout=None):
     import openai
     client = _openai(http_client)
-    extra = {}
+    extra = {"timeout": timeout} if timeout else {}
     effort = os.environ.get("LLM_REASONING_EFFORT") if effort_override is None else effort_override
     if effort:
         extra["reasoning_effort"] = effort

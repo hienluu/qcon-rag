@@ -202,7 +202,7 @@ def _model():
                     yield resp
 
         return NameSafeLlm(model=f"openai/{name}", api_base=llm.base_url(),
-                       api_key=llm.api_key(), num_retries=2)
+                       api_key=llm.api_key(), num_retries=2, timeout=30)
     return Gemini(model=name, retry_options=types.HttpRetryOptions(attempts=3))
 
 

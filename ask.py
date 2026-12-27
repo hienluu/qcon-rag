@@ -423,7 +423,7 @@ class Asker:
         # quotes checked) but don't count toward diagnostics. The final answer
         # is always rebuilt from the complete JSON; if streaming fails, fall
         # back to one plain call and the page re-renders from that.
-        kw = dict(tier="quality", schema=SCHEMA, temperature=0.3, thinking=THINKING)
+        kw = dict(tier="quality", schema=SCHEMA, temperature=0.3, thinking=THINKING, timeout=30)
         raw, watch = None, _Partial()
         try:
             st = llm.stream(prompt, **kw)

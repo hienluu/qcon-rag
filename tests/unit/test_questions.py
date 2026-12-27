@@ -94,3 +94,39 @@ def test_the_report():
     assert "Kitchen?" in gaps and "Retries" not in gaps and "\x1b" not in text
     assert "Ready?" not in text.split("MOST ASKED")[1]
     assert questions.report([]) == "No questions recorded yet."
+
+
+def test_a_slow_answer_stops_with_a_kind_message_and_is_kept_for_next_time(site, monkeypatch):
+    import time
+    c, rows = site
+
+    class Slow:
+        def ask(self, q, conference, lens, fresh=False):
+            yield {"type": "stage", "detail": "searching"}
+            time.sleep(.6)
+            yield {"type": "answer", "kind": "landscape", "covered": True, "routed_by": "rules"}
+    monkeypatch.setattr(server, "get_asker", Slow)
+    monkeypatch.setattr(server, "ANSWER_TIMEOUT_S", .2)
+    t = time.perf_counter()
+    r = c.post("/api/ask", json={"q": "slow?"}).text
+    assert time.perf_counter() - t < .55
+    assert "searching" in r and '"slow": true' in r and "try again" in r and '"type": "answer"' not in r
+    assert rows()[0]["outcome"] == "timeout"
+    time.sleep(.6)
+    assert '"type": "answer"' in c.post("/api/ask", json={"q": "slow?"}).text
+    assert rows()[1]["from_cache"]
+
+
+def test_the_limit_is_on_the_whole_answer_not_each_step():
+    import time
+
+    def drip():
+        for i in range(20):
+            time.sleep(.05)
+            yield i
+    got = []
+    with pytest.raises(public.TooSlow):
+        for x in public.within(.3, drip()):
+            got.append(x)
+    assert 2 <= len(got) <= 6
+    assert list(public.within(5, iter([1, 2]))) == [1, 2]

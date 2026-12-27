@@ -1067,7 +1067,7 @@ function renderAsk(params){
     } else if(ev.type === 'error'){
       es.close(); es = null; $('#reading')?.remove(); $('#ans-rail').innerHTML = '';
       notice(ev.limit ? `<p class="notcovered limit">${esc(ev.detail)} You can still browse the themes, and questions someone has already asked answer instantly.</p>`
-                      : `<p class="notcovered">Something went wrong: ${esc(ev.detail)}</p>`);
+                      : ev.slow ? `<p class="notcovered">${esc(ev.detail)}</p>` : `<p class="notcovered">Something went wrong: ${esc(ev.detail)}</p>`);
     }
   };
   es.onerror = () => { if(es){ es.close(); es = null; $('#reading')?.remove(); const rl = $('#ans-rail'); if(rl) rl.innerHTML = '';

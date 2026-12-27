@@ -29,7 +29,7 @@ load_dotenv(ROOT / ".env")
 tracing.sync_env()          # neutralize any LANGSMITH_TRACING from .env until enable() runs
 
 from engine import RagEngine  # noqa: E402  — must follow sync_env()
-from public import (PUBLIC, client_ip, ask_limiter, feedback_limiter,  # noqa: E402
+from public import (ANSWER_TIMEOUT_S, PUBLIC, TooSlow, within, client_ip, ask_limiter, feedback_limiter,  # noqa: E402
                     suggest_limiter, question_limiter, answer_cache,
                     question_record, save_feedback, save_question)
 
@@ -263,6 +263,12 @@ def _ask(request: Request, q: str, conference: str | None, lens: str, src: str,
         if t:
             t.join(timeout=5)
 
+    def answer():
+        for ev in get_asker().ask(q, conference or None, lens, fresh=fresh):
+            if ev.get("type") == "answer":
+                answer_cache.put(key, ev)         # here, so that a late answer is kept for the next try
+            yield ev
+
     def stream():
         hit = None if fresh else answer_cache.get(key)
         if hit:                                   # same question already answered: free
@@ -273,12 +279,15 @@ def _ask(request: Request, q: str, conference: str | None, lens: str, src: str,
             yield sse({"type": "error", "limit": True, "detail": refused})
             return
         try:
-            for ev in get_asker().ask(q, conference or None, lens, fresh=fresh):
+            for ev in within(ANSWER_TIMEOUT_S, answer()):
                 if ev.get("type") == "answer":
-                    answer_cache.put(key, ev)
                     yield from last(ev)
                 else:
                     yield sse(ev)
+        except TooSlow:
+            print(f"[ask] no answer after {ANSWER_TIMEOUT_S}s", flush=True)
+            yield from last({"type": "error", "slow": True,
+                             "detail": "This is taking longer than usual. Please try again in a minute."})
         except Exception as e:
             print(f"[ask] {type(e).__name__}: {e}", flush=True)
             detail = ("The model call failed. Please try again in a minute." if PUBLIC

@@ -100,6 +100,44 @@ question_limiter = Limiter(_int("QUESTIONS_PER_HOUR", 120 if PUBLIC else 10_000)
                            _int("QUESTIONS_PER_DAY", 10_000 if PUBLIC else 1_000_000), "question records")
 
 
+ANSWER_TIMEOUT_S = max(1, _int("ANSWER_TIMEOUT_S", 30))      # most answers take 3 to 10
+
+
+class TooSlow(Exception):
+    pass
+
+
+def within(seconds: float, events):
+    """Pass on `events` (an iterator), raising TooSlow once `seconds` have gone by in total.
+
+    It runs in its own thread, because a model call that hangs can't be interrupted. That
+    thread carries on after TooSlow, so an answer that is merely late can still be saved."""
+    import contextvars
+    import queue
+    q: queue.Queue = queue.Queue()
+    end = time.monotonic() + seconds
+
+    def work():
+        try:
+            for ev in events:
+                q.put((ev, None))
+            q.put((None, None))
+        except BaseException as e:       # noqa: BLE001 - raised again by the reader below
+            q.put((None, e))
+
+    threading.Thread(target=contextvars.copy_context().run, args=(work,), daemon=True).start()
+    while True:
+        try:
+            ev, err = q.get(timeout=max(0, end - time.monotonic()))
+        except queue.Empty:
+            raise TooSlow from None
+        if err:
+            raise err
+        if ev is None:
+            return
+        yield ev
+
+
 class AnswerCache:
     """LRU of finished answers keyed by normalized question, scope and lens."""
 
@@ -158,7 +196,7 @@ def question_record(q: str, conference: str | None, lens: str, src: str, ev: dic
     """What questions.py needs to know about one question and how it was answered."""
     return {"q": q, "conference": conference or None, "lens": lens,
             "src": src if src in QUESTION_SOURCES else "link",
-            "outcome": ev.get("type"), "kind": ev.get("kind"), "routed_by": ev.get("routed_by"),
+            "outcome": "timeout" if ev.get("slow") else ev.get("type"), "kind": ev.get("kind"), "routed_by": ev.get("routed_by"),
             # topic search found nothing: did the program facts answer it instead?
             "covered": ev.get("covered"), "fallback": bool(ev.get("fallback")),
             "from_cache": from_cache, "latency_s": None if from_cache else round(waited, 2)}     # the whole wait, routing included
