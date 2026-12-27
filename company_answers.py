@@ -28,6 +28,9 @@ _FROM = [re.compile(p, re.I) for p in (
     r"^who(?:\s+is|\s+are|['’]s)?\s+(?:here\s+)?(?:from|works?\s+(?:at|for)|speaking\s+from)\s+(?P<x>.+)$",
     r"^(?:does|did|do)\s+(?P<x>.+?)\s+(?:have|has|send|bring)\s+(?:any\s+|a\s+)?speakers?$",
 )]
+# "Netflix speakers": no "from", so only the exact name of an employer in the program counts
+# ("keynote speakers", "AI speakers" are not companies)
+_BARE = re.compile(r"^(?:(?:the|all|any|list|show me|how many|which|who are|what)\s+)*(?P<x>.+?)\s+speakers?(?:\s+(?:are|were)(?:\s+there)?)?$", re.I)
 _TAIL = re.compile(r"\s+(here|there|presenting|speaking|present|speak|talking|attending|giving talks|this year|in 2026)$", re.I)
 
 
@@ -59,6 +62,8 @@ def answer(question: str, conference: str | None = None) -> dict | None:
             if found and (found["total"] or (conference and sessions.speakers_by_company(x)["total"])):
                 return _company(x, found, conference)
             return None
+    if (m := _BARE.match(_TAIL.sub("", q))) and (name := _as_written(m["x"].strip(" ,\"'“”"))):
+        return _company(name, sessions.speakers_by_company(name, conference), conference)
     return None
 
 
@@ -82,10 +87,14 @@ def _ranking(conference: str | None) -> dict:
             "tool_calls": [{"name": "rank_companies", "args": {"conference": conference or ""}}]}
 
 
-def _company(x: str, f: dict, conference: str | None) -> dict:
-    # the name as the program writes it, when it is the same words
+def _as_written(x: str) -> str | None:
+    """The company's name as the program writes it, when `x` is the same words."""
     known = {sessions.fold(c["company"]).replace(" ", ""): c["company"] for c in sessions.rank_companies()["companies"]}
-    name = known.get(sessions.fold(x).replace(" ", ""), x)
+    return known.get(sessions.fold(x).replace(" ", ""))
+
+
+def _company(x: str, f: dict, conference: str | None) -> dict:
+    name = _as_written(x) or x
     talks = {(s["title"], s["conference"]) for p in f["speakers"] for s in p["sessions"]}
     if not f["total"]:
         L = [f"No speaker {_place(conference)} has a job title at {name}. It does have speakers at other QCon 2026 events."]

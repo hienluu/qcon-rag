@@ -43,3 +43,21 @@ def test_open_questions_are_never_caught():
 
 def test_scoped_to_an_event_the_company_was_not_at():
     assert "No speaker at QCon London" in C.answer("any speakers from Baseten?", "london-2026")["text"]
+
+
+@pytest.mark.parametrize("q", ["Netflix speakers", "netflix speakers?", "How many Netflix speakers are there?",
+                               "list all Netflix speakers", "Any Netflix speakers?"])
+def test_the_short_form_is_counted_from_the_data(q):
+    assert C.answer(q)["text"].startswith("**15 speakers from Netflix**")
+
+
+def test_the_short_form_keeps_to_the_conference():
+    assert C.answer("Netflix speakers at QCon SF")["text"].startswith("**11 speakers from Netflix** at QCon San Francisco")
+    assert "No speaker at QCon AI Boston" in C.answer("Netflix speakers", "boston-2026")["text"]
+
+
+@pytest.mark.parametrize("q", ["keynote speakers", "AI speakers", "women speakers", "all speakers", "speakers", "founder speakers",
+                               "how many speakers are there?", "London speakers", "Nonexistent Corp speakers",
+                               "Netflix and Google speakers", "who are the speakers", "best speakers"])
+def test_other_kinds_of_speakers_are_not_companies(q):
+    assert C.answer(q) is None
