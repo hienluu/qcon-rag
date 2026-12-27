@@ -312,7 +312,7 @@ class Asker:
                     print(f"[ask] fact check failed ({type(e).__name__}: {e})", flush=True)
                     exact = {}
                 if exact.pop("exact_match", False):
-                    ev = exact
+                    ev = {**exact, "fallback": True}
             ev.pop("exact_match", None)
             if ev["type"] == "answer":
                 ev["routed_by"] = routed_by

@@ -30,7 +30,8 @@ tracing.sync_env()          # neutralize any LANGSMITH_TRACING from .env until e
 
 from engine import RagEngine  # noqa: E402  — must follow sync_env()
 from public import (PUBLIC, client_ip, ask_limiter, feedback_limiter,  # noqa: E402
-                    suggest_limiter, answer_cache, save_feedback)
+                    suggest_limiter, question_limiter, answer_cache,
+                    question_record, save_feedback, save_question)
 
 app = FastAPI(title="QCon RAG Explorer",
               description="A glass-box RAG pipeline over the QCon AI Boston 2026 program")
@@ -209,14 +210,32 @@ def get_asker():
     return asker
 
 
+class AskIn(BaseModel):
+    q: str = Field(max_length=2000)
+    conference: str | None = Field(None, max_length=40)
+    lens: str = Field("architect", max_length=20)
+    src: str = Field("", max_length=20)           # how the question was asked: public.QUESTION_SOURCES
+
+
+@app.post("/api/ask")
+def ask(body: AskIn, request: Request) -> StreamingResponse:
+    """What the page uses. POST, so questions stay out of the request logs, which
+    keep the web address next to the visitor's IP address."""
+    return _ask(request, body.q, body.conference, body.lens, body.src)
+
+
 @app.get("/api/ask")
-def ask(request: Request, q: str, conference: str | None = None,
-        lens: str = "architect", fresh: bool = False) -> StreamingResponse:
+def ask_get(request: Request, q: str, conference: str | None = None,
+            lens: str = "architect", fresh: bool = False) -> StreamingResponse:
+    """The same, for the evals and for pages opened before a deploy. `fresh`
+    skips saved answers and the question record; ignored when public."""
+    return _ask(request, q, conference, lens, "", fresh and not PUBLIC)
+
+
+def _ask(request: Request, q: str, conference: str | None, lens: str, src: str,
+         fresh: bool = False) -> StreamingResponse:
     """Server-sent events: progress stages, then one answer (or an error).
-    GET so the browser's EventSource can consume it directly. Errors and limits
-    are sent as events, not HTTP codes: EventSource can't read an error body.
-    `fresh` skips saved answers, for the evals; ignored when public."""
-    fresh = fresh and not PUBLIC
+    Errors and limits are sent as events, not HTTP codes."""
     q = q.strip()[:500]
     if not q:
         raise HTTPException(status_code=400, detail="empty question")
@@ -228,12 +247,26 @@ def ask(request: Request, q: str, conference: str | None = None,
             raise HTTPException(status_code=400, detail=str(e))
 
     sse = lambda ev: f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
-    key = answer_cache.key(q, conference, lens)
+    key, t0 = answer_cache.key(q, conference, lens), time.perf_counter()
+
+    def last(ev: dict, from_cache: bool = False):
+        """Send the final event and record the question. The record is started first, since the
+        page may hang up once it has the answer, and waited for after: Cloud Run slows the
+        processor when no request is open."""
+        t = None
+        if not fresh and question_limiter.check(client_ip(request)) is None:
+            t = threading.Thread(target=save_question, daemon=True,
+                                 args=(question_record(q, conference, lens, src, ev, from_cache,
+                                                       time.perf_counter() - t0),))
+            t.start()
+        yield sse(ev)
+        if t:
+            t.join(timeout=5)
 
     def stream():
         hit = None if fresh else answer_cache.get(key)
         if hit:                                   # same question already answered: free
-            yield sse(hit)
+            yield from last(hit, from_cache=True)
             return
         refused = ask_limiter.check(client_ip(request))
         if refused:
@@ -243,12 +276,14 @@ def ask(request: Request, q: str, conference: str | None = None,
             for ev in get_asker().ask(q, conference or None, lens, fresh=fresh):
                 if ev.get("type") == "answer":
                     answer_cache.put(key, ev)
-                yield sse(ev)
+                    yield from last(ev)
+                else:
+                    yield sse(ev)
         except Exception as e:
             print(f"[ask] {type(e).__name__}: {e}", flush=True)
             detail = ("The model call failed. Please try again in a minute." if PUBLIC
                       else f"{type(e).__name__}: {e}")      # locally, show the real cause
-            yield sse({"type": "error", "detail": detail})
+            yield from last({"type": "error", "detail": detail})
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

@@ -17,7 +17,8 @@ from collections import Counter
 from public import FEEDBACK_COLLECTION, FEEDBACK_FILE
 
 
-def load(firestore: bool, project: str | None, database: str) -> list[dict]:
+def load(firestore: bool, project: str | None, database: str,
+         collection: str = FEEDBACK_COLLECTION, file=FEEDBACK_FILE) -> list[dict]:
     if firestore:
         from google.auth.exceptions import DefaultCredentialsError
         from google.cloud import firestore as fs
@@ -25,10 +26,10 @@ def load(firestore: bool, project: str | None, database: str) -> list[dict]:
             client = fs.Client(project=project, database=database)
         except DefaultCredentialsError:
             sys.exit("No Google credentials for Python. Run once: gcloud auth application-default login")
-        return [d.to_dict() for d in client.collection(FEEDBACK_COLLECTION).stream()]
-    if not FEEDBACK_FILE.exists():
+        return [d.to_dict() for d in client.collection(collection).stream()]
+    if not file.exists():
         return []
-    return [json.loads(line) for line in FEEDBACK_FILE.read_text().splitlines() if line.strip()]
+    return [json.loads(line) for line in file.read_text().splitlines() if line.strip()]
 
 
 def main() -> None:

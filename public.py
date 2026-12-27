@@ -10,6 +10,10 @@
 - Feedback: Firestore collection `atlas_feedback` when FEEDBACK_STORE=firestore,
   else feedback/feedback.jsonl (gitignored) for local runs. `feedback.py` reads
   either. No IP addresses are stored.
+- Questions: one record per answered question, for `questions.py` (what people
+  ask, and what the talks don't cover). Same store, collection `atlas_questions`,
+  or feedback/questions.jsonl. No IP address or visitor id; Firestore deletes
+  them after QUESTION_DAYS through a TTL policy on `expire_at` (deploy/setup.sh).
 """
 from __future__ import annotations
 
@@ -27,6 +31,10 @@ PUBLIC = os.environ.get("ATLAS_PUBLIC", "").strip().lower() in ("1", "true", "ye
 ROOT = pathlib.Path(__file__).parent
 FEEDBACK_FILE = pathlib.Path(os.environ.get("FEEDBACK_FILE") or ROOT / "feedback" / "feedback.jsonl")
 FEEDBACK_COLLECTION = "atlas_feedback"
+QUESTIONS_FILE = pathlib.Path(os.environ.get("QUESTIONS_FILE") or ROOT / "feedback" / "questions.jsonl")
+QUESTIONS_COLLECTION = "atlas_questions"
+QUESTION_DAYS = 90
+QUESTION_SOURCES = ("typed", "starter", "suggested", "followup", "link")
 
 
 def client_ip(request: Request) -> str:
@@ -87,6 +95,11 @@ feedback_limiter = Limiter(_int("FEEDBACK_PER_HOUR", 30), _int("FEEDBACK_PER_DAY
                            "feedback messages")
 
 
+# Saved answers are free and unlimited, so records need a cap of their own: past it they are skipped.
+question_limiter = Limiter(_int("QUESTIONS_PER_HOUR", 120 if PUBLIC else 10_000),
+                           _int("QUESTIONS_PER_DAY", 10_000 if PUBLIC else 1_000_000), "question records")
+
+
 class AnswerCache:
     """LRU of finished answers keyed by normalized question, scope and lens."""
 
@@ -138,3 +151,30 @@ def save_feedback(rec: dict) -> None:
         FEEDBACK_FILE.parent.mkdir(parents=True, exist_ok=True)
         with FEEDBACK_FILE.open("a") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+
+def question_record(q: str, conference: str | None, lens: str, src: str, ev: dict, from_cache: bool,
+                    waited: float) -> dict:
+    """What questions.py needs to know about one question and how it was answered."""
+    return {"q": q, "conference": conference or None, "lens": lens,
+            "src": src if src in QUESTION_SOURCES else "link",
+            "outcome": ev.get("type"), "kind": ev.get("kind"), "routed_by": ev.get("routed_by"),
+            # topic search found nothing: did the program facts answer it instead?
+            "covered": ev.get("covered"), "fallback": bool(ev.get("fallback")),
+            "from_cache": from_cache, "latency_s": None if from_cache else round(waited, 2)}     # the whole wait, routing included
+
+
+def save_question(rec: dict) -> None:
+    """Never raises: losing a record must not cost a visitor their answer."""
+    try:
+        now = dt.datetime.now(dt.timezone.utc)
+        rec = {**rec, "at": now.isoformat(timespec="seconds"), "revision": os.environ.get("K_REVISION", "local")}
+        if os.environ.get("FEEDBACK_STORE", "").lower() == "firestore":
+            _firestore().collection(QUESTIONS_COLLECTION).add(
+                {**rec, "expire_at": now + dt.timedelta(days=QUESTION_DAYS)}, timeout=5)
+        else:
+            QUESTIONS_FILE.parent.mkdir(parents=True, exist_ok=True)
+            with QUESTIONS_FILE.open("a") as f:
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    except Exception as e:           # noqa: BLE001 - the type only: the message could quote the question
+        print(f"[questions] not saved ({type(e).__name__})", flush=True)

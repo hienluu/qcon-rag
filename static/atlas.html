@@ -522,6 +522,7 @@
 
 <footer><div class="wrap">
   Unofficial, and not affiliated with QCon or InfoQ. Themes and answers are written by AI from the public talk abstracts, not the talks themselves, so check the source.
+  Questions are saved, without your name, to improve the site.
   <br>Official sites: <a href="https://qconlondon.com">London</a> · <a href="https://boston.qcon.ai">AI Boston</a> · <a href="https://qconsf.com">San Francisco</a> · <a href="https://newyork.qcon.ai">AI New York</a>
 </div></footer>
 
@@ -567,6 +568,7 @@ const S = {
   lens: store.get('lens', 'architect'),
   confs: new Set(Object.keys(CONF)),              // conference focus on the map
   seen: new Set(store.get('seen', [])),
+  src: 'link',                                     // how the next question was asked; 'link' unless ask() says otherwise
   tab: 0,                                          // open tab of ideas on the front page
   mind: {text: '', state: '', key: '', out: null},  // "what's on your mind": kept in memory only, never stored
   draft: '', scope: null,                          // front page box: typed text, picked conference (null: follow the buttons)
@@ -939,11 +941,12 @@ function askHref(q, c){
   return '#/ask?' + p.toString();
 }
 
-function ask(q, c){
+function ask(q, c, src){
   q = (q || '').replace(/\s+/g, ' ').trim(); if(!q) return;     // Shift+Enter newlines don't belong in the question
   const r = store.get('recent', []).filter(x => x.q !== q);
   r.unshift({q, c: c || ''}); store.set('recent', r.slice(0, 8));
   S.draft = ''; S.scope = null;
+  if(askHref(q, c) !== location.hash) S.src = src;             // the same address again doesn't load anything
   location.hash = askHref(q, c);
 }
 
@@ -961,7 +964,7 @@ document.addEventListener('submit', e => {
   if(!['hero-ask','head-ask','follow-ask'].includes(e.target.id)) return;
   e.preventDefault();
   const f = new FormData(e.target);
-  ask(f.get('q'), e.target.id === 'hero-ask' ? f.get('c') : f.get('c') || (S.confs.size === 1 ? [...S.confs][0] : ''));
+  ask(f.get('q'), e.target.id === 'hero-ask' ? f.get('c') : f.get('c') || (S.confs.size === 1 ? [...S.confs][0] : ''), 'typed');
 });
 
 // front page box: what is typed and picked survives switching lens, conference or page
@@ -971,10 +974,30 @@ document.addEventListener('change', e => {
   if(e.target.matches('#hero-ask [name="lens"]')){ S.lens = e.target.value; store.set('lens', S.lens); renderLens(); renderMap(); }
 });
 
-let es = null;                                     // the in-flight EventSource
+// Server-sent events over POST: EventSource can only GET, which would put the question in the
+// web address and so in the server's request logs. Same shape: onmessage, onerror, close().
+class EventPost{
+  constructor(url, body){ this.stop = new AbortController(); this.run(url, body); }
+  close(){ this.closed = true; this.stop.abort(); }
+  async run(url, body){
+    try{
+      const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body), signal: this.stop.signal});
+      if(!r.ok) throw new Error(r.status);
+      const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buf = '';
+      for(;;){
+        const {value, done} = await reader.read(); if(done) break;
+        const parts = (buf + value).split('\n\n'); buf = parts.pop();
+        for(const p of parts){ if(this.closed) return; if(p.startsWith('data: ')) this.onmessage({data: p.slice(6)}); }
+      }
+    }catch(err){ if(!this.closed) console.error(err); }
+    if(!this.closed) this.onerror();                // ended without an answer
+  }
+}
+let es = null;                                     // the in-flight question
 function renderAsk(params){
   const q = params.get('q') || '', c = params.get('c') || '';
-  const key = `${q}|${c}|${S.lens}`;
+  const key = `${q}|${c}|${S.lens}`, src = S.src; S.src = 'link';
   if(es){ es.close(); es = null; }
   const scope = c ? CONF[c]?.label : 'all four programs';
   $('#view').innerHTML = `
@@ -992,15 +1015,14 @@ function renderAsk(params){
   const stages = [];
   let live = null;                                 // set once the talks are found: {ids}
   const page = $('#ans');                          // this question's page; gone if the reader navigates away
-  const p = new URLSearchParams({q, lens: S.lens}); if(c) p.set('conference', c);
-  es = new EventSource('/api/ask?' + p.toString());
+  es = new EventPost('/api/ask', {q, lens: S.lens, conference: c || null, src});
   es.onmessage = m => {
     const ev = JSON.parse(m.data);
     // the reader left this answer page mid-stream: keep a finished answer, drop the rest.
     // (Not "is #stages still there": the streamed takeaway replaces it on purpose.)
     if(!document.body.contains(page)){
       if(ev.type === 'answer') answers.set(key, ev);
-      if(ev.type !== 'stage'){ es.close(); es = null; }
+      if(ev.type === 'answer' || ev.type === 'error'){ es.close(); es = null; }
       return;
     }
     if(ev.type === 'stage'){
@@ -1048,7 +1070,6 @@ function renderAsk(params){
                       : `<p class="notcovered">Something went wrong: ${esc(ev.detail)}</p>`);
     }
   };
-  // EventSource retries forever on a dropped connection; one failure is enough here.
   es.onerror = () => { if(es){ es.close(); es = null; $('#reading')?.remove(); const rl = $('#ans-rail'); if(rl) rl.innerHTML = '';
     if(document.body.contains(page)) notice(`<p class="notcovered">Lost the connection to the server. Is it still running?</p>`); } };
   // in place of the progress list, or after the streamed takeaway if that already replaced it
@@ -1640,11 +1661,11 @@ document.addEventListener('click', e => {
   if(q){
     if(q.closest('.start')){
       if(e.metaKey || e.ctrlKey || e.shiftKey) return;            // a real link: let it open in a new tab
-      e.preventDefault(); ask(q.dataset.ask, heroScope()); return;
+      e.preventDefault(); ask(q.dataset.ask, heroScope(), S.tab < (D.starters || []).length ? 'starter' : 'suggested'); return;
     }
     if(q.dataset.askLens){ S.lens = q.dataset.askLens; store.set('lens', S.lens); renderLens(); }
     const c = (new URLSearchParams((location.hash.split('?')[1]) || '')).get('c') || '';
-    ask(q.dataset.ask, c); return;
+    ask(q.dataset.ask, c, 'followup'); return;
   }
   const p = e.target.closest('[data-lens-peek]');
   if(p) switchLens(p.dataset.lensPeek);

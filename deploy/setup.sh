@@ -23,6 +23,9 @@ gcloud firestore databases describe --database "$FIRESTORE_DB" --project "$PROJE
 echo "== Runtime service account $RUN_SA"
 gcloud iam service-accounts describe "$RUN_SA" --project "$PROJECT" >/dev/null 2>&1 ||
   gcloud iam service-accounts create "${RUN_SA%%@*}" --display-name "Program Atlas (Cloud Run)" --project "$PROJECT"
+echo "== Delete question records after 90 days (public.QUESTION_DAYS)"
+gcloud firestore fields ttls update expire_at --collection-group=atlas_questions \
+  --database="$FIRESTORE_DB" --enable-ttl --async --project "$PROJECT" >/dev/null
 # Firestore read/write only; nothing else in the project.
 gcloud projects add-iam-policy-binding "$PROJECT" --member "serviceAccount:$RUN_SA" \
   --role roles/datastore.user --condition None --quiet >/dev/null

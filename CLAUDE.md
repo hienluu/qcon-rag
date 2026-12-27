@@ -138,4 +138,7 @@ uploads no index. Secrets go to Secret Manager from `.env`; never `COPY .env`.
 daily limits on uncached questions (in-memory, per instance), a shared answer
 cache, generic error text, and 404s for `/explorer` and its APIs. Feedback goes
 to Firestore (`FEEDBACK_STORE=firestore`), else `feedback/feedback.jsonl`.
+Each answered question is recorded there too (`atlas_questions` / `feedback/questions.jsonl`, read by
+`make questions`), without IP or visitor id. The page POSTs to `/api/ask` to keep questions out of request
+logs; the GET form is for the evals, whose `fresh=1` also skips the record.
 `make serve-public` runs the same mode locally.

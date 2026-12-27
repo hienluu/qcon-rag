@@ -177,6 +177,7 @@ static/atlas.html          the Atlas UI at /, self-contained, no build step
 static/index.html          the explorer UI at /explorer, likewise
 public.py                  limits, answer cache and feedback storage when deployed
 feedback.py                read testers' feedback
+questions.py               what visitors ask, and what the talks don't cover: make questions FROM=firestore
 deploy/                    Cloud Run image, setup and deploy scripts
 tracing.py                 LangSmith gate — see "Tracing" below
 build_evalset.py           -> evalset.jsonl (33 questions, 8 categories)
