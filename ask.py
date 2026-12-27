@@ -56,6 +56,7 @@ INSIGHTS = ROOT / "insights" / "insights.json"
 # comparable output; flash-lite took 2.5s but gave a vaguer headline.
 THINKING = "low"
 EVIDENCE = 12            # talks the answer is built from
+CACHE_SIZE = 100         # answers an Asker keeps; the server has its own, larger cache
 CANDIDATES = 36          # retrieval depth; only the top EVIDENCE are used (kept so recall is comparable)
 # Open "how do teams..." questions are full of words every abstract shares
 # ("teams", "agents", "scale"), so full-weight BM25 buried talks dense ranked
@@ -262,6 +263,9 @@ class _Partial:
         return out
 
 
+_cache_lock = threading.Lock()
+
+
 class Asker:
     def __init__(self, engine) -> None:
         self.engine = engine                     # shared RagEngine: one index, one client
@@ -289,8 +293,8 @@ class Asker:
         Identical questions replay from memory: answers are not free."""
         lens = lens if lens in LENSES else "architect"
         key = (question.strip().lower(), conference, lens)
-        if key in self._cache and not fresh:
-            yield from self._cache[key]
+        if not fresh and (hit := self._cache.get(key)):
+            yield from hit
             return
         events: list[dict] = []
         import router
@@ -315,7 +319,11 @@ class Asker:
             events.append(ev)
             yield ev
         if events and events[-1].get("type") == "answer":
-            self._cache[key] = events
+            with _cache_lock:
+                self._cache.pop(key, None)       # a new answer counts as the newest
+                self._cache[key] = events
+                while len(self._cache) > CACHE_SIZE:
+                    del self._cache[next(iter(self._cache))]      # oldest first
 
     # ----------------------------------------------------------- lookups
     def warm_lookup(self):

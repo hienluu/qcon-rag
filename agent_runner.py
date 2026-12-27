@@ -137,13 +137,25 @@ class AgentRunner:
         """`conference` scopes the question the way a conference picker in a UI
         would: the agent is told which event the user is browsing. Without it,
         the agent must work out the conference from the question itself."""
-        from google.genai import types
-
         runner = self._ensure()
         # Fresh session per question: eval questions are independent, and a
         # shared session would let one answer leak into the next.
         sess = await runner.session_service.create_session(
             app_name=self._app.name, user_id=self.user_id)
+        try:
+            return await self._run(runner, sess, question, conference)
+        finally:                         # kept in memory otherwise, for as long as the server runs
+            await self._forget(runner, sess)
+
+    async def _forget(self, runner, sess) -> None:
+        try:
+            await runner.session_service.delete_session(
+                app_name=self._app.name, user_id=self.user_id, session_id=sess.id)
+        except Exception as e:           # noqa: BLE001 - tidying up must not lose the answer
+            print(f"[agent] session not deleted ({type(e).__name__})", flush=True)
+
+    async def _run(self, runner, sess, question: str, conference: str | None) -> dict:
+        from google.genai import types
 
         t0 = time.perf_counter()
         tool_calls: list[dict] = []
