@@ -145,6 +145,9 @@
   @media(max-width:600px){#ans h1{font-size:22px}}
   .theme h1 input,.theme .lede input{font:inherit;color:inherit;width:100%;background:var(--surface);border:1px solid var(--warn);border-radius:6px;padding:2px 8px}
   .lede{font-size:18px;color:var(--dim);margin:0 0 14px;font-family:var(--serif);font-style:italic}
+  .more-sum{border:0;background:none;padding:0;color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;white-space:nowrap}
+  .more-sum:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  #sum-all:focus{outline:none}
   .nofocus{margin:0 0 14px;padding:10px 14px;border-radius:var(--radius);background:var(--warn-soft)}
   .stats{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--dim);margin-bottom:20px}
   .stats .mix{max-width:220px;height:8px}
@@ -395,7 +398,7 @@
   .quotes .src button:focus-visible{outline:2px solid var(--accent);border-radius:3px}
   .kind{font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:700;color:var(--accent);margin:0 0 8px}
   .synth{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);font-weight:700;margin-left:6px}
-  .cite{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font:12px/1 var(--sans);padding:3px 7px;
+  .cite{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font:12px/16px var(--sans);padding:1px 7px;
     border:1px solid var(--line2);border-radius:999px;color:var(--dim);vertical-align:2px;white-space:nowrap;max-width:14em;margin:0 1px}
   .cite .lb{overflow:hidden;text-overflow:ellipsis}
   .cite .dot{width:7px;height:7px;border-radius:2px}
@@ -510,8 +513,9 @@
     .crumbs a,.crumbs .copylink,.cite{position:relative}
     .crumbs a::after,.crumbs .copylink::after{content:"";position:absolute;inset:-12px -8px}
     .crumbs .copylink{padding:5px 12px;font-size:13px}
+    .more-sum{position:relative}.more-sum::after{content:"";position:absolute;inset:-10px -8px}
     .companies button{padding:7px 12px;font-size:13px}
-    .cite{padding:6px 9px;font-size:13px}
+    .cite{padding:4px 9px;font-size:13px}
     .cite::after{content:"";position:absolute;inset:-6px -2px}
   }
 </style>
@@ -790,6 +794,18 @@ function renderArea(a){
 }
 
 // ---------------------------------------------------------------- theme
+// the first sentence says what the theme is; the rest, with its sources, opens on request
+function summaryHtml(text, cites, ids){
+  const first = (text.match(/^[\s\S]*?[.!?](?=\s+(?:[A-Z]|\[\d))/) || [text])[0];
+  if(first === text) return `<p class="summary">${cites(text)}</p>`;
+  return `<p class="summary">${esc(plainRefs(first, ids))} <button class="more-sum" aria-expanded="false" aria-controls="sum-all">Read more</button></p>
+        <p class="summary" id="sum-all" tabindex="-1" hidden>${cites(text)}</p>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('.more-sum'); if(!b) return;
+  const all = $('#sum-all'); all.hidden = false; b.parentElement.remove(); all.focus({preventScroll: true});
+});
+
 function renderTheme(tid){
   const th = theme(tid);
   if(!th){ $('#view').innerHTML = `<p class="empty">No such theme. <a href="#/">Back to the map</a></p>`; return; }
@@ -866,7 +882,7 @@ function renderTheme(tid){
         <div class="lens"><div class="k">${esc(lens.label)} lens</div><p>${cites(th.lenses[S.lens])}</p>
           <div class="others">The same theme looks different to
             ${others.map(o => `<button data-lens-peek="${o.id}">${o.short}</button>`).join(' and ')}.</div></div>
-        <p class="summary">${cites(th.summary)}</p>
+        ${summaryHtml(th.summary, cites, th.cite_order || th.sessions)}
         ${approaches}${tensions}${lessons}${some ? '' : talks}
       </article>
       <aside class="rail">
