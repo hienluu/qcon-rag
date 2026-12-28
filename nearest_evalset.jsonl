@@ -1,0 +1,40 @@
+{"id": "agent-memory", "group": "covered", "question": "How are teams giving agents long-term memory?", "conference": null}
+{"id": "agent-testing", "group": "covered", "question": "How are teams testing AI agents before production?", "conference": null}
+{"id": "context-engineering", "group": "covered", "question": "What does context engineering look like in practice?", "conference": null}
+{"id": "ai-code-review", "group": "covered", "question": "How are teams reviewing code written by AI agents?", "conference": null}
+{"id": "ai-rollout", "group": "covered", "question": "How are organizations rolling out AI tools across engineering teams?", "conference": null}
+{"id": "london-global-arch", "group": "covered", "question": "How are companies evolving their architecture as they scale globally?", "conference": "london-2026"}
+{"id": "nyc-software-factory", "group": "covered", "question": "What are the main lessons about running a software factory?", "conference": "nyc-2026"}
+{"id": "boston-genai-platform", "group": "covered", "question": "How are companies building internal GenAI platforms?", "conference": "boston-2026"}
+{"id": "memory-safety", "group": "covered", "question": "What are teams doing about memory safety and Rust adoption?", "conference": null}
+{"id": "cascading-failures", "group": "covered", "question": "How do large systems avoid cascading failures?", "conference": null}
+{"id": "db-migration", "group": "covered", "question": "How are teams migrating large databases with minimal downtime?", "conference": null}
+{"id": "staff-influence", "group": "covered", "question": "How do staff engineers drive change without formal authority?", "conference": null}
+{"id": "voice-agents", "group": "covered", "question": "How are teams building real-time voice agents?", "conference": null}
+{"id": "observability-cost", "group": "covered", "question": "How are teams cutting the cost of observability?", "conference": null}
+{"id": "quantum", "group": "engineering", "question": "How are teams using quantum computing for optimization problems?", "conference": null}
+{"id": "blockchain", "group": "engineering", "question": "How are game studios using blockchain for in-game economies?", "conference": null}
+{"id": "satellite", "group": "engineering", "question": "How are teams building satellite ground station software?", "conference": null}
+{"id": "binary-tree", "group": "engineering", "question": "How does binary tree work?", "conference": null}
+{"id": "java-gc", "group": "engineering", "question": "How do I tune garbage collection in Java?", "conference": null}
+{"id": "cobol", "group": "engineering", "question": "How do teams migrate off COBOL mainframes?", "conference": null}
+{"id": "css", "group": "engineering", "question": "When should I use CSS grid or flexbox?", "conference": null}
+{"id": "offline-mobile", "group": "engineering", "question": "How do teams build offline-first mobile apps?", "conference": null}
+{"id": "device-driver", "group": "engineering", "question": "How do I write a Linux device driver?", "conference": null}
+{"id": "firmware", "group": "engineering", "question": "How do teams test embedded firmware?", "conference": null}
+{"id": "rest-graphql", "group": "engineering", "question": "How do teams choose between REST and GraphQL?", "conference": null}
+{"id": "chaos", "group": "engineering", "question": "How do teams run chaos engineering?", "conference": null}
+{"id": "accessibility", "group": "engineering", "question": "How do teams make websites accessible?", "conference": null}
+{"id": "waste-time", "group": "off-topic", "question": "QCon talks are a waste of time", "conference": null}
+{"id": "waste-money", "group": "off-topic", "question": "QCon talks are a waste of money", "conference": null}
+{"id": "vote", "group": "off-topic", "question": "Who should I vote for?", "conference": null}
+{"id": "poem", "group": "off-topic", "question": "Write me a poem about the sea", "conference": null}
+{"id": "capital", "group": "off-topic", "question": "What is the capital of Australia?", "conference": null}
+{"id": "weather", "group": "off-topic", "question": "What's the weather tomorrow?", "conference": null}
+{"id": "joke", "group": "off-topic", "question": "Tell me a joke", "conference": null}
+{"id": "pizza", "group": "off-topic", "question": "Best pizza in New York?", "conference": null}
+{"id": "weight", "group": "off-topic", "question": "How do I lose weight?", "conference": null}
+{"id": "world-cup", "group": "off-topic", "question": "Who won the World Cup?", "conference": null}
+{"id": "flat-earth", "group": "off-topic", "question": "Is the earth flat?", "conference": null}
+{"id": "birthday", "group": "off-topic", "question": "What should I buy my mom for her birthday?", "conference": null}
+{"id": "gibberish", "group": "off-topic", "question": "asdf qwerty", "conference": null}
