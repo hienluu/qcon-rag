@@ -32,6 +32,6 @@ echo "== Deploying $SERVICE"
 gcloud run deploy "$SERVICE" --image "$IMAGE" --region "$REGION" --project "$PROJECT" \
   --service-account "$RUN_SA" --allow-unauthenticated \
   --set-env-vars "^@^$envs" --set-secrets "$secrets" \
-  --cpu 1 --memory 1Gi --concurrency 20 --min-instances 0 --max-instances "${MAX_INSTANCES:-2}" \
+  --cpu 1 --memory 1Gi --concurrency 20 --min-instances 1 --max-instances "${MAX_INSTANCES:-2}" \
   --timeout 300 --cpu-boost
 echo "URL: $(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" --format 'value(status.url)')"

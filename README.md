@@ -431,15 +431,14 @@ so a model you are only trying out locally goes live too. Check `LLM_MODEL` firs
 API keys are different: they live in Secret Manager and change only when you run
 `make deploy-setup`.
 
-**The first question after a quiet spell is slow** (36–45 s measured, against 2–3 s
-once warm, for count questions): Cloud Run stops idle instances. Ask a count
-question just before sharing the link, or keep one instance running:
+**One instance is always running** (`--min-instances 1` in `deploy/deploy.sh`), and is billed
+even when nobody visits. With 0, Cloud Run stops idle instances and the next visitor waits
+for a new one to start: 28 s for the front page, measured once. To save money in a quiet
+period, change it for now (the next `make deploy` sets it back to 1):
 
 ```
-gcloud run services update qcon-atlas --region us-west1 --min-instances 1
+gcloud run services update qcon-atlas --region us-west1 --min-instances 0
 ```
-
-The next `make deploy` sets it back to 0.
 
 To roll back, list the revisions and send traffic to an earlier one:
 
