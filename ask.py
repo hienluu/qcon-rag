@@ -388,8 +388,9 @@ class Asker:
         yield {"type": "stage", "stage": "search", "detail": f"Searching {scope}"}
         r = self.engine.retrieve(question, k=CANDIDATES, pool=60, conference=conference,
                                  bm25_weight=BM25_WEIGHT)
-        ranked = [s["session_id"] for s in r["selected"]]
-        recs = self.engine.sessions
+        # Empty slots match questions that nothing really fits, so they would lead those lists.
+        recs = {i: s for i, s in self.engine.sessions.items() if not sessions.is_slot(s)}
+        ranked = [s["session_id"] for s in r["selected"] if s["session_id"] in recs]
         # Search by meaning barely sees names, so a speaker the question names is
         # looked up, and their talks always make the list.
         named = [] if not (who := sessions.names_in(question)) else [

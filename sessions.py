@@ -161,6 +161,15 @@ def _term_index() -> dict[str, set[str]]:
     return {w: talks[w] for w in names - plain - _EVENT_WORDS}
 
 
+def is_slot(r: dict) -> bool:
+    """A place in the schedule rather than a talk: unconferences, sponsored sessions not yet
+    announced, registration-only meetings. Nothing to learn from, so topic answers skip them."""
+    if r.get("speakers"):
+        return False
+    return bool(re.match(r"(unconference|sponsored session)\b", r.get("title") or "", re.I)
+                or len((r.get("abstract") or "").split()) < 10)
+
+
 def talks_naming(question: str, conference: str | None = None) -> list[str]:
     """Talks that mention a rarely mentioned name the question uses: "lessons from running
     Cassandra" -> the one talk that says Cassandra. Rarest name first."""
