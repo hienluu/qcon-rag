@@ -37,3 +37,4 @@ insights/.cache/
 
 # testers' feedback when running locally (deployed: Firestore)
 feedback/
+feedback-export.jsonl

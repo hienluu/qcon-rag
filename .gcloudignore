@@ -16,5 +16,6 @@ sitemaps/*-2026/
 eval_atlas/
 eval_results.jsonl
 feedback/
+feedback-export.jsonl
 mocks/
 bench_embeddings.*

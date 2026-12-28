@@ -122,6 +122,7 @@
   .trow .rv{font-family:var(--mono);font-size:11px;color:var(--warn);margin-right:6px}
   .bar{display:flex;height:8px;border-radius:3px;overflow:hidden}
   .bar i{display:block;height:100%}
+  .bartip{position:absolute;z-index:25;pointer-events:none;background:var(--fg);color:var(--bg);border-radius:6px;padding:4px 9px;font-size:12px;white-space:nowrap;transform:translate(-50%,-100%)}
   .bar i.off{opacity:.22}
   @media(max-width:960px){.map{grid-template-columns:minmax(0,1fr)}}
   @media(max-width:600px){.top .ctl>span{display:none}
@@ -156,10 +157,6 @@
     display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
   section.blk>h3 small{text-transform:none;letter-spacing:0;font-weight:400;color:var(--dimmer);font-size:12px}
   .summary{font-size:16px;margin:0 0 30px;max-width:70ch}
-  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
-  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
-  .card h4{margin:0 0 6px;font-size:15px}
-  .card p{margin:0 0 10px;font-size:14px;color:var(--dim)}
   .refs{display:flex;flex-direction:column;gap:4px}
   .ref{all:unset;cursor:pointer;font-size:13px;line-height:1.35;display:flex;gap:7px;align-items:baseline;color:var(--fg)}
   .ref:hover .t,.ref:focus-visible .t{text-decoration:underline;text-underline-offset:2px}
@@ -196,7 +193,9 @@
   .nudge span{font-size:12px;color:var(--dim)}
   .nudge .new{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);font-weight:700;margin-bottom:2px}
   .companies{display:flex;flex-wrap:wrap;gap:6px}
-  .companies span{font-size:12px;border:1px solid var(--line2);border-radius:999px;padding:2px 9px;color:var(--dim)}
+  .companies button{font-size:12px;border:1px solid var(--line2);border-radius:999px;padding:3px 10px;color:var(--fg);background:var(--surface)}
+  .companies button:hover{border-color:var(--accent)}
+  .companies button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
   /* ---------- session dialog */
   dialog{border:0;border-radius:14px;padding:0;max-width:720px;width:calc(100% - 32px);background:var(--surface);color:var(--fg);
@@ -384,6 +383,8 @@
   @media(prefers-reduced-motion:reduce){.arow-h .chev{transition:none}}
   .arow-b{padding:12px 14px 16px;border-top:1px solid var(--line);margin-top:2px}
   .arow-b>*{max-width:76ch}
+  .arow.sourced.open .as{display:none}
+  .arow-b .talks{max-width:none}.arow-b .talks li:first-child{border-top:0}.arow-b .talks li:last-child{border-bottom:0;padding-bottom:0}
   .arow-b p{margin:0 0 12px}
   .quotes{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
   .quotes li{border-left:3px solid var(--line2);background:var(--surface2);border-radius:0 8px 8px 0;padding:8px 12px;font-size:14px}
@@ -508,6 +509,7 @@
     .crumbs a,.crumbs .copylink,.cite{position:relative}
     .crumbs a::after,.crumbs .copylink::after{content:"";position:absolute;inset:-12px -8px}
     .crumbs .copylink{padding:5px 12px;font-size:13px}
+    .companies button{padding:7px 12px;font-size:13px}
     .cite{padding:6px 9px;font-size:13px}
     .cite::after{content:"";position:absolute;inset:-6px -2px}
   }
@@ -625,7 +627,7 @@ function mixBar(mix){
   const label = Object.entries(mix).map(([c,n]) => `${CONF[c].short} ${n}`).join(', ');
   return `<span class="mix" role="img" aria-label="${esc(label)}">` +
     Object.keys(CONF).filter(c => mix[c]).map(c =>
-      `<i style="width:${100*mix[c]/tot}%;background:${CONF[c].color}"></i>`).join('') + `</span>`;
+      `<i data-n="${mix[c]}" data-c="${c}" style="width:${100*mix[c]/tot}%;background:${CONF[c].color}"></i>`).join('') + `</span>`;
 }
 
 const N_CONF = Object.keys(CONF).length;
@@ -634,6 +636,9 @@ const allConfs = () => S.confs.size === N_CONF;
 function focusCount(th){
   return th.sessions.filter(id => S.confs.has(sess(id).conference_id)).length;
 }
+
+// the conferences in focus, for a sentence: "QCon London and QCon AI Boston"
+const focusName = () => new Intl.ListFormat('en').format([...S.confs].map(c => CONF[c].label));
 
 function speakersLine(s){
   return s.speakers.map(p => {
@@ -751,7 +756,8 @@ function renderMap(){
         </form>
       </div>
       ${startHtml()}
-      <div class="legend" role="group" aria-label="Show themes from">${legend}</div>
+      <section class="start" aria-labelledby="map-h"><h2 id="map-h">Explore by theme</h2>
+        <div class="legend" role="group" aria-label="Show themes from">${legend}</div></section>
     </div>
     <div class="map">${areas.map(renderArea).join('')}</div>`;
   if(focused) $(focused)?.focus({preventScroll: true});
@@ -762,7 +768,7 @@ const maxTalks = () => Math.max(...D.themes.map(t => t.sessions.length));
 function talkBar(th){
   const m = th.conference_mix, cs = Object.keys(CONF).filter(c => m[c]);
   return `<span class="bar" role="img" aria-label="${esc(cs.map(c => `${CONF[c].short} ${m[c]}`).join(', '))}" style="width:${100*th.sessions.length/maxTalks()}%">${
-    cs.map(c => `<i class="${S.confs.has(c)?'':'off'}" style="flex:${m[c]};background:${CONF[c].color}"></i>`).join('')}</span>`;
+    cs.map(c => `<i data-n="${m[c]}" data-c="${c}" class="${S.confs.has(c)?'':'off'}" style="flex:${m[c]};background:${CONF[c].color}"></i>`).join('')}</span>`;
 }
 function renderArea(a){
   const n = a.themes.reduce((s,t)=>s+focusCount(theme(t)), 0);
@@ -790,8 +796,11 @@ function renderTheme(tid){
   const area = D.areas.find(a => a.id === th.area);
   const lens = LENSES.find(l => l.id === S.lens);
   const others = LENSES.filter(l => l.id !== S.lens);
+  // the map's conference filter applies here too, unless it leaves nothing (or a reviewer is editing)
+  const inFocus = th.sessions.filter(id => S.confs.has(sess(id).conference_id));
+  const some = !S.review && inFocus.length && inFocus.length < th.sessions.length ? inFocus : null;
   const companies = {};
-  th.sessions.forEach(id => (sess(id).companies||[]).forEach(c => companies[c] = (companies[c]||0)+1));
+  (some || th.sessions).forEach(id => (sess(id).companies||[]).forEach(c => companies[c] = (companies[c]||0)+1));
   const topCos = Object.entries(companies).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,14);
   const misfits = new Set(th.misfits);
 
@@ -805,10 +814,8 @@ function renderTheme(tid){
   CUR = null; QUOTE = new Map();          // no answer on this page: the popover offers the abstract only
   const cites = text => cited(text, th.cite_order || th.sessions);
   const approaches = th.approaches.length ? `
-    <section class="blk"><h3>What the talks describe <small>${th.approaches.length} approaches</small></h3>
-      <div class="cards">${th.approaches.map(a => `
-        <div class="card"><h4>${esc(a.name)}</h4><p>${cites(a.detail)}</p>${refList(a.sessions)}</div>`).join('')}
-      </div></section>` : '';
+    <section class="blk"><h3>What the talks describe <small>${th.approaches.length} approaches · open one for its talks</small></h3>
+      <div class="arows">${th.approaches.map((a, i) => themeRow(a, i, cites)).join('')}</div></section>` : '';
 
   const tensions = SHOW_TENSIONS_AND_LESSONS && th.tensions.length ? `
     <section class="blk"><h3>Where speakers disagree <small>positions taken in the abstracts</small></h3>
@@ -826,16 +833,16 @@ function renderTheme(tid){
   const moveOpts = cur => D.themes.map(t =>
     `<option value="${t.id}" ${t.id===cur?'selected':''}>${t.id===cur?'stay: ':'→ '}${esc(themeName(t))}</option>`).join('');
   const talks = `
-    <section class="blk"><h3>Talks in this theme <small>most representative first</small></h3>
-      <ul class="talks">${th.sessions.map(id => {
+    <section class="blk"><h3>Talks in this theme <small>${some ? `${some.length} of ${th.sessions.length}, from ${esc(focusName())}` : 'most representative first'}</small></h3>
+      <ul class="talks">${(some ? [...some, ...th.sessions.filter(id => !some.includes(id))] : th.sessions).map((id, i) => {
         const s = sess(id), moved = S.edits.moves[id];
-        return `<li>${confBadge(s.conference_id)}<div class="main">
+        return `<li${some && i >= some.length ? ' hidden' : ''}>${confBadge(s.conference_id)}<div class="main">
           <button class="ttl" data-s="${esc(id)}">${esc(s.title)}</button>
           ${S.review && misfits.has(id) ? `<span class="misfit" title="The model thinks this talk does not belong here">may not belong</span>` : ''}
           <div class="who">${speakersLine(s)}${s.kind==='keynote' ? ' · keynote' : ''}</div></div>
           ${S.review ? `<select data-move="${esc(id)}" aria-label="Move talk to theme">${moveOpts(moved ?? tid)}</select>` : ''}
         </li>`;}).join('')}
-      </ul></section>`;
+      </ul>${some ? `<button class="showall" id="theme-all">Show ${plural(th.sessions.length - some.length, 'talk')} from other conferences</button>` : ''}</section>`;
 
   const near = th.neighbors.map(n => theme(n)).sort((a,b) => S.seen.has(a.id) - S.seen.has(b.id));
   const sameArea = area.themes.filter(t => t !== tid && !th.neighbors.includes(t)).map(theme);
@@ -851,21 +858,23 @@ function renderTheme(tid){
       <article>
         <div class="crumbs"><a href="#/">Map</a> › ${esc(areaName(area))}</div>
         ${title}
-        <div class="stats"><span><b>${th.sessions.length}</b> talks</span>${mixBar(th.conference_mix)}
-          <span>${Object.entries(th.conference_mix).map(([c,n]) => `${CONF[c].short} ${n}`).join(' · ')}</span></div>
+        <div class="stats"><span>${some ? `<b>${some.length}</b> of ${th.sessions.length} talks from ${esc(focusName())}` : `<b>${th.sessions.length}</b> talks`}</span>${mixBar(th.conference_mix)}
+          <span>${Object.entries(th.conference_mix).map(([c,n]) => `${CONF[c].short} ${n}`).join(' · ')}</span>
+          ${!S.review && !inFocus.length ? `<span>None from ${esc(focusName())}</span>` : ''}</div>
+        ${some ? talks + `<p class="why">The rest of this page describes all ${th.sessions.length} talks.</p>` : ''}
         <div class="lens"><div class="k">${esc(lens.label)} lens</div><p>${cites(th.lenses[S.lens])}</p>
           <div class="others">The same theme looks different to
             ${others.map(o => `<button data-lens-peek="${o.id}">${o.short}</button>`).join(' and ')}.</div></div>
         <p class="summary">${cites(th.summary)}</p>
-        ${approaches}${tensions}${lessons}${talks}
+        ${approaches}${tensions}${lessons}${some ? '' : talks}
       </article>
       <aside class="rail">
         <div><h3>Related themes</h3><p class="why">Closest in what their talks cover.</p>
           ${near.map(t => nudge(t)).join('')}</div>
         ${sameArea.length ? `<div><h3>Also in ${esc(areaName(area))}</h3><p class="why">Other themes in this area, less closely related.</p>
-          <div class="themechips">${sameArea.map(t => `<button data-theme="${t.id}">${esc(themeName(t))}<small>${t.sessions.length} talks</small>${marks && !S.seen.has(t.id) ? '<span class="new">new to you</span>' : ''}</button>`).join('')}</div></div>` : ''}
+          <div class="themechips">${sameArea.map(t => `<button data-theme="${t.id}">${esc(themeName(t))}<small>${plural(S.review ? t.sessions.length : focusCount(t), 'talk')}</small>${marks && !S.seen.has(t.id) ? '<span class="new">new to you</span>' : ''}</button>`).join('')}</div></div>` : ''}
         ${topCos.length ? `<div><h3>Who's presenting</h3><p class="why">Speakers' companies.</p>
-          <div class="companies">${topCos.map(([c,n]) => `<span>${esc(c)}${n>1?` ×${n}`:''}</span>`).join('')}</div></div>` : ''}
+          <div class="companies">${topCos.map(([c,n]) => `<button data-ask="Any speakers from ${esc(c)}?" title="See who spoke from ${esc(c)}">${esc(c)}${n>1?` ×${n}`:''}</button>`).join('')}</div></div>` : ''}
       </aside>
     </div>`;
   window.scrollTo(0, 0);
@@ -1326,6 +1335,23 @@ function approachRow(x, i, ids){
     <div class="arow open"><div class="arow-b" style="padding-top:14px"><p class="an" style="font-weight:600;margin-bottom:4px">${esc(x.name)}</p>
       <p>${cites(x.detail)}</p>${meta}</div></div>`;   // answers cached from before summaries existed
 }
+// The same row on a theme page. Closed, the description has no source chips (a button can't hold buttons);
+// open, the version with sources takes its place, above the talks.
+function themeRow(a, i, cites){
+  const sourced = /\[\d/.test(a.detail), cos = cosOf(a.sessions);
+  return `
+    <div class="arow${sourced ? ' sourced' : ''}" id="ap-${i}">
+      <button class="arow-h" aria-expanded="false" aria-controls="apb-${i}">
+        <span class="an">${esc(a.name)}</span><span class="chev" aria-hidden="true">▼</span>
+        <span class="as">${esc(noRefs(a.detail))}</span>
+        <span class="am"><span>${plural(a.sessions.length, 'talk')}</span>${confList(a.sessions)}${cos ? `<span>${cos}</span>` : ''}</span>
+      </button>
+      <div class="arow-b" id="apb-${i}" hidden>${sourced ? `<p>${cites(a.detail)}</p>` : ''}
+        <ul class="talks">${a.sessions.filter(sess).map(id => `<li>${confBadge(sess(id).conference_id)}<div class="main"><button class="ttl" data-s="${esc(id)}">${esc(sess(id).title)}</button>
+          <div class="who">${speakersLine(sess(id))}</div></div></li>`).join('')}</ul>
+      </div>
+    </div>`;
+}
 function takeawayHtml(text, covered, ids, lensId, near = 1){
   const lens = LENSES.find(l => l.id === lensId) || LENSES.find(l => l.id === S.lens);
   return `<div class="lens tk"><div class="k">Takeaway for ${esc(lens.short)}</div><p class="takeaway">${cited(text, ids, 1)}</p></div>
@@ -1483,7 +1509,9 @@ $('#fb-general').addEventListener('submit', async e => {
 
 // ---------------------------------------------------------------- citations
 let CUR = null, QUOTE = new Map(), pop = null;
-const noRefs = s => String(s || '').replace(/\s*\[[\d,\s\-–]+\]/g, '').replace(/\s+([,.?;:])/g, '$1');
+// text without its "[3]" sources, nor the brackets and commas that held only those: "(as in [1], [2])" keeps its words
+const REF = '\\[[\\d,\\s\\-–]+\\]', REFS = `${REF}(?:[\\s,;]*${REF})*`;
+const noRefs = s => String(s || '').replace(new RegExp(`\\s*\\(\\s*${REFS}\\s*\\)|\\s*${REFS}`, 'g'), '').replace(/\s+([,.?;:])/g, '$1');
 
 // the talks a "[3]", "[10,8]" or "[2-4]" in the text points at; numbers that resolve to nothing are dropped
 function refIds(text, ids){
@@ -1538,6 +1566,29 @@ function openPop(chip){
   pop = {el, chip};
   el.querySelector('button').focus({preventScroll: true});
 }
+// The bars are 8px high, so the count shows anywhere near one, for the segment above or below the pointer.
+let barTip = null;
+document.addEventListener('pointermove', e => {
+  let hit = null;
+  if(e.pointerType !== 'touch'){
+    const host = e.target.closest?.('.trow, .stats'), bar = host?.querySelector('.bar, .mix');
+    const b = bar?.getBoundingClientRect();
+    if(b && Math.abs(e.clientY - (b.top + b.bottom) / 2) <= 14)
+      hit = [...bar.children].find(i => { const r = i.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right; });
+  }
+  if(!hit){ barTip?.remove(); barTip = null; return; }
+  if(!barTip){ barTip = document.createElement('div'); barTip.className = 'bartip'; barTip.setAttribute('aria-hidden', 'true'); document.body.appendChild(barTip); }
+  const r = hit.getBoundingClientRect();
+  barTip.textContent = `${CONF[hit.dataset.c].label}: ${plural(+hit.dataset.n, 'talk')}`;
+  barTip.style.left = r.left + r.width / 2 + scrollX + 'px'; barTip.style.top = r.top + scrollY - 6 + 'px';
+});
+addEventListener('hashchange', () => { barTip?.remove(); barTip = null; });
+document.addEventListener('click', e => {                 // a theme opened with the conference filter on
+  const b = e.target.closest('#theme-all'); if(!b) return;
+  const rest = [...b.parentElement.querySelectorAll('.talks li[hidden]')];
+  rest.forEach(li => li.hidden = false); b.remove();
+  rest[0]?.querySelector('.ttl')?.focus({preventScroll: true});
+});
 const SHOWN_TALKS = 4;
 function showAllTalks(){
   document.querySelectorAll('#evidence .talks li[hidden]').forEach(li => li.hidden = false);
@@ -1701,7 +1752,7 @@ document.addEventListener('click', e => {
     }
     if(q.dataset.askLens){ S.lens = q.dataset.askLens; store.set('lens', S.lens); renderLens(); }
     const c = (new URLSearchParams((location.hash.split('?')[1]) || '')).get('c') || '';
-    ask(q.dataset.ask, c, 'followup'); return;
+    ask(q.dataset.ask, c, q.closest('.companies') ? 'suggested' : 'followup'); return;
   }
   const p = e.target.closest('[data-lens-peek]');
   if(p) switchLens(p.dataset.lensPeek);
