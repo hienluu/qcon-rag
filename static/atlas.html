@@ -145,6 +145,7 @@
   @media(max-width:600px){#ans h1{font-size:22px}}
   .theme h1 input,.theme .lede input{font:inherit;color:inherit;width:100%;background:var(--surface);border:1px solid var(--warn);border-radius:6px;padding:2px 8px}
   .lede{font-size:18px;color:var(--dim);margin:0 0 14px;font-family:var(--serif);font-style:italic}
+  .nofocus{margin:0 0 14px;padding:10px 14px;border-radius:var(--radius);background:var(--warn-soft)}
   .stats{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--dim);margin-bottom:20px}
   .stats .mix{max-width:220px;height:8px}
   .lens{border-left:3px solid var(--accent);background:var(--accent-soft);padding:12px 16px;border-radius:0 var(--radius) var(--radius) 0;margin:0 0 26px}
@@ -638,7 +639,7 @@ function focusCount(th){
 }
 
 // the conferences in focus, for a sentence: "QCon London and QCon AI Boston"
-const focusName = () => new Intl.ListFormat('en').format([...S.confs].map(c => CONF[c].label));
+const focusName = (word = 'and') => new Intl.ListFormat('en', {type: word === 'or' ? 'disjunction' : 'conjunction'}).format([...S.confs].map(c => CONF[c].label));
 
 function speakersLine(s){
   return s.speakers.map(p => {
@@ -815,7 +816,7 @@ function renderTheme(tid){
   const cites = text => cited(text, th.cite_order || th.sessions);
   const approaches = th.approaches.length ? `
     <section class="blk"><h3>What the talks describe <small>${th.approaches.length} approaches · open one for its talks</small></h3>
-      <div class="arows">${th.approaches.map((a, i) => themeRow(a, i, cites)).join('')}</div></section>` : '';
+      <div class="arows">${th.approaches.map((a, i) => themeRow(a, i, cites, th.cite_order || th.sessions)).join('')}</div></section>` : '';
 
   const tensions = SHOW_TENSIONS_AND_LESSONS && th.tensions.length ? `
     <section class="blk"><h3>Where speakers disagree <small>positions taken in the abstracts</small></h3>
@@ -858,9 +859,9 @@ function renderTheme(tid){
       <article>
         <div class="crumbs"><a href="#/">Map</a> › ${esc(areaName(area))}</div>
         ${title}
+        ${!S.review && !inFocus.length ? `<p class="nofocus"><b>No ${esc(focusName('or'))} talks in this theme.</b> Showing ${th.sessions.length > 1 ? `all ${th.sessions.length}` : 'the one'} from the other conferences.</p>` : ''}
         <div class="stats"><span>${some ? `<b>${some.length}</b> of ${th.sessions.length} talks from ${esc(focusName())}` : `<b>${th.sessions.length}</b> talks`}</span>${mixBar(th.conference_mix)}
-          <span>${Object.entries(th.conference_mix).map(([c,n]) => `${CONF[c].short} ${n}`).join(' · ')}</span>
-          ${!S.review && !inFocus.length ? `<span>None from ${esc(focusName())}</span>` : ''}</div>
+          <span>${Object.entries(th.conference_mix).map(([c,n]) => `${CONF[c].short} ${n}`).join(' · ')}</span></div>
         ${some ? talks + `<p class="why">The rest of this page describes all ${th.sessions.length} talks.</p>` : ''}
         <div class="lens"><div class="k">${esc(lens.label)} lens</div><p>${cites(th.lenses[S.lens])}</p>
           <div class="others">The same theme looks different to
@@ -1335,15 +1336,24 @@ function approachRow(x, i, ids){
     <div class="arow open"><div class="arow-b" style="padding-top:14px"><p class="an" style="font-weight:600;margin-bottom:4px">${esc(x.name)}</p>
       <p>${cites(x.detail)}</p>${meta}</div></div>`;   // answers cached from before summaries existed
 }
+// Text without source chips, for places that can't hold them. A source that is the subject of its
+// sentence ("[1] describes ...; [3] adds ...") is named instead of dropped.
+function plainRefs(text, ids){
+  const named = String(text || '').replace(new RegExp(`(^|[.;:,—]\\s+|\\b(?:and|while|but)\\s+)(${REFS})(?=\\s+[a-z]+)`, 'g'), (all, before, run) => {
+    const who = [...new Set(refIds(run, ids).map(sess).filter(Boolean).map(t => t.companies?.[0] || t.speakers[0]?.name || sourceLabel(t)))];
+    return who.length ? before + new Intl.ListFormat('en').format(who) : all;
+  });
+  return noRefs(named);
+}
 // The same row on a theme page. Closed, the description has no source chips (a button can't hold buttons);
 // open, the version with sources takes its place, above the talks.
-function themeRow(a, i, cites){
+function themeRow(a, i, cites, ids){
   const sourced = /\[\d/.test(a.detail), cos = cosOf(a.sessions);
   return `
     <div class="arow${sourced ? ' sourced' : ''}" id="ap-${i}">
       <button class="arow-h" aria-expanded="false" aria-controls="apb-${i}">
         <span class="an">${esc(a.name)}</span><span class="chev" aria-hidden="true">▼</span>
-        <span class="as">${esc(noRefs(a.detail))}</span>
+        <span class="as">${esc(plainRefs(a.detail, ids))}</span>
         <span class="am"><span>${plural(a.sessions.length, 'talk')}</span>${confList(a.sessions)}${cos ? `<span>${cos}</span>` : ''}</span>
       </button>
       <div class="arow-b" id="apb-${i}" hidden>${sourced ? `<p>${cites(a.detail)}</p>` : ''}
@@ -1509,6 +1519,8 @@ $('#fb-general').addEventListener('submit', async e => {
 
 // ---------------------------------------------------------------- citations
 let CUR = null, QUOTE = new Map(), pop = null;
+// how a talk is named in running text and on its chip
+const sourceLabel = s => s.companies?.[0] || s.title.split(/[:—–]/)[0].split(/\s+/).slice(0,3).join(' ');
 // text without its "[3]" sources, nor the brackets and commas that held only those: "(as in [1], [2])" keeps its words
 const REF = '\\[[\\d,\\s\\-–]+\\]', REFS = `${REF}(?:[\\s,;]*${REF})*`;
 const noRefs = s => String(s || '').replace(new RegExp(`\\s*\\(\\s*${REFS}\\s*\\)|\\s*${REFS}`, 'g'), '').replace(/\s+([,.?;:])/g, '$1');
@@ -1526,7 +1538,7 @@ function cited(text, ids, keep = 3){   // keep: chips shown per group before "+n
   // adjacent brackets ("[3][7] [9]") are one group
   return esc(text || '').replace(/(?:\s*\[[\d,\s\-–]+\])+/g, run => {
     const chips = talkGroups(refIds(run, ids)).map(g => {
-      const id = g[0], s = sess(id), lb = s.companies?.[0] || s.title.split(/[:—–]/)[0].split(/\s+/).slice(0,3).join(' ');
+      const id = g[0], s = sess(id), lb = sourceLabel(s);
       const col = CONF[s.conference_id]?.color || 'var(--line2)';
       return `<button class="cite" data-cite="${esc(id)}" aria-expanded="false" aria-label="Source: ${esc(s.title)}" style="background:color-mix(in srgb, ${col} 14%, transparent);border-color:color-mix(in srgb, ${col} 50%, transparent)">${g.map(x => confDot(sess(x).conference_id)).join('')}<span class="lb">${esc(lb)}</span></button>`;
     });
