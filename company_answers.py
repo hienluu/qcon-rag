@@ -67,6 +67,14 @@ def answer(question: str, conference: str | None = None) -> dict | None:
     return None
 
 
+def _several(c: dict) -> str:
+    """Why the conferences add up to more than the company's speakers, when they do."""
+    if not (k := c["at_several"]):
+        return ""
+    extra = sum(c["conferences"].values()) - c["speakers"]
+    return f"; {_n(k, 'person', 'people')} spoke at {'two' if extra == k else 'more than one'}"
+
+
 def _ranking(conference: str | None) -> dict:
     r = sessions.rank_companies(conference)
     cs = r["companies"]
@@ -76,7 +84,7 @@ def _ranking(conference: str | None) -> dict:
     for c in (c for c in cs if c["speakers"] >= floor):
         where = "" if conference else " (" + ", ".join(
             f"{LABEL[k].replace('QCon ', '').replace('AI ', '')} {c['conferences'][k]}"
-            for k in LABEL if k in c["conferences"]) + ")"
+            for k in LABEL if k in c["conferences"]) + _several(c) + ")"
         L.append(f"- **{c['company']}** — {_n(c['speakers'], 'speaker')}{where}")
     for n in range(floor - 1, 0, -1):
         if names := sorted((c["company"] for c in cs if c["speakers"] == n), key=str.lower):

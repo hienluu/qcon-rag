@@ -68,6 +68,8 @@ def main(only: str = "") -> None:
     jobs = [j for j in jobs if only.lower() in j[0].lower() or j not in kept]
     with ThreadPoolExecutor(4) as p:
         got = dict(zip(jobs, p.map(lambda j: list(asker.ask(j[0], None, j[1]))[-1], jobs)))
+    for a in got.values():
+        a.pop("routed_by", None)                   # how this run was routed, not part of the answer
     bad = [j for j, a in got.items() if a["type"] != "answer" or a.get("covered") is False
            or not (a.get("text") or a.get("approaches"))]
     if bad:

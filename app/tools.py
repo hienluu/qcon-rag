@@ -247,7 +247,8 @@ def rank_companies(conference: str = "") -> dict:
 
     Returns:
         total: number of companies. companies: [{company, speakers, conferences,
-        names}], where names are given for the largest 15.
+        at_several, names}]. at_several people spoke at more than one conference, so
+        conferences can add up to more than speakers. names: the largest 15 only.
     """
     try:
         return _sessions.rank_companies(conference or None)

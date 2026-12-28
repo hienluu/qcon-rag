@@ -579,9 +579,11 @@ def rank_companies(conference: str | None = None) -> dict:
         for e, confs in employers.items():
             mine.setdefault(parent(e), set()).update(confs)
         for c, confs in mine.items():
-            d = out.setdefault(c, {"company": c, "speakers": 0, "conferences": collections.Counter(), "names": []})
+            d = out.setdefault(c, {"company": c, "speakers": 0, "conferences": collections.Counter(),
+                                   "at_several": 0, "names": []})
             d["speakers"] += 1
             d["conferences"].update(confs)
+            d["at_several"] += len(confs) > 1        # why the conferences can add up to more than "speakers"
             d["names"].append(name)
     rows = sorted(out.values(), key=lambda d: (-d["speakers"], d["company"].lower()))
     for i, d in enumerate(rows):

@@ -61,3 +61,19 @@ def test_the_short_form_keeps_to_the_conference():
                                "Netflix and Google speakers", "who are the speakers", "best speakers"])
 def test_other_kinds_of_speakers_are_not_companies(q):
     assert C.answer(q) is None
+
+
+def test_ranking_explains_conferences_that_add_up_to_more_than_the_total():
+    import re
+    lines = [x for x in C.answer("Which companies have the most speakers?")["text"].splitlines() if x.startswith("- **")]
+    noted = 0
+    for x in lines:
+        total, where = re.search(r"— (\d+) speakers? \((.*)\)$", x).groups()
+        where, _, note = where.partition("; ")
+        extra = sum(int(p.split()[-1]) for p in where.split(", ")) - int(total)
+        assert bool(note) == (extra > 0), x
+        if note.endswith("spoke at two"):
+            assert int(note.split()[0]) == extra, x
+        noted += bool(note)
+    assert noted and any("Netflix" in x and "1 person spoke at two" in x for x in lines)
+    assert "spoke at" not in C.answer("Which companies have the most speakers?", "sf-2026")["text"].split("\n", 2)[2]
