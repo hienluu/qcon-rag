@@ -27,7 +27,7 @@ to the 0.3 line. Relaxing any one bound breaks `import ragas` at import time.
   `embed_documents`, `embed_for_clustering`). `EMBEDDING_BASE_URL` +
   `EMBEDDING_MODEL` in `.env` pick the model (now Qwen3-Embedding-8B at 1536);
   with neither, it is `gemini-embedding-001`. Changing it means `make index` and
-  `make insights`. The index is stamped with its model and a mismatch raises:
+  `make insights`, and `eval_nearest.py` to set `ask.NEAR_ENOUGH` again. The index is stamped with its model and a mismatch raises:
   never bypass that check, both models are 1536-d and would silently mis-rank.
 - **Embeddings are asymmetric.** Gemini uses task types; Qwen needs an
   instruction on queries and nothing on documents. Mismatching them degrades

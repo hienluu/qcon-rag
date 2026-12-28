@@ -5,7 +5,7 @@
 
 nearest_evalset.jsonl has three groups: questions talks answer ("covered"), engineering
 questions the programs may not cover ("engineering"), and the rest ("off-topic"). A cutoff
-for showing "Nearest talks" has to sit between the last group and the other two."""
+for showing "Nearest talks" has to sit above the last group (ask.NEAR_ENOUGH)."""
 from __future__ import annotations
 
 import json

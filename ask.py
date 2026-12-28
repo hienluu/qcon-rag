@@ -66,6 +66,11 @@ CANDIDATES = 36          # retrieval depth; only the top EVIDENCE are used (kept
 # tie-breaker for named products and companies. Lookups keep plain hybrid.
 BM25_WEIGHT = 0.15
 ABSTRACT_CHARS = 1100
+# When no talk answers a question, the page lists the nearest ones, but only if the best is at least
+# this similar (cosine). Off-topic questions reach 0.55, useful near misses start at 0.62: see
+# eval_nearest.py. Scores differ by embedding model, so a model not measured here has no cutoff.
+NEAREST = 3
+NEAR_ENOUGH = {"momento/Qwen/Qwen3-Embedding-8B": 0.58}
 
 LENSES = {
     "staff": "a staff engineer: wants HOW it was built — techniques, mechanisms, tools",
@@ -381,6 +386,17 @@ class Asker:
                "latency_s": round(out["latency_s"], 2)}
 
     # --------------------------------------------------------- landscape
+    @staticmethod
+    def _nearest(r: dict, recs: dict, named: list[str]) -> list[str]:
+        """The talks worth listing when none answers the question, closest first. Talks by
+        a speaker it names always are."""
+        import embeddings
+        cutoff = NEAR_ENOUGH.get(embeddings.CURRENT.model, 0)
+        close = [d for d in r.get("dense", []) if d["session_id"] in recs]        # best first
+        if close and close[0]["similarity"] < cutoff:
+            close = []
+        return list(dict.fromkeys(named + [d["session_id"] for d in close]))[:NEAREST]
+
     def _landscape(self, question: str, conference: str | None,
                    lens: str) -> Iterator[dict]:
         t0 = time.perf_counter()
@@ -401,6 +417,7 @@ class Asker:
         evidence = list(dict.fromkeys(named + ranked))[:EVIDENCE]
         extra = [s for s in sessions.talks_naming(question, conference) if s in recs and s not in evidence][:4]
         evidence = evidence[:EVIDENCE - len(extra)] + extra
+        nearest = self._nearest(r, recs, named)
         on_bio = {s["session_id"] for s in r["selected"] if s["chunk_type"] == "speaker"}
 
         themes = Counter(t for s in evidence if (t := self._theme_of(s)) is not None)
@@ -478,6 +495,7 @@ class Asker:
             "blind_spot": {**raw["blind_spot"], "sessions": refs(raw["blind_spot"].get("refs", []))},
             "follow_ups": [f for f in raw["follow_ups"] if f["lens"] in others],
             "evidence": evidence,
+            "nearest": nearest,            # what to list when covered is false; may be empty
             "themes": [{"id": t, "count": c} for t, c in themes.most_common()],
             "latency_s": round(time.perf_counter() - t0, 2),
         }

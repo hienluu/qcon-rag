@@ -1095,7 +1095,7 @@ function renderAsk(params){
       showAnswer(ev);
       open.forEach(id => { const h = $('#' + id + ' .arow-h'); if(h){ h.setAttribute('aria-expanded', 'true'); h.closest('.arow').classList.add('open'); $('#' + h.getAttribute('aria-controls')).hidden = false; } });
       if(live) scrollTo(0, early ? 0 : y);
-      if(early) $('#ans h1').insertAdjacentHTML('afterend', '<p class="checking found" role="status">Found a direct match in the program.</p>');
+      if(early) $('#ans h1').insertAdjacentHTML('afterend', '<p class="checking found" role="status">Also checked the full program.</p>');
       if(typed && $('#head-ask [name=q]')) $('#head-ask [name=q]').value = typed;
     } else if(ev.type === 'error'){
       es.close(); es = null; $('#reading')?.remove(); $('#ans-rail').innerHTML = '';
@@ -1326,10 +1326,10 @@ function approachRow(x, i, ids){
     <div class="arow open"><div class="arow-b" style="padding-top:14px"><p class="an" style="font-weight:600;margin-bottom:4px">${esc(x.name)}</p>
       <p>${cites(x.detail)}</p>${meta}</div></div>`;   // answers cached from before summaries existed
 }
-function takeawayHtml(text, covered, ids, lensId){
+function takeawayHtml(text, covered, ids, lensId, near = 1){
   const lens = LENSES.find(l => l.id === lensId) || LENSES.find(l => l.id === S.lens);
   return `<div class="lens tk"><div class="k">Takeaway for ${esc(lens.short)}</div><p class="takeaway">${cited(text, ids, 1)}</p></div>
-    ${covered ? '' : `<p class="notcovered">The programs don't cover this directly. The nearest talks are listed below.</p>`}`;
+    ${covered ? '' : `<p class="notcovered">${near ? "The programs don't cover this directly. The nearest talks are listed below." : "The programs don't cover this, and no talk comes close."}</p>`}`;
 }
 
 function showAnswer(a){
@@ -1382,19 +1382,19 @@ function showAnswer(a){
     <li id="ev-${rank(g)}"${pos >= shown ? ' hidden' : ''}><span class="badges">${g.map(id => confBadge(sess(id).conference_id)).join('')}</span><div class="main"><button class="ttl" data-s="${esc(g[0])}">${esc(s.title)}</button>
       <div class="who">${speakersLine(s)}${s.kind==='keynote' ? ' · keynote' : ''}</div>
       ${why(g) ? `<div class="why2">${esc(why(g))}</div>` : ''}</div></li>`; }).join('')}</ul>`;
-  // not covered: a few nearest talks, since the rest only scored next; any the text mentions come first
-  const near = a.covered === false ? [...used, ...rest].slice(0, NEAREST_TALKS) : null;
+  // not covered: the server picks a few nearest talks, or none when nothing is close (ask.py, NEAR_ENOUGH)
+  const near = a.covered === false ? [...new Set((a.nearest || a.evidence.slice(0, 3)).map(id => groups.find(g => g.includes(id))).filter(Boolean))] : null;
   const main = near || (used.length ? used : rest);           // nothing cited: the closest talks are all there is
   const shown = main.length - SHOWN_TALKS <= 2 ? main.length : SHOWN_TALKS;     // don't hide one or two
   const talks = talkRows(main, shown)
     + (shown < main.length ? `<button class="showall" id="ev-all" aria-controls="evidence">Show all ${main.length} talks (${main.length - shown} more)</button>` : '')
     + (!near && used.length && rest.length ? `<details class="related"><summary>Also related <small>${plural(rest.length, 'talk')} found for this question but not used in the answer</small></summary>${talkRows(rest, rest.length)}</details>` : '');
-  const basis = near ? `No talk answers this directly · ${plural(near.length, 'nearest talk')} below` : used.length ? `Based on ${plural(used.length, 'talk')} from ${plural(confsOf(used.flat()).length, 'conference')}`
+  const basis = near ? 'No talk answers this directly' + (near.length ? ` · ${plural(near.length, 'nearest talk')} below` : '') : used.length ? `Based on ${plural(used.length, 'talk')} from ${plural(confsOf(used.flat()).length, 'conference')}`
                             : `No talk answers this directly · ${plural(rest.length, 'closest talk')} below`;
 
   art.innerHTML = crumbs + head + `
     <p class="qmeta">${basis}</p>
-    ${takeawayHtml(takeaway, a.covered, ids, a.lens || S.lens)}
+    ${takeawayHtml(takeaway, a.covered, ids, a.lens || S.lens, near ? near.length : 1)}
     ${a.approaches.length ? `<section class="blk"><h3>What the talks describe <small>${plural(a.approaches.length, 'approach').replace('approachs', 'approaches')}${a.approaches.some(x => x.summary) ? ' · open one for detail and quotes' : ''}</small></h3>
       <div class="arows">${rows}</div></section>` : ''}
     ${fbAnswer(a)}
@@ -1405,10 +1405,11 @@ function showAnswer(a){
         <select name="c" aria-label="Which conference">${scopeOptions(a.conference || '')}</select>
         <button type="submit">Ask</button>
       </form></section>
-    <section class="blk" id="evidence"><h3>${near ? 'Nearest talks we found <small>they may not be related to your question</small>' : used.length ? `Supporting talks &amp; evidence <small>${plural(used.length, 'talk')} cited in the answer, most cited first</small>` : 'Closest talks <small>most relevant first</small>'}</h3>${talks}</section>
+    ${near && !near.length ? '' : `<section class="blk" id="evidence"><h3>${near ? 'Nearest talks we found <small>they may not be related to your question</small>' : used.length ? `Supporting talks &amp; evidence <small>${plural(used.length, 'talk')} cited in the answer, most cited first</small>` : 'Closest talks <small>most relevant first</small>'}</h3>${talks}</section>`}
     <p class="meta">Summarised by a model from talk abstracts${a.prepared ? ', prepared in advance' : ` in ${a.latency_s}s`}. Abstracts describe what a talk promises, not what it showed; open a talk to read it in full.</p>`;
 
-  rail.innerHTML = railHtml(a.blind_spot?.question ? a.blind_spot : false, a.themes, cites);
+  // the blind spot and themes come from the same talks, so they go when nothing is close
+  rail.innerHTML = near && !near.length ? '' : railHtml(a.blind_spot?.question ? a.blind_spot : false, a.themes, cites);
 }
 
 // The rail: the blind spot (model-written) and where the talks sit on the map
@@ -1537,7 +1538,7 @@ function openPop(chip){
   pop = {el, chip};
   el.querySelector('button').focus({preventScroll: true});
 }
-const SHOWN_TALKS = 4, NEAREST_TALKS = 3;
+const SHOWN_TALKS = 4;
 function showAllTalks(){
   document.querySelectorAll('#evidence .talks li[hidden]').forEach(li => li.hidden = false);
   $('#ev-all')?.remove();
