@@ -65,6 +65,10 @@ to the 0.3 line. Relaxing any one bound breaks `import ragas` at import time.
 - **Eval rows are conference-scoped** (`conference` in `evalset.jsonl`). An
   "unanswerable" Boston question may be answerable from SF or NYC.
 
+- **A visitor's text goes into a prompt only through `llm.quoted()`**, inside a `<question>` tag the
+  prompt says not to obey. Shared links can carry any question, so an answer that repeats one
+  reads as ours. After changing a prompt, run `make eval-injection`.
+
 ## Changing retrieval or chunking
 
 Re-run `make index` (embeds only chunks not already in `embed_cache/`; a

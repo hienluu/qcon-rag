@@ -52,7 +52,7 @@ def suggest(engine, text: str, lens: str = "architect", conference: str | None =
         ids = [s["session_id"] for s in r["selected"]][:TALKS]
         evidence = "\n\n".join(ask._block(i + 1, engine.sessions[s], asker._theme_name(asker._theme_of(s)))
                                for i, s in enumerate(ids))
-        d = llm.generate(PROMPT.format(lens=ask.LENSES[lens], text=text, n=len(ids), evidence=evidence),
+        d = llm.generate(PROMPT.format(lens=ask.LENSES[lens], text=llm.quoted(text), n=len(ids), evidence=evidence),
                          tier="quality", schema=SCHEMA, thinking=ask.THINKING, timeout=15).json()
     fit = d.get("fit") if d.get("fit") in ("good", "partial", "none") else "none"
     questions: list[str] = []

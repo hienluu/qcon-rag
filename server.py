@@ -28,6 +28,7 @@ INSIGHTS = ROOT / "insights"
 load_dotenv(ROOT / ".env")
 tracing.sync_env()          # neutralize any LANGSMITH_TRACING from .env until enable() runs
 
+import llm  # noqa: E402
 from engine import RagEngine  # noqa: E402  — must follow sync_env()
 from public import (ANSWER_TIMEOUT_S, PUBLIC, TooSlow, within, client_ip, ask_limiter, feedback_limiter,  # noqa: E402
                     suggest_limiter, question_limiter, answer_cache,
@@ -236,7 +237,7 @@ def _ask(request: Request, q: str, conference: str | None, lens: str, src: str,
          fresh: bool = False) -> StreamingResponse:
     """Server-sent events: progress stages, then one answer (or an error).
     Errors and limits are sent as events, not HTTP codes."""
-    q = q.strip()[:500]
+    q = llm.one_line(q)[:500]
     if not q:
         raise HTTPException(status_code=400, detail="empty question")
     if conference:

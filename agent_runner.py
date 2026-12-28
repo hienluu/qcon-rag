@@ -16,6 +16,8 @@ import asyncio
 import pathlib
 import time
 
+MAX_CALLS = 8        # model calls per question; most need 2 or 3, and ADK would allow 500
+
 ROOT = pathlib.Path(__file__).parent
 
 
@@ -166,15 +168,18 @@ class AgentRunner:
         prompt_tokens = output_tokens = 0
         final = ""
 
-        text = question
+        import llm
+        from google.adk.agents.run_config import RunConfig
+        text = f"<question>{llm.quoted(question)}</question>"      # see THE QUESTION in app/agent.py
         if conference:
             from sitemaps import conferences
             c = conferences.get(conference)
             text = (f"[The user is browsing {c['name']} {c['year']} "
-                    f"(conference={conference}).]\n{question}")
+                    f"(conference={conference}).]\n{text}")
         msg = types.Content(role="user", parts=[types.Part(text=text)])
         async for ev in runner.run_async(user_id=self.user_id, session_id=sess.id,
-                                         new_message=msg):
+                                         new_message=msg,
+                                         run_config=RunConfig(max_llm_calls=MAX_CALLS)):
             for part in (ev.content.parts if ev.content and ev.content.parts else []):
                 if fc := getattr(part, "function_call", None):
                     tool_calls.append({"name": fc.name, "args": dict(fc.args or {})})

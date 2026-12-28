@@ -177,6 +177,18 @@ def reset() -> None:
     _json_mode_for.clear()
 
 
+# ------------------------------------------------------------- visitors' text
+def one_line(text: str) -> str:
+    """A visitor's text without line breaks or control characters, which can imitate
+    the layout of a prompt (extra rules, evidence or tool results)."""
+    return " ".join("".join(c if c.isprintable() else " " for c in text).split())
+
+
+def quoted(text: str) -> str:
+    """The same, for inside a <question> tag: it can't close the tag."""
+    return one_line(text).replace("<", "‹").replace(">", "›")
+
+
 # ----------------------------------------------------------------- generate
 def generate(prompt: str, *, tier: str = "fast", system: str | None = None,
              schema: dict | None = None, temperature: float = 0.0,
