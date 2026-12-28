@@ -489,6 +489,28 @@
   .pal-list button[aria-pressed="true"] .ck{visibility:visible}
   .empty{padding:60px 0;color:var(--dim)}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+  /* ---------- phones: kept last so it wins over the component rules above */
+  @media(max-width:600px){
+    /* header: name and buttons on one row, then the lens, then the ask box */
+    .top .wrap{gap:10px 8px;padding-top:10px;padding-bottom:10px}
+    .top .spacer{display:none}
+    .top .brand{flex:1 1 0;min-width:0}.top .brand span{text-wrap:balance}
+    .top #lens-ctl{order:5;flex-basis:100%}
+    .top #lens{display:flex;flex:1}
+    .top #lens button{flex:1;padding:7px 4px}
+    .top .pill{min-height:36px;padding-left:10px;padding-right:10px}.top .pill.icon{align-items:center}
+    /* under 16px, iOS zooms the page when a field is tapped */
+    input,textarea,select,.askbox.small input,.askbox textarea,.askbox select,.hero-ask .foot select,
+    .fb textarea,.fbdlg textarea,.fbdlg input{font-size:16px!important}
+    .askbox.small:has(textarea) button{height:36px;max-height:36px}
+    /* bigger places to tap; the ::after reaches past the text without moving it */
+    .crumbs a,.crumbs .copylink,.cite{position:relative}
+    .crumbs a::after,.crumbs .copylink::after{content:"";position:absolute;inset:-12px -8px}
+    .crumbs .copylink{padding:5px 12px;font-size:13px}
+    .cite{padding:6px 9px;font-size:13px}
+    .cite::after{content:"";position:absolute;inset:-6px -2px}
+  }
 </style>
 </head>
 <body>
