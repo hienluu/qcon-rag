@@ -353,6 +353,12 @@ class Asker:
                 self._agent = agent
         return self._agent
 
+    def warm_search(self) -> None:
+        """Everything a topic question does before the model writes: costs one embedding."""
+        for ev in self._landscape("How do teams test agents?", None, "architect"):
+            if ev.get("stage") == "found":
+                return                           # the prompt and the model call come after this
+
     def _lookup(self, question: str, conference: str | None) -> Iterator[dict]:
         yield {"type": "stage", "stage": "lookup",
                "detail": "Exact lookup: counting and scheduling go through structured queries"}

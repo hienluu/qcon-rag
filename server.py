@@ -65,9 +65,10 @@ def _warm() -> None:
         # Cloud Run slows the processor between requests, so background work
         # stalls there: finish before accepting visitors.
         _warm_lookup()
+        _warm_search()
     else:
         # In the background: it takes seconds, and the front page doesn't need it.
-        threading.Thread(target=_warm_lookup, daemon=True).start()
+        threading.Thread(target=lambda: (_warm_lookup(), _warm_search()), daemon=True).start()
 
 
 def _warm_lookup() -> None:
@@ -79,6 +80,16 @@ def _warm_lookup() -> None:
         print(f"[warm] lookup agent ready in {time.perf_counter() - t0:.1f}s", flush=True)
     except Exception as e:           # noqa: BLE001 - the first lookup tries again and reports it
         print(f"[warm] lookup agent not loaded ({type(e).__name__}: {e})", flush=True)
+
+
+def _warm_search() -> None:
+    """One search, so the first topic question doesn't wait for connections and indexes (~3 s on Cloud Run)."""
+    t0 = time.perf_counter()
+    try:
+        get_asker().warm_search()
+        print(f"[warm] search ready in {time.perf_counter() - t0:.1f}s", flush=True)
+    except Exception as e:           # noqa: BLE001 - the first question tries again and reports it
+        print(f"[warm] search not warmed ({type(e).__name__}: {e})", flush=True)
 
 
 class RetrieveIn(BaseModel):
